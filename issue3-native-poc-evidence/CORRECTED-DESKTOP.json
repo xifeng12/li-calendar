@@ -1,30 +1,5 @@
 {
-  "tray": {
-    "pws": 1.2,
-    "pb": 1.69
-  },
-  "desktopAvg": {
-    "pws": 18.04,
-    "pb": 32.85
-  },
-  "desktop": [
-    {
-      "run": 1,
-      "pbMB": 32.83,
-      "pwsMB": 18.04,
-      "logDesktop": 0
-    },
-    {
-      "run": 2,
-      "pbMB": 32.83,
-      "pwsMB": 18.01,
-      "logDesktop": 0
-    },
-    {
-      "run": 3,
-      "pbMB": 32.89,
-      "pwsMB": 18.07,
-      "logDesktop": 0
-    }
-  ]
+  "note": "Superseded by SUMMARY.json aggregate after review revalidation; kept for history.",
+  "priorForcePaint": { "pb": 32.85, "pws": 18.04, "logDesktop": 0, "meaning": "external InvalidateRect; show_desktop log not hit" },
+  "remeasureConfigShow": { "pb": 37.13, "pws": 22.21, "authoritative": true }
 }

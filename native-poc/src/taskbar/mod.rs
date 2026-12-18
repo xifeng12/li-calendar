@@ -16,6 +16,8 @@ pub fn enable(host: &Host, state: Arc<Mutex<SharedState>>) -> windows::core::Res
     clock::refresh_area_cache();
     clock::apply_custom_clock_text();
     hook::start(host.hwnd(), state)?;
+    // start() waits for hook install; surface readiness in lifecycle via caller if needed
+    let _ = hook::is_ready();
     Ok(())
 }
 

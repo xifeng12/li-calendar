@@ -89,19 +89,20 @@ impl App {
 
         host.run_message_loop()?;
 
-        // Exit cleanup
-        {
+        // Exit cleanup: never hold SharedState lock across DestroyWindow (can re-enter wndproc).
+        let (popup, desktop, cfg) = {
             let mut s = state.lock();
-            if let Some(p) = s.popup.take() {
-                p.destroy();
-                s.log("popup_destroyed_on_exit");
-            }
-            if let Some(d) = s.desktop.take() {
-                d.destroy();
-                s.log("desktop_destroyed_on_exit");
-            }
-            save_config(&s.config);
+            (s.popup.take(), s.desktop.take(), s.config.clone())
+        };
+        if let Some(p) = popup {
+            p.destroy();
+            state.lock().log("popup_destroyed_on_exit");
         }
+        if let Some(d) = desktop {
+            d.destroy();
+            state.lock().log("desktop_destroyed_on_exit");
+        }
+        save_config(&cfg);
         taskbar::disable();
         state.lock().log("taskbar_restored_and_exit");
         let _ = write_lifecycle_dump(&state.lock().lifecycle_log);
@@ -198,62 +199,78 @@ impl App {
         state: &Arc<Mutex<SharedState>>,
         anchor: Option<(i32, i32, i32, i32)>,
     ) -> windows::core::Result<()> {
-        let mut s = state.lock();
-        if s.popup.is_none() {
+        // Must not hold SharedState across CreateWindow/UpdateWindow: WM_PAINT re-enters and locks.
+        let need_create = state.lock().popup.is_none();
+        if need_create {
             let popup = PopupWindow::create(host.hwnd(), state.clone())?;
-            s.popup = Some(popup);
-            s.log("popup_created");
-        }
-        if let Some(p) = s.popup.as_ref() {
-            if let Some((x, y, w, h)) = anchor {
-                p.position_above_anchor(x, y, w, h);
+            let mut s = state.lock();
+            // Another path may have created one; keep ours only if still empty.
+            if s.popup.is_none() {
+                s.popup = Some(popup);
+                s.log("popup_created");
             }
-            p.show();
-            s.log("popup_shown");
+        }
+        let hwnd = {
+            let s = state.lock();
+            s.popup.as_ref().map(|p| p.hwnd())
+        };
+        if let Some(hwnd) = hwnd {
+            if let Some((x, y, w, h)) = anchor {
+                PopupWindow::position_hwnd_above_anchor(hwnd, x, y, w, h);
+            }
+            PopupWindow::show_hwnd(hwnd);
+            state.lock().log("popup_shown");
         }
         Ok(())
     }
 
     fn hide_popup(state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
-        let mut s = state.lock();
-        if let Some(p) = s.popup.take() {
-            // destroy-on-hide for measurable release (Argus-style on-demand)
+        let popup = state.lock().popup.take();
+        if let Some(p) = popup {
             p.destroy();
-            s.log("popup_destroyed_on_hide");
+            state.lock().log("popup_destroyed_on_hide");
         }
         Ok(())
     }
 
     fn show_desktop(host: &Host, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
-        let mut s = state.lock();
-        if s.desktop.is_none() {
-            let d = DesktopWindow::create(host.hwnd(), state.clone(), s.config.desktop_x, s.config.desktop_y)?;
-            s.desktop = Some(d);
-            s.log("desktop_created_and_pinned");
+        let (need_create, x, y) = {
+            let s = state.lock();
+            (s.desktop.is_none(), s.config.desktop_x, s.config.desktop_y)
+        };
+        if need_create {
+            let d = DesktopWindow::create(host.hwnd(), state.clone(), x, y)?;
+            let mut s = state.lock();
+            if s.desktop.is_none() {
+                s.desktop = Some(d);
+                s.log("desktop_created_and_pinned");
+            }
         }
-        if let Some(d) = s.desktop.as_ref() {
-            d.show();
-            s.log("desktop_shown");
+        let hwnd = state.lock().desktop.as_ref().map(|d| d.hwnd());
+        if let Some(hwnd) = hwnd {
+            DesktopWindow::show_hwnd(hwnd);
+            state.lock().log("desktop_shown");
         }
         Ok(())
     }
 
     fn hide_desktop(state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
-        let mut s = state.lock();
-        if let Some(d) = s.desktop.take() {
-            // persist position
+        let desktop = state.lock().desktop.take();
+        if let Some(d) = desktop {
             if let Some((x, y)) = d.position() {
+                let mut s = state.lock();
                 s.config.desktop_x = x;
                 s.config.desktop_y = y;
                 save_config(&s.config);
             }
             d.destroy();
-            s.log("desktop_destroyed_on_hide");
+            state.lock().log("desktop_destroyed_on_hide");
         }
         Ok(())
     }
 
     fn repaint_all(s: &SharedState) {
+        // Invalidate only (async); do not UpdateWindow while holding the lock.
         if let Some(p) = s.popup.as_ref() {
             p.invalidate();
         }

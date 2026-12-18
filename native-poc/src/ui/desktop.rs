@@ -81,12 +81,20 @@ impl DesktopWindow {
         }
     }
 
+    pub fn hwnd(&self) -> HWND {
+        self.hwnd
+    }
+
     pub fn show(&self) {
+        Self::show_hwnd(self.hwnd);
+    }
+
+    pub fn show_hwnd(hwnd: HWND) {
         unsafe {
-            let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
-            let _ = UpdateWindow(self.hwnd);
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = UpdateWindow(hwnd);
             let _ = SetWindowPos(
-                self.hwnd,
+                hwnd,
                 Some(HWND_BOTTOM),
                 0,
                 0,

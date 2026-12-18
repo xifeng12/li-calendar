@@ -69,19 +69,27 @@ impl PopupWindow {
     }
 
     pub fn show(&self) {
+        Self::show_hwnd(self.hwnd);
+    }
+
+    pub fn show_hwnd(hwnd: HWND) {
         unsafe {
-            let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
-            let _ = UpdateWindow(self.hwnd);
-            let _ = SetForegroundWindow(self.hwnd);
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = UpdateWindow(hwnd);
+            let _ = SetForegroundWindow(hwnd);
         }
     }
 
     pub fn position_above_anchor(&self, ax: i32, ay: i32, aw: i32, _ah: i32) {
+        Self::position_hwnd_above_anchor(self.hwnd, ax, ay, aw, _ah);
+    }
+
+    pub fn position_hwnd_above_anchor(hwnd: HWND, ax: i32, ay: i32, aw: i32, _ah: i32) {
         let x = ax + aw / 2 - POPUP_W / 2;
         let y = ay - POPUP_H - 8;
         unsafe {
             let _ = SetWindowPos(
-                self.hwnd,
+                hwnd,
                 Some(HWND_TOPMOST),
                 x.max(0),
                 y.max(0),
