@@ -1,5 +1,5 @@
 {
-    "generatedAt":  "2026-12-18T21:42:53.8730791+08:00",
+    "generatedAt":  "2026-12-18T22:12:59.7672902+08:00",
     "headNote":  "Authoritative desktop = painted D2D samples; discarded BOM samples excluded from aggregate",
     "runs":  [
                  {
@@ -21,7 +21,7 @@
                                                        "authoritative":  true
                                                    },
                      "native_tray_idle":  {
-                                              "privateBytesMB":  1.68,
+                                              "privateBytesMB":  1.67,
                                               "privateWSMB":  1.2,
                                               "processCount":  1,
                                               "n":  6,
@@ -29,8 +29,8 @@
                                               "authoritative":  true
                                           },
                      "native_desktop_resident":  {
-                                                     "privateBytesMB":  37.14,
-                                                     "privateWSMB":  22.24,
+                                                     "privateBytesMB":  37.16,
+                                                     "privateWSMB":  22.25,
                                                      "processCount":  1,
                                                      "n":  6,
                                                      "pwsSources":  "wmi_WorkingSetPrivate",
@@ -61,8 +61,8 @@
                                                        "authoritative":  true
                                                    },
                      "native_tray_idle":  {
-                                              "privateBytesMB":  1.67,
-                                              "privateWSMB":  1.18,
+                                              "privateBytesMB":  1.68,
+                                              "privateWSMB":  1.19,
                                               "processCount":  1,
                                               "n":  6,
                                               "pwsSources":  "wmi_WorkingSetPrivate",
@@ -101,7 +101,7 @@
                                                        "authoritative":  true
                                                    },
                      "native_tray_idle":  {
-                                              "privateBytesMB":  1.66,
+                                              "privateBytesMB":  1.67,
                                               "privateWSMB":  1.18,
                                               "processCount":  1,
                                               "n":  6,
@@ -109,8 +109,8 @@
                                               "authoritative":  true
                                           },
                      "native_desktop_resident":  {
-                                                     "privateBytesMB":  37.1,
-                                                     "privateWSMB":  22.18,
+                                                     "privateBytesMB":  37.16,
+                                                     "privateWSMB":  22.25,
                                                      "processCount":  1,
                                                      "n":  6,
                                                      "pwsSources":  "wmi_WorkingSetPrivate",
@@ -125,17 +125,17 @@
              ],
     "aggregate":  {
                       "baseline_tray_pb":  285.43333333333334,
-                      "native_tray_pb":  1.67,
+                      "native_tray_pb":  1.6733333333333331,
                       "baseline_desk_pb":  290.02,
-                      "native_desk_pb":  37.126666666666665,
+                      "native_desk_pb":  37.153333333333329,
                       "baseline_tray_pws":  210.30999999999997,
-                      "native_tray_pws":  1.1866666666666665,
+                      "native_tray_pws":  1.1899999999999997,
                       "baseline_desk_pws":  202.08,
-                      "native_desk_pws":  22.213333333333328,
-                      "tray_pb_drop_pct":  99.414924675931331,
-                      "tray_pws_drop_pct":  99.435753570126636,
-                      "desk_pb_drop_pct":  87.198584005700752,
-                      "desk_pws_drop_pct":  89.0076537344946,
+                      "native_desk_pws":  22.24,
+                      "tray_pb_drop_pct":  99.413756860913225,
+                      "tray_pws_drop_pct":  99.434168608244974,
+                      "desk_pb_drop_pct":  87.189389237523855,
+                      "desk_pws_drop_pct":  88.9944576405384,
                       "notes":  "native_desktop_resident uses BOM-free config + painted D2D; bom-discarded samples are non-authoritative"
                   }
 }

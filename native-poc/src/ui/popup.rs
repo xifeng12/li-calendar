@@ -185,19 +185,13 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             LRESULT(0)
         }
         WM_ACTIVATE => {
-            // hide when losing activation
+            // Hide when truly deactivated. Skip KILLFOCUS-only paths that fire during
+            // ShowWindow/SetForegroundWindow races (common under automation / tray open).
             if loword(wp.0 as isize) as u32 == WA_INACTIVE as u32 {
                 let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
                 if !ptr.is_null() {
                     Host::post_command((*ptr).host, HostCommand::HidePopup);
                 }
-            }
-            LRESULT(0)
-        }
-        WM_KILLFOCUS => {
-            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
-            if !ptr.is_null() {
-                Host::post_command((*ptr).host, HostCommand::HidePopup);
             }
             LRESULT(0)
         }

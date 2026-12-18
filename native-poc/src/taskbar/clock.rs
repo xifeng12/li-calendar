@@ -14,18 +14,20 @@ use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// All five International format keys that `apply_custom_clock_text` may overwrite.
-const FORMAT_KEYS: [&str; 5] = [
-    "sShortTime",
-    "sTimeFormat",
-    "sLongTime",
-    "sShortDate",
-    "sLongDate",
+const FORMAT_KEY_NAMES: [PCWSTR; 5] = [
+    w!("sShortTime"),
+    w!("sTimeFormat"),
+    w!("sLongTime"),
+    w!("sShortDate"),
+    w!("sLongDate"),
 ];
 
 #[derive(Clone, Debug)]
 struct FormatSnapshot {
-    /// Parallel to FORMAT_KEYS; None means the value was missing before we wrote.
+    /// Parallel to FORMAT_KEY_NAMES; None means the value was missing before we wrote.
     values: [Option<String>; 5],
+    /// True only when HKCU\Control Panel\International was opened successfully.
+    key_opened: bool,
 }
 
 static CLOCK_RECT: Lazy<RwLock<Option<RECT>>> = Lazy::new(|| RwLock::new(None));
@@ -35,9 +37,24 @@ pub fn refresh_area_cache() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
-    if let Some(r) = get_clock_rect_via_uia() {
+    let rect = get_clock_rect_via_uia().or_else(get_clock_rect_via_tray_notify);
+    if let Some(r) = rect {
         *CLOCK_RECT.write() = Some(r);
+        let _ = dump_clock_rect(r);
     }
+}
+
+fn dump_clock_rect(r: RECT) -> std::io::Result<()> {
+    let base = std::env::var_os("APPDATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let dir = base.join("li-calendar-native");
+    std::fs::create_dir_all(&dir)?;
+    let body = format!(
+        "{{\"left\":{},\"top\":{},\"right\":{},\"bottom\":{}}}\n",
+        r.left, r.top, r.right, r.bottom
+    );
+    std::fs::write(dir.join("clock_rect.json"), body)
 }
 
 pub fn anchor_rect() -> Option<(i32, i32, i32, i32)> {
@@ -82,6 +99,29 @@ fn get_clock_rect_via_uia() -> Option<RECT> {
     }
 }
 
+fn get_clock_rect_via_tray_notify() -> Option<RECT> {
+    unsafe {
+        let tray = FindWindowW(w!("Shell_TrayWnd"), None).ok()?;
+        let notify = FindWindowExW(Some(tray), None, w!("TrayNotifyWnd"), None).ok()?;
+        if notify.0.is_null() {
+            return None;
+        }
+        let mut r = RECT::default();
+        GetWindowRect(notify, &mut r).ok()?;
+        if r.right <= r.left || r.bottom <= r.top {
+            return None;
+        }
+        // Rightmost ~120px of the notify cluster is typically the clock / date.
+        let width = (r.right - r.left).min(120);
+        Some(RECT {
+            left: r.right - width,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+        })
+    }
+}
+
 fn find_clock_hwnd() -> Option<HWND> {
     unsafe {
         let tray = FindWindowW(w!("Shell_TrayWnd"), None).ok()?;
@@ -92,29 +132,32 @@ fn find_clock_hwnd() -> Option<HWND> {
                 }
             }
         }
-        None
+        FindWindowExW(Some(tray), None, w!("TrayNotifyWnd"), None).ok()
     }
 }
 
-pub fn apply_custom_clock_text() {
+/// Snapshot + write custom clock text. Refuses to modify registry if originals cannot be read.
+pub fn apply_custom_clock_text() -> Result<()> {
     {
         let mut saved = SAVED_FORMATS.write();
         if saved.is_none() {
-            *saved = Some(read_all_formats());
+            let snap = try_read_all_formats()?;
+            *saved = Some(snap);
         }
     }
     let now = Local::now();
-    // Minimal meaningful date text for the clock area
     let text = now.format("%m-%d %H:%M").to_string();
-    write_custom_formats(&text);
+    write_custom_formats(&text)?;
     invalidate_clock();
+    Ok(())
 }
 
 pub fn restore_system_clock() -> Result<()> {
-    if let Some(snap) = SAVED_FORMATS.write().take() {
-        write_snapshot(&snap);
-        invalidate_clock();
-    }
+    let Some(snap) = SAVED_FORMATS.write().take() else {
+        return Ok(());
+    };
+    write_snapshot(&snap)?;
+    invalidate_clock();
     Ok(())
 }
 
@@ -127,7 +170,11 @@ fn invalidate_clock() {
     }
 }
 
-fn read_all_formats() -> FormatSnapshot {
+fn win32_err(op: &str) -> Error {
+    Error::new(HRESULT(0x80004005u32 as i32), op)
+}
+
+fn try_read_all_formats() -> Result<FormatSnapshot> {
     unsafe {
         let mut key = HKEY::default();
         if RegOpenKeyExW(
@@ -139,29 +186,32 @@ fn read_all_formats() -> FormatSnapshot {
         )
         .is_err()
         {
-            return FormatSnapshot {
-                values: [
-                    Some("HH:mm".into()),
-                    Some("HH:mm".into()),
-                    Some("HH:mm:ss".into()),
-                    Some("yyyy/M/d".into()),
-                    Some("yyyy MMMM d".into()),
-                ],
-            };
+            return Err(win32_err(
+                "RegOpenKeyExW International failed; refusing to modify clock registry",
+            ));
         }
         let values = [
-            read_sz_opt(key, w!("sShortTime")),
-            read_sz_opt(key, w!("sTimeFormat")),
-            read_sz_opt(key, w!("sLongTime")),
-            read_sz_opt(key, w!("sShortDate")),
-            read_sz_opt(key, w!("sLongDate")),
+            read_sz_opt(key, FORMAT_KEY_NAMES[0]),
+            read_sz_opt(key, FORMAT_KEY_NAMES[1]),
+            read_sz_opt(key, FORMAT_KEY_NAMES[2]),
+            read_sz_opt(key, FORMAT_KEY_NAMES[3]),
+            read_sz_opt(key, FORMAT_KEY_NAMES[4]),
         ];
         let _ = RegCloseKey(key);
-        FormatSnapshot { values }
+        // At least one format key should exist on a normal Windows install.
+        if values.iter().all(|v| v.is_none()) {
+            return Err(win32_err(
+                "International format keys unreadable; refusing to modify clock registry",
+            ));
+        }
+        Ok(FormatSnapshot {
+            values,
+            key_opened: true,
+        })
     }
 }
 
-fn write_custom_formats(time_text: &str) {
+fn write_custom_formats(time_text: &str) -> Result<()> {
     unsafe {
         let mut key = HKEY::default();
         if RegOpenKeyExW(
@@ -173,22 +223,27 @@ fn write_custom_formats(time_text: &str) {
         )
         .is_err()
         {
-            return;
+            return Err(win32_err("RegOpenKeyExW International KEY_ALL_ACCESS failed"));
         }
         let tw = HSTRING::from(time_text);
-        // Overwrite the five keys that the tray clock / date path may read.
-        set_sz(key, w!("sShortTime"), &tw);
-        set_sz(key, w!("sTimeFormat"), &tw);
-        set_sz(key, w!("sLongTime"), &tw);
-        set_sz(key, w!("sShortDate"), &tw);
-        set_sz(key, w!("sLongDate"), &tw);
-        let _ = RegFlushKey(key);
+        for name in FORMAT_KEY_NAMES {
+            set_sz(key, name, &tw)?;
+        }
+        if RegFlushKey(key).is_err() {
+            let _ = RegCloseKey(key);
+            return Err(win32_err("RegFlushKey failed after custom clock write"));
+        }
         let _ = RegCloseKey(key);
-        let _ = FORMAT_KEYS; // keep name aligned with restore path
+        Ok(())
     }
 }
 
-fn write_snapshot(snap: &FormatSnapshot) {
+fn write_snapshot(snap: &FormatSnapshot) -> Result<()> {
+    if !snap.key_opened {
+        return Err(win32_err(
+            "cannot restore clock: original snapshot was not from a successful registry read",
+        ));
+    }
     unsafe {
         let mut key = HKEY::default();
         if RegOpenKeyExW(
@@ -200,28 +255,26 @@ fn write_snapshot(snap: &FormatSnapshot) {
         )
         .is_err()
         {
-            return;
+            return Err(win32_err("RegOpenKeyExW failed during clock restore"));
         }
-        let names = [
-            w!("sShortTime"),
-            w!("sTimeFormat"),
-            w!("sLongTime"),
-            w!("sShortDate"),
-            w!("sLongDate"),
-        ];
-        for (i, name) in names.iter().enumerate() {
+        for (i, name) in FORMAT_KEY_NAMES.iter().enumerate() {
             match &snap.values[i] {
                 Some(v) => {
                     let hv = HSTRING::from(v.as_str());
-                    set_sz(key, *name, &hv);
+                    set_sz(key, *name, &hv)?;
                 }
                 None => {
+                    // Missing before → delete if present; ignore NOT_FOUND.
                     let _ = RegDeleteValueW(key, *name);
                 }
             }
         }
-        let _ = RegFlushKey(key);
+        if RegFlushKey(key).is_err() {
+            let _ = RegCloseKey(key);
+            return Err(win32_err("RegFlushKey failed during clock restore"));
+        }
         let _ = RegCloseKey(key);
+        Ok(())
     }
 }
 
@@ -236,12 +289,17 @@ unsafe fn read_sz_opt(key: HKEY, name: PCWSTR) -> Option<String> {
     }
 }
 
-unsafe fn set_sz(key: HKEY, name: PCWSTR, value: &HSTRING) {
-    let _ = RegSetValueExW(
+unsafe fn set_sz(key: HKEY, name: PCWSTR, value: &HSTRING) -> Result<()> {
+    if RegSetValueExW(
         key,
         name,
         Some(0),
         REG_SZ,
         Some(std::slice::from_raw_parts(value.as_ptr().cast::<u8>(), value.len() * 2 + 2)),
-    );
+    )
+    .is_err()
+    {
+        return Err(win32_err("RegSetValueExW failed"));
+    }
+    Ok(())
 }

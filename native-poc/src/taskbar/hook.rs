@@ -19,16 +19,16 @@ static HOOK: AtomicIsize = AtomicIsize::new(0);
 static HOST_HWND: AtomicIsize = AtomicIsize::new(0);
 static HOOK_THREAD_ID: AtomicU32 = AtomicU32::new(0);
 static HOOK_READY: AtomicBool = AtomicBool::new(false);
+static HOOK_FAILED: AtomicBool = AtomicBool::new(false);
 
 static HOOK_JOIN: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
 pub fn start(host: HWND, _state: Arc<Mutex<SharedState>>) -> Result<()> {
     HOST_HWND.store(host.0 as isize, Ordering::SeqCst);
-    if HOOK.load(Ordering::SeqCst) != 0 {
+    if HOOK.load(Ordering::SeqCst) != 0 && HOOK_READY.load(Ordering::SeqCst) {
         return Ok(());
     }
 
-    // Clear prior join handle if any leftover.
     {
         let mut slot = HOOK_JOIN.lock();
         if let Some(h) = slot.take() {
@@ -37,6 +37,7 @@ pub fn start(host: HWND, _state: Arc<Mutex<SharedState>>) -> Result<()> {
     }
 
     HOOK_READY.store(false, Ordering::SeqCst);
+    HOOK_FAILED.store(false, Ordering::SeqCst);
     HOOK_THREAD_ID.store(0, Ordering::SeqCst);
 
     let handle = thread::spawn(|| unsafe {
@@ -44,25 +45,33 @@ pub fn start(host: HWND, _state: Arc<Mutex<SharedState>>) -> Result<()> {
         HOOK_THREAD_ID.store(tid, Ordering::SeqCst);
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         clock::refresh_area_cache();
-        if let Ok(module) = GetModuleHandleW(None) {
-            if let Ok(hook) = SetWindowsHookExW(
+        let installed = match GetModuleHandleW(None) {
+            Ok(module) => match SetWindowsHookExW(
                 WH_MOUSE_LL,
                 Some(mouse_proc),
                 Some(HINSTANCE(module.0)),
                 0,
             ) {
-                HOOK.store(hook.0 as isize, Ordering::SeqCst);
-                HOOK_READY.store(true, Ordering::SeqCst);
-                let mut msg = MSG::default();
-                while GetMessageW(&mut msg, None, 0, 0).into() {
-                    let _ = TranslateMessage(&msg);
-                    DispatchMessageW(&msg);
+                Ok(hook) => {
+                    HOOK.store(hook.0 as isize, Ordering::SeqCst);
+                    HOOK_READY.store(true, Ordering::SeqCst);
+                    let mut msg = MSG::default();
+                    while GetMessageW(&mut msg, None, 0, 0).into() {
+                        let _ = TranslateMessage(&msg);
+                        DispatchMessageW(&msg);
+                    }
+                    let h = HOOK.swap(0, Ordering::SeqCst);
+                    if h != 0 {
+                        let _ = UnhookWindowsHookEx(HHOOK(h as *mut _));
+                    }
+                    true
                 }
-                let h = HOOK.swap(0, Ordering::SeqCst);
-                if h != 0 {
-                    let _ = UnhookWindowsHookEx(HHOOK(h as *mut _));
-                }
-            }
+                Err(_) => false,
+            },
+            Err(_) => false,
+        };
+        if !installed {
+            HOOK_FAILED.store(true, Ordering::SeqCst);
         }
         HOOK_READY.store(false, Ordering::SeqCst);
         HOOK_THREAD_ID.store(0, Ordering::SeqCst);
@@ -70,12 +79,26 @@ pub fn start(host: HWND, _state: Arc<Mutex<SharedState>>) -> Result<()> {
 
     *HOOK_JOIN.lock() = Some(handle);
 
-    // Wait until hook is installed (or timeout) so enable() is synchronous.
     let deadline = Instant::now() + Duration::from_secs(3);
-    while !HOOK_READY.load(Ordering::SeqCst) && Instant::now() < deadline {
+    while Instant::now() < deadline {
+        if HOOK_READY.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        if HOOK_FAILED.load(Ordering::SeqCst) {
+            stop();
+            return Err(Error::new(
+                HRESULT(0x80004005u32 as i32),
+                "WH_MOUSE_LL install failed",
+            ));
+        }
         thread::sleep(Duration::from_millis(10));
     }
-    Ok(())
+
+    stop();
+    Err(Error::new(
+        HRESULT(0x80004005u32 as i32),
+        "timed out waiting for WH_MOUSE_LL ready",
+    ))
 }
 
 pub fn stop() {
@@ -85,7 +108,6 @@ pub fn stop() {
             let _ = PostThreadMessageW(tid, WM_QUIT, WPARAM(0), LPARAM(0));
         }
     } else {
-        // Fallback: unhook if thread id never published
         let h = HOOK.swap(0, Ordering::SeqCst);
         if h != 0 {
             unsafe {
@@ -100,6 +122,7 @@ pub fn stop() {
 
     HOOK.store(0, Ordering::SeqCst);
     HOOK_READY.store(false, Ordering::SeqCst);
+    HOOK_FAILED.store(false, Ordering::SeqCst);
     HOOK_THREAD_ID.store(0, Ordering::SeqCst);
     HOST_HWND.store(0, Ordering::SeqCst);
 }
@@ -120,7 +143,6 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
                         Host::post_command(hwnd, HostCommand::ShowPopupAtClock);
                     }
                 }
-                // swallow clock click so system calendar does not also open
                 return LRESULT(1);
             }
         }

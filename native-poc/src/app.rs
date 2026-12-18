@@ -74,16 +74,20 @@ impl App {
         }));
 
         let host = Host::create(state.clone())?;
-        {
+        // Short lock only: never hold SharedState across show_desktop/taskbar::enable
+        // (parking_lot Mutex is non-reentrant; tray-idle path previously deadlocked here).
+        let (want_desktop, want_taskbar) = {
             let mut s = state.lock();
             s.log("host_created tray_ready (no popup/desktop GPU yet)");
-            if s.config.desktop_enabled {
-                drop(s);
-                Self::show_desktop(&host, &state)?;
-            }
-            if state.lock().config.taskbar_enabled {
-                taskbar::enable(&host, state.clone())?;
-                state.lock().log("taskbar_clock_enabled");
+            (s.config.desktop_enabled, s.config.taskbar_enabled)
+        };
+        if want_desktop {
+            Self::show_desktop(&host, &state)?;
+        }
+        if want_taskbar {
+            match taskbar::enable(&host, state.clone()) {
+                Ok(()) => state.lock().log("taskbar_clock_enabled"),
+                Err(e) => state.lock().log(format!("taskbar_enable_failed: {e}")),
             }
         }
 
