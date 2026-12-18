@@ -1,7 +1,7 @@
 //! On-demand calendar popup (create on show, destroy on hide).
 
 use super::d2d::D2dCtx;
-use super::paint;
+use super::paint::{self, PaintView};
 use crate::app::SharedState;
 use crate::host::{Host, HostCommand};
 use parking_lot::Mutex;
@@ -10,18 +10,21 @@ use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, InvalidateRect, UpdateWindow, PAINTSTRUCT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const CLASS: PCWSTR = w!("LiCalendarNativePopup");
-const POPUP_W: i32 = 360;
-const POPUP_H: i32 = 380;
+const POPUP_W: i32 = 420;
+const POPUP_H: i32 = 560;
+const TIMER_ANIM: usize = 42;
+const ANIM_MS: u32 = 50;
 
 pub struct PopupWindow {
     hwnd: HWND,
 }
 
 impl PopupWindow {
-    pub fn create(parent: HWND, state: Arc<Mutex<SharedState>>) -> Result<Self> {
+    pub fn create(parent: HWND, state: Arc<Mutex<SharedState>>, pinned: bool) -> Result<Self> {
         unsafe {
             let hinst = GetModuleHandleW(None)?;
             let wc = WNDCLASSW {
@@ -35,8 +38,14 @@ impl PopupWindow {
             };
             let _ = RegisterClassW(&wc);
 
+            let ex_style = if pinned {
+                WS_EX_TOOLWINDOW | WS_EX_TOPMOST
+            } else {
+                WS_EX_TOOLWINDOW
+            };
+
             let hwnd = CreateWindowExW(
-                WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                ex_style,
                 CLASS,
                 w!("月历"),
                 WS_POPUP | WS_BORDER,
@@ -54,10 +63,32 @@ impl PopupWindow {
                 state,
                 d2d: D2dCtx::new()?,
                 host: parent,
+                anim_timer_on: false,
             });
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(ctx) as isize);
             Ok(Self { hwnd })
         }
+    }
+
+    pub fn apply_pin_style(hwnd: HWND, pinned: bool) -> Result<()> {
+        unsafe {
+            let ex = if pinned {
+                WS_EX_TOOLWINDOW | WS_EX_TOPMOST
+            } else {
+                WS_EX_TOOLWINDOW
+            };
+            let _ = SetWindowLongW(hwnd, GWL_EXSTYLE, ex.0 as i32);
+            let _ = SetWindowPos(
+                hwnd,
+                if pinned { Some(HWND_TOPMOST) } else { Some(HWND_NOTOPMOST) },
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+        Ok(())
     }
 
     pub fn hwnd(&self) -> HWND {
@@ -68,20 +99,13 @@ impl PopupWindow {
         unsafe { IsWindowVisible(self.hwnd).as_bool() }
     }
 
-    pub fn show(&self) {
-        Self::show_hwnd(self.hwnd);
-    }
-
     pub fn show_hwnd(hwnd: HWND) {
         unsafe {
             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             let _ = UpdateWindow(hwnd);
             let _ = SetForegroundWindow(hwnd);
+            update_anim_timer(hwnd);
         }
-    }
-
-    pub fn position_above_anchor(&self, ax: i32, ay: i32, aw: i32, _ah: i32) {
-        Self::position_hwnd_above_anchor(self.hwnd, ax, ay, aw, _ah);
     }
 
     pub fn position_hwnd_above_anchor(hwnd: HWND, ax: i32, ay: i32, aw: i32, _ah: i32) {
@@ -108,6 +132,7 @@ impl PopupWindow {
 
     pub fn destroy(self) {
         unsafe {
+            stop_anim_timer(self.hwnd);
             let ptr = GetWindowLongPtrW(self.hwnd, GWLP_USERDATA) as *mut PopupCtx;
             if !ptr.is_null() {
                 drop(Box::from_raw(ptr));
@@ -122,6 +147,44 @@ struct PopupCtx {
     state: Arc<Mutex<SharedState>>,
     d2d: D2dCtx,
     host: HWND,
+    anim_timer_on: bool,
+}
+
+fn should_animate(state: &SharedState) -> bool {
+    if state.config.reduce_motion {
+        return false;
+    }
+    state
+        .month
+        .cells
+        .iter()
+        .find(|c| c.is_selected)
+        .map(|c| c.events.len() >= 2)
+        .unwrap_or(false)
+}
+
+unsafe fn update_anim_timer(hwnd: HWND) {
+    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
+    if ptr.is_null() {
+        return;
+    }
+    let want = should_animate(&(*ptr).state.lock());
+    let ctx = &mut *ptr;
+    if want && !ctx.anim_timer_on {
+        let _ = SetTimer(Some(hwnd), TIMER_ANIM, ANIM_MS, None);
+        ctx.anim_timer_on = true;
+    } else if !want && ctx.anim_timer_on {
+        stop_anim_timer(hwnd);
+        ctx.anim_timer_on = false;
+    }
+}
+
+unsafe fn stop_anim_timer(hwnd: HWND) {
+    let _ = KillTimer(Some(hwnd), TIMER_ANIM);
+    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
+    if !ptr.is_null() {
+        (*ptr).anim_timer_on = false;
+    }
 }
 
 unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -141,6 +204,11 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             }
             LRESULT(0)
         }
+        WM_TIMER if wp.0 == TIMER_ANIM => {
+            let _ = InvalidateRect(Some(hwnd), None, false);
+            update_anim_timer(hwnd);
+            LRESULT(0)
+        }
         WM_PAINT => {
             let mut ps = PAINTSTRUCT::default();
             BeginPaint(hwnd, &mut ps);
@@ -154,8 +222,32 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                 if ctx.d2d.render.is_none() {
                     let _ = ctx.d2d.ensure_target(hwnd, w.max(1), h.max(1));
                 }
-                let model = ctx.state.lock().month.clone();
-                let _ = paint::paint_month(&ctx.d2d, &model, w as f32, h as f32, true);
+                let snap = {
+                    let s = ctx.state.lock();
+                    (
+                        s.month.clone(),
+                        s.config.theme == "dark",
+                        s.config.footer_visible,
+                        s.config.footer_festival,
+                        s.config.footer_yiji,
+                        s.config.footer_countdown,
+                        s.config.reduce_motion,
+                        s.weather_by_date.clone(),
+                    )
+                };
+                let view = PaintView {
+                    dark: snap.1,
+                    interactive: true,
+                    footer_visible: snap.2,
+                    footer_festival: snap.3,
+                    footer_yiji: snap.4,
+                    footer_countdown: snap.5,
+                    reduce_motion: snap.6,
+                    anim_tick: unsafe { GetTickCount64() },
+                    weather: Some(&snap.7),
+                };
+                let _ = paint::paint_month(&ctx.d2d, &snap.0, w as f32, h as f32, &view);
+                update_anim_timer(hwnd);
             }
             EndPaint(hwnd, &ps);
             LRESULT(0)
@@ -171,7 +263,9 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             if !ptr.is_null() {
                 let ctx = &*ptr;
                 let host = ctx.host;
-                if paint::hit_prev(x, y, width) {
+                if paint::hit_today(x, y) {
+                    Host::post_command(host, HostCommand::GoToday);
+                } else if paint::hit_prev(x, y, width) {
                     Host::post_command(host, HostCommand::PrevMonth);
                 } else if paint::hit_next(x, y, width) {
                     Host::post_command(host, HostCommand::NextMonth);
@@ -181,12 +275,11 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                         Host::post_command(host, HostCommand::SelectDay(d));
                     }
                 }
+                update_anim_timer(hwnd);
             }
             LRESULT(0)
         }
         WM_ACTIVATE => {
-            // Hide when truly deactivated. Skip KILLFOCUS-only paths that fire during
-            // ShowWindow/SetForegroundWindow races (common under automation / tray open).
             if loword(wp.0 as isize) as u32 == WA_INACTIVE as u32 {
                 let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
                 if !ptr.is_null() {

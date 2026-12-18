@@ -1,5 +1,6 @@
 //! Win32 message-loop host + tray (Argus-inspired architecture, original code).
 
+pub mod autostart;
 mod tray;
 
 use crate::app::{App, SharedState};
@@ -30,6 +31,9 @@ pub enum HostCommand {
     SelectDay(chrono::NaiveDate),
     Exit,
     Tick,
+    OpenSettings,
+    ApplySettings,
+    GoToday,
 }
 
 pub struct Host {
@@ -119,6 +123,9 @@ fn encode_command(cmd: HostCommand) -> (usize, isize) {
         HostCommand::NextMonth => (7, 0),
         HostCommand::Exit => (8, 0),
         HostCommand::Tick => (9, 0),
+        HostCommand::OpenSettings => (11, 0),
+        HostCommand::ApplySettings => (12, 0),
+        HostCommand::GoToday => (13, 0),
         HostCommand::SelectDay(d) => {
             use chrono::Datelike;
             let ymd = d.year() as i64 * 10000 + d.month() as i64 * 100 + d.day() as i64;
@@ -139,6 +146,9 @@ fn decode_command(wp: usize, lp: isize) -> Option<HostCommand> {
         7 => Some(HostCommand::NextMonth),
         8 => Some(HostCommand::Exit),
         9 => Some(HostCommand::Tick),
+        11 => Some(HostCommand::OpenSettings),
+        12 => Some(HostCommand::ApplySettings),
+        13 => Some(HostCommand::GoToday),
         10 => {
             let v = lp as i64;
             let y = (v / 10000) as i32;

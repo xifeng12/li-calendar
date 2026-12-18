@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-18T22:41:17.0909219+08:00",
+  "native_tray": {
+    "pb": 2.64,
+    "pws": 2.11
+  },
+  "native_desktop": {
+    "pb": 38.21,
+    "pws": 23.19
+  },
+  "baseline_tray": {
+    "pb": 285.43,
+    "pws": 210.31
+  },
+  "baseline_desktop": {
+    "pb": 290.02,
+    "pws": 202.08
+  },
+  "tray_pb_drop": 99.08,
+  "tray_pws_drop": 99.0,
+  "desk_pb_drop": 86.83,
+  "desk_pws_drop": 88.52,
+  "weather_enabled": false
+}

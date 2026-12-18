@@ -1,7 +1,6 @@
 //! Find taskbar clock rect (UIA) and write minimal custom date text via registry
 //! (same approach as original `registry_clock` / `clock_window`, decoupled).
 
-use chrono::Local;
 use once_cell::sync::Lazy;
 use parking_lot::RwLock;
 use windows::core::*;
@@ -136,8 +135,8 @@ fn find_clock_hwnd() -> Option<HWND> {
     }
 }
 
-/// Snapshot + write custom clock text. Refuses to modify registry if originals cannot be read.
-pub fn apply_custom_clock_text() -> Result<()> {
+/// Snapshot + write custom clock format strings (Windows intl tokens, not live time).
+pub fn apply_custom_clock_text(time_format: &str, date_format: &str) -> Result<()> {
     {
         let mut saved = SAVED_FORMATS.write();
         if saved.is_none() {
@@ -145,9 +144,7 @@ pub fn apply_custom_clock_text() -> Result<()> {
             *saved = Some(snap);
         }
     }
-    let now = Local::now();
-    let text = now.format("%m-%d %H:%M").to_string();
-    write_custom_formats(&text)?;
+    write_custom_formats(time_format, date_format)?;
     invalidate_clock();
     Ok(())
 }
@@ -161,7 +158,7 @@ pub fn restore_system_clock() -> Result<()> {
     Ok(())
 }
 
-fn invalidate_clock() {
+pub fn invalidate_clock() {
     if let Some(hwnd) = find_clock_hwnd() {
         unsafe {
             let _ = InvalidateRect(Some(hwnd), None, true);
@@ -211,7 +208,7 @@ fn try_read_all_formats() -> Result<FormatSnapshot> {
     }
 }
 
-fn write_custom_formats(time_text: &str) -> Result<()> {
+fn write_custom_formats(time_format: &str, date_format: &str) -> Result<()> {
     unsafe {
         let mut key = HKEY::default();
         if RegOpenKeyExW(
@@ -225,10 +222,13 @@ fn write_custom_formats(time_text: &str) -> Result<()> {
         {
             return Err(win32_err("RegOpenKeyExW International KEY_ALL_ACCESS failed"));
         }
-        let tw = HSTRING::from(time_text);
-        for name in FORMAT_KEY_NAMES {
-            set_sz(key, name, &tw)?;
-        }
+        let tw = HSTRING::from(time_format);
+        set_sz(key, FORMAT_KEY_NAMES[0], &tw)?;
+        set_sz(key, FORMAT_KEY_NAMES[1], &tw)?;
+        set_sz(key, FORMAT_KEY_NAMES[2], &tw)?;
+        let dw = HSTRING::from(date_format);
+        set_sz(key, FORMAT_KEY_NAMES[3], &dw)?;
+        set_sz(key, FORMAT_KEY_NAMES[4], &dw)?;
         if RegFlushKey(key).is_err() {
             let _ = RegCloseKey(key);
             return Err(win32_err("RegFlushKey failed after custom clock write"));

@@ -6,6 +6,8 @@
 
 mod app;
 mod calendar;
+#[allow(dead_code)]
+mod weather;
 mod host;
 mod taskbar;
 mod ui;

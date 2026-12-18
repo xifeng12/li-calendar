@@ -12,12 +12,17 @@ use windows::core::{Error, HRESULT, Result};
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
-pub fn enable(host: &Host, state: Arc<Mutex<SharedState>>) -> Result<()> {
-    // Snapshot+write clock first; on any failure leave registry untouched or rolled back.
+pub fn enable(
+    host: &Host,
+    state: Arc<Mutex<SharedState>>,
+    formats: Option<(String, String)>,
+) -> Result<()> {
     clock::refresh_area_cache();
-    if let Err(e) = clock::apply_custom_clock_text() {
-        ENABLED.store(false, Ordering::SeqCst);
-        return Err(e);
+    if let Some((ref tf, ref df)) = formats {
+        if let Err(e) = clock::apply_custom_clock_text(tf, df) {
+            ENABLED.store(false, Ordering::SeqCst);
+            return Err(e);
+        }
     }
     match hook::start(host.hwnd(), state) {
         Ok(()) if hook::is_ready() => {
@@ -56,8 +61,13 @@ pub fn clock_anchor() -> Option<(i32, i32, i32, i32)> {
     clock::anchor_rect()
 }
 
-pub fn refresh_clock_text() {
-    if is_enabled() {
-        let _ = clock::apply_custom_clock_text();
+pub fn refresh_clock_text(formats: Option<(String, String)>) {
+    if !is_enabled() {
+        return;
+    }
+    if let Some((tf, df)) = formats {
+        let _ = clock::apply_custom_clock_text(&tf, &df);
+    } else {
+        clock::invalidate_clock();
     }
 }

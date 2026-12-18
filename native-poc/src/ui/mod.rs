@@ -4,6 +4,8 @@ mod d2d;
 mod desktop;
 mod paint;
 mod popup;
+mod settings;
 
 pub use desktop::DesktopWindow;
 pub use popup::PopupWindow;
+pub use settings::SettingsWindow;

@@ -1,7 +1,7 @@
 //! Desktop calendar: Progman-parented, non-activating, draggable, D2D painted.
 
 use super::d2d::D2dCtx;
-use super::paint;
+use super::paint::{self, PaintView};
 use crate::app::SharedState;
 use parking_lot::Mutex;
 use std::sync::Arc;
@@ -171,8 +171,22 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
                 if ctx.d2d.render.is_none() {
                     let _ = ctx.d2d.ensure_target(hwnd, w, h);
                 }
-                let model = ctx.state.lock().month.clone();
-                let _ = paint::paint_month(&ctx.d2d, &model, w as f32, h as f32, false);
+                let snap = {
+                    let s = ctx.state.lock();
+                    (s.month.clone(), s.config.theme == "dark", s.weather_by_date.clone())
+                };
+                let view = PaintView {
+                    dark: snap.1,
+                    interactive: false,
+                    footer_visible: false,
+                    footer_festival: false,
+                    footer_yiji: false,
+                    footer_countdown: false,
+                    reduce_motion: true,
+                    anim_tick: 0,
+                    weather: Some(&snap.2),
+                };
+                let _ = paint::paint_month(&ctx.d2d, &snap.0, w as f32, h as f32, &view);
             }
             EndPaint(hwnd, &ps);
             LRESULT(0)
