@@ -48,10 +48,22 @@ export function getCalendarWindowKindFromLocation(): string | null {
 
 /**
  * 弹窗类窗口执行 hide，主窗口等执行 close。
+ *
+ * Windows 任务栏弹窗走后端 `hide_calendar`，以触发 WebView2 Low / 延迟 TrySuspend；
+ * macOS 弹窗仍直接 hide，保留原行为。
  */
 export async function closeOrHideCalendarWindow(windowKind: string | null): Promise<void> {
   const currentWindow = getCurrentWindow();
-  if (windowKind === 'popup' || windowKind === 'macos-popup') {
+  if (windowKind === 'popup') {
+    try {
+      await invoke('hide_calendar');
+    } catch (error) {
+      console.error('hide_calendar failed, falling back to window.hide()', error);
+      await currentWindow.hide();
+    }
+    return;
+  }
+  if (windowKind === 'macos-popup') {
     await currentWindow.hide();
     return;
   }

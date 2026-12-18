@@ -25,6 +25,7 @@ impl PopupManager for CalendarWindowManager {
         self.suppress_popup_auto_hide.store(false, Ordering::SeqCst);
         if let Some(popup_window) = &self.taskbar_popup_window {
             popup_window.hide()?;
+            super::webview2_memory::on_popup_hidden(popup_window);
         }
         Ok(())
     }
@@ -150,6 +151,8 @@ impl CalendarWindowManager {
         popup_window: &WebviewWindow,
         position: Option<tauri::PhysicalPosition<i32>>,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        // 显示前先 Resume / 恢复 NORMAL，避免挂起态直接 show。
+        super::webview2_memory::on_popup_about_to_show(popup_window);
         if let Some(position) = position {
             popup_window.set_position(tauri::Position::Physical(position))?;
         } else {
@@ -249,6 +252,7 @@ impl CalendarWindowManager {
                 if should_hide {
                     let _ = suppress_popup_auto_hide.swap(false, Ordering::SeqCst);
                     let _ = popup_window_handle.hide();
+                    super::webview2_memory::on_popup_hidden(&popup_window_handle);
                 }
             }
             _ => {}
@@ -287,6 +291,7 @@ impl CalendarWindowManager {
     /// 关闭并释放任务栏弹窗窗口实例。
     pub fn close_calendar_window(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         if let Some(popup_window) = self.taskbar_popup_window.take() {
+            let _ = super::webview2_memory::bump_popup_memory_generation();
             popup_window.close()?;
         }
         Ok(())

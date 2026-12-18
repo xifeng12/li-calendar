@@ -32,5 +32,29 @@ export default defineConfig({
     cssCodeSplit: true,
     // 禁用 sourcemap
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // 按窗口/重型依赖分包，日历 WebView 不预加载设置页 antd 全量
+        manualChunks(id) {
+          if (id.includes('node_modules/antd') || id.includes('node_modules/@ant-design')) {
+            return 'antd';
+          }
+          if (id.includes('node_modules/lunar-typescript')) {
+            return 'lunar';
+          }
+          if (id.includes('/src/components/settings/') || id.includes('/src/windows/MainWindow')) {
+            return 'settings';
+          }
+          if (
+            id.includes('/src/windows/PopupWindow') ||
+            id.includes('/src/windows/DesktopWindow') ||
+            id.includes('/src/windows/MacosPopupWindow') ||
+            id.includes('/src/components/calendar/')
+          ) {
+            return 'calendar-ui';
+          }
+        },
+      },
+    },
   },
 });

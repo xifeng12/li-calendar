@@ -4,7 +4,7 @@ use crate::window_manager::CalendarWindowManager;
 use crate::AppState;
 #[cfg(windows)]
 use std::sync::atomic::Ordering;
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 /// 内部辅助函数：执行需要操作 `window_manager` 的闭包，并处理锁定和错误转换。
 ///
@@ -92,10 +92,13 @@ pub async fn popup_ready(state: State<'_, AppState>) -> Result<(), String> {
 
 /// 隐藏日历窗口。
 ///
+/// 不要求任务栏组件开关：托盘唤起的弹窗在未启用「替换任务栏日历」时也需走同一隐藏策略
+///（Windows 上会触发 WebView2 Low / 延迟 TrySuspend）。
+///
 /// * `state` - 注入的应用状态
 #[tauri::command]
 pub async fn hide_calendar(state: State<'_, AppState>) -> Result<(), String> {
-    with_window_manager(&state, true, |wm| wm.hide_popup().map_err(|error| error.to_string()))
+    with_window_manager(&state, false, |wm| wm.hide_popup().map_err(|error| error.to_string()))
 }
 
 /// 打开主界面窗口；若不存在则创建。
@@ -112,7 +115,20 @@ pub async fn open_main_window(app_handle: AppHandle, window: WebviewWindow) -> R
         .run_on_main_thread(move || {
             let result: Result<(), String> = (|| {
                 if current_window_label == "calendar" {
-                    current_window.hide().map_err(|error| error.to_string())?;
+                    // 走窗口管理器 hide_popup，确保 Windows WebView2 内存策略生效；
+                    // 管理器不可用时再回退到原生 hide。
+                    let hid_via_manager = main_thread_app_handle
+                        .try_state::<AppState>()
+                        .and_then(|state| {
+                            let mut guard = state.window_manager.lock().ok()?;
+                            let wm = guard.as_mut()?;
+                            wm.hide_popup().ok()?;
+                            Some(())
+                        })
+                        .is_some();
+                    if !hid_via_manager {
+                        current_window.hide().map_err(|error| error.to_string())?;
+                    }
                 }
                 crate::window_manager::show_or_create_main_window(&main_thread_app_handle);
                 Ok(())

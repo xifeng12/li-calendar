@@ -1,5 +1,5 @@
-import dayjs, { type Dayjs } from 'dayjs';
 import { invoke } from '@tauri-apps/api/core';
+import dayjs, { type Dayjs } from 'dayjs';
 import { Solar } from 'lunar-typescript';
 import {
   type CSSProperties,
@@ -17,7 +17,10 @@ import type { CalendarMonthNavProps } from '../../components/calendar/subs/Calen
 import { openFestivalBaike } from '../../http/baike.ts';
 import { useCalendarViewStyles } from '../../styles/useCalendarViewStyles.ts';
 import { useConfigSync } from '../../sync/configStore.ts';
-import { getCalendarCellViewModel } from '../../utils/calendar/calendarCellModel.ts';
+import {
+  getCachedMonthBaseModels,
+  mergeCellSelectionState,
+} from '../../utils/calendar/calendarCellModel.ts';
 import { getSelectedFestivalsWithJieQi } from '../../utils/calendar/calendarFestivals.ts';
 import { buildMonthCells } from '../../utils/calendar/calendarMonthUtils.ts';
 import { isWindows } from '../../utils/platform.ts';
@@ -33,8 +36,10 @@ import { useCalendarTheme } from './useCalendarTheme.ts';
 import { useHolidayCountdown } from './useHolidayCountdown.ts';
 import { useTauriCalendarResize } from './useTauriCalendarResize.ts';
 
-/** 用前端 `dayjs()` 刷新「今天」与跨日检测的轮询间隔 */
+/** 用前端 `dayjs()` 刷新「今天」与跨日检测的轮询间隔（仅在页面可见时） */
 const SYSTEM_TIME_POLL_MS = 1_000;
+/** 隐藏窗口时降低跨日检查频率，减少后台唤醒 */
+const SYSTEM_TIME_POLL_HIDDEN_MS = 60_000;
 
 /** 首帧生效前占位的公历时刻（Unix 0），仅用于 `useState` 初始值，不表示「当前时间」。 */
 const PENDING_BACKEND_TIME = dayjs(0);
@@ -170,14 +175,42 @@ export function useCalendarViewModel({
     }
   };
 
-  /** 挂载时立即用本地时间 tick 一次，之后每秒用 `dayjs()` 更新（跨日或补初始化）。 */
+  /**
+   * 挂载时立即用本地时间 tick 一次；可见时每秒检查跨日，隐藏时降频。
+   * 另监听 visibility / pageshow，覆盖休眠恢复与系统时间调整后回到前台。
+   */
   useEffect(() => {
+    let id: number | undefined;
     const tick = (): void => {
       applyBackendTimeTickRef.current(dayjs());
     };
+    const clearPoll = (): void => {
+      if (id !== undefined) {
+        window.clearInterval(id);
+        id = undefined;
+      }
+    };
+    const startPoll = (): void => {
+      clearPoll();
+      const ms = document.hidden ? SYSTEM_TIME_POLL_HIDDEN_MS : SYSTEM_TIME_POLL_MS;
+      id = window.setInterval(tick, ms);
+    };
+    const onVisibilityOrResume = (): void => {
+      tick();
+      startPoll();
+    };
+
     tick();
-    const id = window.setInterval(tick, SYSTEM_TIME_POLL_MS);
-    return () => window.clearInterval(id);
+    startPoll();
+    document.addEventListener('visibilitychange', onVisibilityOrResume);
+    window.addEventListener('pageshow', onVisibilityOrResume);
+    window.addEventListener('focus', onVisibilityOrResume);
+    return () => {
+      clearPoll();
+      document.removeEventListener('visibilitychange', onVisibilityOrResume);
+      window.removeEventListener('pageshow', onVisibilityOrResume);
+      window.removeEventListener('focus', onVisibilityOrResume);
+    };
   }, []);
 
   /** 根节点尺寸监听 ref，用于桌面端自动调整窗口大小。 */
@@ -233,12 +266,10 @@ export function useCalendarViewModel({
   /** 最近的节假日倒计时信息。 */
   const holidayCountdown = useHolidayCountdown(calendarToday);
 
-  // 月网格：先算 42 个公历日，再为每格生成展示模型（农历、角标、tooltip）
+  // 月网格：42 格基础模型按月份缓存；选中/今天仅叠加布尔态，避免重复农历计算
   const monthCells = buildMonthCells(panelMonth);
-  /** 把日期数组进一步映射为视图层可直接消费的单元格模型。 */
-  const cellModels = monthCells.map((date) =>
-    getCalendarCellViewModel(date, panelMonth, selectedDate, calendarToday),
-  );
+  const baseCellModels = getCachedMonthBaseModels(panelMonth, monthCells);
+  const cellModels = mergeCellSelectionState(baseCellModels, selectedDate, calendarToday);
 
   /** 当前选中日期对应的公历对象。 */
   const selectedSolar = Solar.fromDate(selectedDate.toDate());
@@ -260,8 +291,7 @@ export function useCalendarViewModel({
 
   /** 当前窗口类型，用于决定关闭时是 hide 还是 close。 */
   const windowKind = getCalendarWindowKindFromLocation();
-  const showPinButtonEffective =
-    showPinButton && !(windowKind === 'desktop' && isWindows);
+  const showPinButtonEffective = showPinButton && !(windowKind === 'desktop' && isWindows);
 
   /** 关闭或隐藏当前日历窗口；从桌面组件收起时同步关闭「桌面组件」开关。 */
   const handleClose = (): void => {
