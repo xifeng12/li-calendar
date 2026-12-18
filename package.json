@@ -12,6 +12,8 @@
     "lint:fix": "biome check --fix",
     "format": "biome format --write",
     "typecheck": "tsc --noEmit",
+    "bench:calendar": "node scripts/bench/calendar-workload.mjs",
+    "bench:selection": "node scripts/bench/calendar-selection-churn.mjs",
     "lint:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings",
     "format:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml",
     "build:mac-arm64": "tauri build --target aarch64-apple-darwin",

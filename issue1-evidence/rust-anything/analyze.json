@@ -1,0 +1,1232 @@
+{
+  "schema": "rust-anything/analyze@1",
+  "language": "ts",
+  "summary": {
+    "packages": 1,
+    "source_files": 37,
+    "test_files": 0,
+    "ui_files": 20,
+    "loc": 4155,
+    "units": 24,
+    "ready": 12,
+    "caution": 0,
+    "blocked": 0,
+    "keep": 12,
+    "parse_errors": 0
+  },
+  "packages": [
+    {
+      "name": "li-calendar",
+      "dir": "",
+      "order": 1,
+      "runtime": "portable",
+      "workspace_deps": [],
+      "test_files": 0,
+      "units": [
+        "scripts/bench/",
+        "src/components/",
+        "src/components/calendar/",
+        "src/components/calendar/subs/",
+        "src/components/settings/",
+        "src/components/settings/forms/",
+        "src/constants/",
+        "src/debugConst.ts",
+        "src/enums/",
+        "src/enums/type/",
+        "src/hooks/",
+        "src/hooks/calender/",
+        "src/hooks/settings/",
+        "src/http/",
+        "src/main.tsx",
+        "src/styles/",
+        "src/styles/calendarView/",
+        "src/sync/",
+        "src/sync/base/",
+        "src/sync/type/",
+        "src/utils/",
+        "src/utils/calendar/",
+        "src/windows/",
+        "src/windows/mobile/"
+      ]
+    }
+  ],
+  "units": [
+    {
+      "id": "scripts/bench/",
+      "package": "li-calendar",
+      "files": [
+        "scripts/bench/calendar-selection-churn.mjs",
+        "scripts/bench/calendar-workload.mjs"
+      ],
+      "loc": 238,
+      "wave": 0,
+      "readiness": 82,
+      "status": "ready",
+      "bridge": "napi-rs",
+      "platforms": [
+        "node"
+      ],
+      "risks": [
+        {
+          "risk": "string-offsets",
+          "severity": "high",
+          "count": 2,
+          "samples": [
+            "scripts/bench/calendar-selection-churn.mjs:93",
+            "scripts/bench/calendar-workload.mjs:153"
+          ]
+        },
+        {
+          "risk": "json",
+          "severity": "low",
+          "count": 2,
+          "samples": [
+            "scripts/bench/calendar-selection-churn.mjs:91",
+            "scripts/bench/calendar-workload.mjs:163"
+          ]
+        }
+      ],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [
+        "dayjs",
+        "lunar-typescript"
+      ],
+      "direct_tests": 0,
+      "fan_in": 0,
+      "density": 2.9,
+      "priority": 57,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "1 npm dependencies not in the crate table: check them by hand.",
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first."
+      ]
+    },
+    {
+      "id": "src/components/",
+      "package": "li-calendar",
+      "files": [
+        "src/components/About.tsx"
+      ],
+      "loc": 81,
+      "wave": 2,
+      "readiness": 79,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "ui"
+      ],
+      "risks": [
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 4,
+          "samples": [
+            "src/components/About.tsx:34",
+            "src/components/About.tsx:35",
+            "src/components/About.tsx:73"
+          ]
+        },
+        {
+          "risk": "json",
+          "severity": "low",
+          "count": 1,
+          "samples": [
+            "src/components/About.tsx:36"
+          ]
+        }
+      ],
+      "internal_deps": [
+        "src/constants/",
+        "src/debugConst.ts"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "@tauri-apps/plugin-clipboard-manager",
+        "@tauri-apps/plugin-opener",
+        "antd"
+      ],
+      "direct_tests": 0,
+      "fan_in": 1,
+      "density": 0.0,
+      "priority": 49,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language.",
+        "3 npm dependencies not in the crate table: check them by hand."
+      ]
+    },
+    {
+      "id": "src/components/calendar/",
+      "package": "li-calendar",
+      "files": [
+        "src/components/calendar/CalendarView.tsx"
+      ],
+      "loc": 71,
+      "wave": 4,
+      "readiness": 95,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "ui"
+      ],
+      "risks": [],
+      "internal_deps": [
+        "src/components/calendar/subs/",
+        "src/hooks/calender/",
+        "src/utils/calendar/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 2,
+      "density": 0.0,
+      "priority": 56,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language."
+      ]
+    },
+    {
+      "id": "src/components/calendar/subs/",
+      "package": "li-calendar",
+      "files": [
+        "src/components/calendar/subs/CalendarFooter.tsx",
+        "src/components/calendar/subs/CalendarHeader.tsx",
+        "src/components/calendar/subs/CalendarMonthGrid.tsx",
+        "src/components/calendar/subs/CalendarMonthNav.tsx"
+      ],
+      "loc": 384,
+      "wave": 3,
+      "readiness": 68,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "ui"
+      ],
+      "risks": [
+        {
+          "risk": "callbacks",
+          "severity": "medium",
+          "count": 9,
+          "samples": [
+            "src/components/calendar/subs/CalendarFooter.tsx:22",
+            "src/components/calendar/subs/CalendarHeader.tsx:39",
+            "src/components/calendar/subs/CalendarHeader.tsx:41"
+          ]
+        }
+      ],
+      "internal_deps": [
+        "src/hooks/calender/",
+        "src/styles/",
+        "src/utils/calendar/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "@ant-design/icons",
+        "antd",
+        "classnames"
+      ],
+      "direct_tests": 0,
+      "fan_in": 2,
+      "density": 0.0,
+      "priority": 44,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language.",
+        "3 npm dependencies not in the crate table: check them by hand.",
+        "Import cycle with src/hooks/calender/: port them together."
+      ]
+    },
+    {
+      "id": "src/components/settings/",
+      "package": "li-calendar",
+      "files": [
+        "src/components/settings/Settings.tsx"
+      ],
+      "loc": 98,
+      "wave": 5,
+      "readiness": 92,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "ui"
+      ],
+      "risks": [],
+      "internal_deps": [
+        "src/components/",
+        "src/components/settings/forms/",
+        "src/utils/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "antd"
+      ],
+      "direct_tests": 0,
+      "fan_in": 1,
+      "density": 0.0,
+      "priority": 56,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language.",
+        "1 npm dependencies not in the crate table: check them by hand."
+      ]
+    },
+    {
+      "id": "src/components/settings/forms/",
+      "package": "li-calendar",
+      "files": [
+        "src/components/settings/forms/AutostartForm.tsx",
+        "src/components/settings/forms/CalendarForm.tsx",
+        "src/components/settings/forms/MacosTrayTitleSettings.tsx",
+        "src/components/settings/forms/TransparentEffectForm.tsx",
+        "src/components/settings/forms/WidgetShowForm.tsx",
+        "src/components/settings/forms/WindowsTrayForm.tsx"
+      ],
+      "loc": 945,
+      "wave": 4,
+      "readiness": 46,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "ui"
+      ],
+      "risks": [
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 29,
+          "samples": [
+            "src/components/settings/forms/AutostartForm.tsx:37",
+            "src/components/settings/forms/AutostartForm.tsx:41",
+            "src/components/settings/forms/AutostartForm.tsx:43"
+          ]
+        },
+        {
+          "risk": "dynamic-typing",
+          "severity": "medium",
+          "count": 1,
+          "samples": [
+            "src/components/settings/forms/TransparentEffectForm.tsx:56"
+          ]
+        },
+        {
+          "risk": "callbacks",
+          "severity": "medium",
+          "count": 1,
+          "samples": [
+            "src/components/settings/forms/WindowsTrayForm.tsx:32"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 9,
+          "samples": [
+            "src/components/settings/forms/AutostartForm.tsx:39",
+            "src/components/settings/forms/MacosTrayTitleSettings.tsx:129",
+            "src/components/settings/forms/MacosTrayTitleSettings.tsx:149"
+          ]
+        }
+      ],
+      "internal_deps": [
+        "src/debugConst.ts",
+        "src/enums/",
+        "src/hooks/settings/",
+        "src/sync/base/",
+        "src/sync/",
+        "src/sync/type/",
+        "src/utils/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "@tauri-apps/api",
+        "@tauri-apps/plugin-autostart",
+        "antd",
+        "dayjs"
+      ],
+      "direct_tests": 0,
+      "fan_in": 1,
+      "density": 0.1,
+      "priority": 28,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language.",
+        "3 npm dependencies not in the crate table: check them by hand."
+      ]
+    },
+    {
+      "id": "src/constants/",
+      "package": "li-calendar",
+      "files": [
+        "src/constants/env.ts",
+        "src/constants/link.ts",
+        "src/constants/soft.ts",
+        "src/constants/window.ts"
+      ],
+      "loc": 32,
+      "wave": 1,
+      "readiness": 82,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 4,
+          "samples": [
+            "src/constants/env.ts:15",
+            "src/constants/env.ts:17",
+            "src/constants/env.ts:18"
+          ]
+        }
+      ],
+      "internal_deps": [
+        "src/utils/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "@tauri-apps/api",
+        "@tauri-apps/plugin-os"
+      ],
+      "direct_tests": 0,
+      "fan_in": 3,
+      "density": 0.0,
+      "priority": 45,
+      "exports": 1,
+      "bridgeable": 1,
+      "notes": [
+        "2 npm dependencies not in the crate table: check them by hand.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/debugConst.ts",
+      "package": "li-calendar",
+      "files": [
+        "src/debugConst.ts"
+      ],
+      "loc": 4,
+      "wave": 0,
+      "readiness": 97,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 2,
+      "density": 0.0,
+      "priority": 49,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/enums/",
+      "package": "li-calendar",
+      "files": [
+        "src/enums/trayClockEnum.ts"
+      ],
+      "loc": 25,
+      "wave": 0,
+      "readiness": 90,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [
+        {
+          "risk": "ordered-collections",
+          "severity": "medium",
+          "count": 2,
+          "samples": [
+            "src/enums/trayClockEnum.ts:23",
+            "src/enums/trayClockEnum.ts:27"
+          ]
+        }
+      ],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 4,
+      "density": 0.0,
+      "priority": 48,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/enums/type/",
+      "package": "li-calendar",
+      "files": [
+        "src/enums/type/form.ts"
+      ],
+      "loc": 8,
+      "wave": 0,
+      "readiness": 100,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "ui"
+      ],
+      "risks": [],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 0,
+      "density": 0.0,
+      "priority": 51,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language."
+      ]
+    },
+    {
+      "id": "src/hooks/",
+      "package": "li-calendar",
+      "files": [
+        "src/hooks/useWindowCornerMask.ts"
+      ],
+      "loc": 50,
+      "wave": 2,
+      "readiness": 97,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "browser",
+        "ui"
+      ],
+      "risks": [],
+      "internal_deps": [
+        "src/constants/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 1,
+      "density": 0.0,
+      "priority": 55,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language."
+      ]
+    },
+    {
+      "id": "src/hooks/calender/",
+      "package": "li-calendar",
+      "files": [
+        "src/hooks/calender/CalendarViewContext.tsx",
+        "src/hooks/calender/useCalendarPin.ts",
+        "src/hooks/calender/useCalendarSwipeMonth.ts",
+        "src/hooks/calender/useCalendarTheme.ts",
+        "src/hooks/calender/useCalendarViewModel.ts",
+        "src/hooks/calender/useHolidayCountdown.ts",
+        "src/hooks/calender/useTauriCalendarResize.ts"
+      ],
+      "loc": 585,
+      "wave": 3,
+      "readiness": 58,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "browser",
+        "ui"
+      ],
+      "risks": [
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 16,
+          "samples": [
+            "src/hooks/calender/useCalendarPin.ts:33",
+            "src/hooks/calender/useCalendarPin.ts:36",
+            "src/hooks/calender/useCalendarPin.ts:42"
+          ]
+        },
+        {
+          "risk": "callbacks",
+          "severity": "medium",
+          "count": 8,
+          "samples": [
+            "src/hooks/calender/useCalendarPin.ts:8",
+            "src/hooks/calender/useCalendarSwipeMonth.ts:5",
+            "src/hooks/calender/useCalendarSwipeMonth.ts:6"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 4,
+          "samples": [
+            "src/hooks/calender/CalendarViewContext.tsx:21",
+            "src/hooks/calender/useCalendarPin.ts:41",
+            "src/hooks/calender/useCalendarViewModel.ts:259"
+          ]
+        }
+      ],
+      "internal_deps": [
+        "src/components/calendar/subs/",
+        "src/http/",
+        "src/styles/",
+        "src/sync/",
+        "src/sync/type/",
+        "src/utils/calendar/",
+        "src/utils/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "@tauri-apps/api",
+        "dayjs",
+        "lunar-typescript"
+      ],
+      "direct_tests": 0,
+      "fan_in": 2,
+      "density": 0.2,
+      "priority": 39,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language.",
+        "2 npm dependencies not in the crate table: check them by hand.",
+        "Import cycle with src/components/calendar/subs/: port them together."
+      ]
+    },
+    {
+      "id": "src/hooks/settings/",
+      "package": "li-calendar",
+      "files": [
+        "src/hooks/settings/useClockManager.ts",
+        "src/hooks/settings/useWindowsTrayClockBootstrap.ts"
+      ],
+      "loc": 75,
+      "wave": 3,
+      "readiness": 82,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "ui"
+      ],
+      "risks": [
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 4,
+          "samples": [
+            "src/hooks/settings/useClockManager.ts:24",
+            "src/hooks/settings/useClockManager.ts:35",
+            "src/hooks/settings/useClockManager.ts:42"
+          ]
+        },
+        {
+          "risk": "callbacks",
+          "severity": "medium",
+          "count": 2,
+          "samples": [
+            "src/hooks/settings/useClockManager.ts:8",
+            "src/hooks/settings/useClockManager.ts:13"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 2,
+          "samples": [
+            "src/hooks/settings/useClockManager.ts:31",
+            "src/hooks/settings/useClockManager.ts:46"
+          ]
+        }
+      ],
+      "internal_deps": [
+        "src/enums/",
+        "src/sync/",
+        "src/utils/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "@tauri-apps/api"
+      ],
+      "direct_tests": 0,
+      "fan_in": 2,
+      "density": 0.0,
+      "priority": 50,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language.",
+        "1 npm dependencies not in the crate table: check them by hand."
+      ]
+    },
+    {
+      "id": "src/http/",
+      "package": "li-calendar",
+      "files": [
+        "src/http/baike.ts"
+      ],
+      "loc": 12,
+      "wave": 0,
+      "readiness": 90,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 2,
+          "samples": [
+            "src/http/baike.ts:6",
+            "src/http/baike.ts:9"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 1,
+          "samples": [
+            "src/http/baike.ts:8"
+          ]
+        }
+      ],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [
+        "@tauri-apps/plugin-opener"
+      ],
+      "direct_tests": 0,
+      "fan_in": 1,
+      "density": 0.0,
+      "priority": 47,
+      "exports": 1,
+      "bridgeable": 1,
+      "notes": [
+        "1 npm dependencies not in the crate table: check them by hand.",
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/main.tsx",
+      "package": "li-calendar",
+      "files": [
+        "src/main.tsx"
+      ],
+      "loc": 67,
+      "wave": 7,
+      "readiness": 94,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "browser",
+        "ui"
+      ],
+      "risks": [],
+      "internal_deps": [
+        "src/hooks/settings/",
+        "src/sync/base/",
+        "src/utils/",
+        "src/windows/",
+        "src/windows/mobile/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "react-dom"
+      ],
+      "direct_tests": 0,
+      "fan_in": 0,
+      "density": 0.0,
+      "priority": 56,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language.",
+        "1 npm dependencies not in the crate table: check them by hand.",
+        "1 imports use aliases or virtual modules and were not followed."
+      ]
+    },
+    {
+      "id": "src/styles/",
+      "package": "li-calendar",
+      "files": [
+        "src/styles/useCalendarViewStyles.ts"
+      ],
+      "loc": 31,
+      "wave": 1,
+      "readiness": 92,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [],
+      "internal_deps": [
+        "src/styles/calendarView/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "antd-style"
+      ],
+      "direct_tests": 0,
+      "fan_in": 2,
+      "density": 0.0,
+      "priority": 50,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "1 npm dependencies not in the crate table: check them by hand.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/styles/calendarView/",
+      "package": "li-calendar",
+      "files": [
+        "src/styles/calendarView/computeCalendarTheme.ts",
+        "src/styles/calendarView/footerStyles.ts",
+        "src/styles/calendarView/gridStyles.ts",
+        "src/styles/calendarView/headerStyles.ts",
+        "src/styles/calendarView/navStyles.ts",
+        "src/styles/calendarView/shellStyles.ts",
+        "src/styles/calendarView/types.ts"
+      ],
+      "loc": 466,
+      "wave": 0,
+      "readiness": 87,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 1,
+      "density": 0.0,
+      "priority": 53,
+      "exports": 6,
+      "bridgeable": 6,
+      "notes": [
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/sync/",
+      "package": "li-calendar",
+      "files": [
+        "src/sync/configStore.ts"
+      ],
+      "loc": 48,
+      "wave": 2,
+      "readiness": 91,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [],
+      "internal_deps": [
+        "src/enums/",
+        "src/sync/base/",
+        "src/sync/type/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 5,
+      "density": 0.0,
+      "priority": 52,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "Import cycle with src/sync/base/: port them together.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/sync/base/",
+      "package": "li-calendar",
+      "files": [
+        "src/sync/base/crossWindowSync.ts",
+        "src/sync/base/syncValuesConfig.ts"
+      ],
+      "loc": 120,
+      "wave": 2,
+      "readiness": 60,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 26,
+          "samples": [
+            "src/sync/base/crossWindowSync.ts:20",
+            "src/sync/base/crossWindowSync.ts:22",
+            "src/sync/base/crossWindowSync.ts:23"
+          ]
+        },
+        {
+          "risk": "ordered-collections",
+          "severity": "medium",
+          "count": 5,
+          "samples": [
+            "src/sync/base/crossWindowSync.ts:5",
+            "src/sync/base/crossWindowSync.ts:6",
+            "src/sync/base/crossWindowSync.ts:102"
+          ]
+        },
+        {
+          "risk": "callbacks",
+          "severity": "medium",
+          "count": 4,
+          "samples": [
+            "src/sync/base/crossWindowSync.ts:12",
+            "src/sync/base/crossWindowSync.ts:13",
+            "src/sync/base/crossWindowSync.ts:14"
+          ]
+        }
+      ],
+      "internal_deps": [
+        "src/sync/",
+        "src/sync/type/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "@tauri-apps/api",
+        "@tauri-apps/plugin-store",
+        "zustand"
+      ],
+      "direct_tests": 0,
+      "fan_in": 3,
+      "density": 0.8,
+      "priority": 42,
+      "exports": 3,
+      "bridgeable": 2,
+      "notes": [
+        "3 npm dependencies not in the crate table: check them by hand.",
+        "Import cycle with src/sync/: port them together.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/sync/type/",
+      "package": "li-calendar",
+      "files": [
+        "src/sync/type/configTypes.ts"
+      ],
+      "loc": 86,
+      "wave": 1,
+      "readiness": 92,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [],
+      "internal_deps": [
+        "src/enums/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 4,
+      "density": 0.0,
+      "priority": 56,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/utils/",
+      "package": "li-calendar",
+      "files": [
+        "src/utils/platform.ts",
+        "src/utils/tauriUtils.ts"
+      ],
+      "loc": 99,
+      "wave": 0,
+      "readiness": 69,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [
+        "browser"
+      ],
+      "risks": [
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 7,
+          "samples": [
+            "src/utils/tauriUtils.ts:52",
+            "src/utils/tauriUtils.ts:55",
+            "src/utils/tauriUtils.ts:58"
+          ]
+        },
+        {
+          "risk": "callbacks",
+          "severity": "medium",
+          "count": 2,
+          "samples": [
+            "src/utils/tauriUtils.ts:37",
+            "src/utils/tauriUtils.ts:37"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 1,
+          "samples": [
+            "src/utils/platform.ts:15"
+          ]
+        }
+      ],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [
+        "@tauri-apps/api",
+        "@tauri-apps/plugin-os"
+      ],
+      "direct_tests": 0,
+      "fan_in": 7,
+      "density": 0.0,
+      "priority": 44,
+      "exports": 7,
+      "bridgeable": 6,
+      "notes": [
+        "2 npm dependencies not in the crate table: check them by hand.",
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/utils/calendar/",
+      "package": "li-calendar",
+      "files": [
+        "src/utils/calendar/calendarCellModel.ts",
+        "src/utils/calendar/calendarFestivals.ts",
+        "src/utils/calendar/calendarMonthUtils.ts",
+        "src/utils/calendar/setupDayjsCalendar.ts"
+      ],
+      "loc": 197,
+      "wave": 0,
+      "readiness": 87,
+      "status": "ready",
+      "bridge": "wasm-bindgen",
+      "platforms": [],
+      "risks": [],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [
+        "dayjs",
+        "lunar-typescript"
+      ],
+      "direct_tests": 0,
+      "fan_in": 3,
+      "density": 0.0,
+      "priority": 53,
+      "exports": 8,
+      "bridgeable": 8,
+      "notes": [
+        "1 npm dependencies not in the crate table: check them by hand.",
+        "Leaf: imports no other unit.",
+        "No tests found: write characterization tests against the original code first.",
+        "Portable code: wasm-bindgen keeps it running in browsers and Node."
+      ]
+    },
+    {
+      "id": "src/windows/",
+      "package": "li-calendar",
+      "files": [
+        "src/windows/DesktopWindow.tsx",
+        "src/windows/MacosPopupWindow.tsx",
+        "src/windows/MainWindow.tsx",
+        "src/windows/PopupWindow.tsx"
+      ],
+      "loc": 394,
+      "wave": 6,
+      "readiness": 67,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "browser",
+        "ui"
+      ],
+      "risks": [
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 16,
+          "samples": [
+            "src/windows/DesktopWindow.tsx:35",
+            "src/windows/DesktopWindow.tsx:39",
+            "src/windows/DesktopWindow.tsx:41"
+          ]
+        },
+        {
+          "risk": "callbacks",
+          "severity": "medium",
+          "count": 2,
+          "samples": [
+            "src/windows/DesktopWindow.tsx:93",
+            "src/windows/PopupWindow.tsx:25"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 3,
+          "samples": [
+            "src/windows/DesktopWindow.tsx:36",
+            "src/windows/PopupWindow.tsx:44",
+            "src/windows/PopupWindow.tsx:55"
+          ]
+        }
+      ],
+      "internal_deps": [
+        "src/components/calendar/",
+        "src/components/settings/",
+        "src/constants/",
+        "src/hooks/",
+        "src/sync/",
+        "src/utils/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [
+        "@tauri-apps/api",
+        "antd"
+      ],
+      "direct_tests": 0,
+      "fan_in": 1,
+      "density": 0.0,
+      "priority": 44,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language.",
+        "2 npm dependencies not in the crate table: check them by hand."
+      ]
+    },
+    {
+      "id": "src/windows/mobile/",
+      "package": "li-calendar",
+      "files": [
+        "src/windows/mobile/MobileWindow.tsx"
+      ],
+      "loc": 39,
+      "wave": 5,
+      "readiness": 98,
+      "status": "keep",
+      "bridge": "keep-in-js",
+      "platforms": [
+        "ui"
+      ],
+      "risks": [],
+      "internal_deps": [
+        "src/components/calendar/"
+      ],
+      "workspace_deps": [],
+      "external_deps": [],
+      "direct_tests": 0,
+      "fan_in": 1,
+      "density": 0.0,
+      "priority": 54,
+      "exports": 0,
+      "bridgeable": 0,
+      "notes": [
+        "UI code: keep in the original language."
+      ]
+    }
+  ],
+  "start_here": [
+    "src/styles/calendarView/",
+    "src/utils/calendar/",
+    "src/constants/",
+    "src/utils/",
+    "src/sync/base/"
+  ],
+  "dependencies": [
+    {
+      "name": "@tauri-apps/api",
+      "used_by": 3,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "@tauri-apps/plugin-os",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "lunar-typescript",
+      "used_by": 2,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "@tauri-apps/plugin-opener",
+      "used_by": 1,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "@tauri-apps/plugin-store",
+      "used_by": 1,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "antd-style",
+      "used_by": 1,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "zustand",
+      "used_by": 1,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "dayjs",
+      "used_by": 2,
+      "crates": "jiff",
+      "fit": "good",
+      "note": ""
+    }
+  ]
+}

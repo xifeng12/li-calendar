@@ -1,15 +1,20 @@
-import { type ReactElement, useEffect, useState } from 'react';
+import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { isMobile } from './utils/platform.ts';
 import { addMobileNavigationListener, getMobileAppViewFromLocation } from './utils/tauriUtils.ts';
-import DesktopWindow from './windows/DesktopWindow.tsx';
-import MacosPopupWindow from './windows/MacosPopupWindow.tsx';
-import MainWindow from './windows/MainWindow.tsx';
-import MobileWindow from './windows/mobile/MobileWindow.tsx';
-import PopupWindow from './windows/PopupWindow.tsx';
 import './global.css';
 import { useWindowsTrayClockBootstrap } from './hooks/settings/useWindowsTrayClockBootstrap.ts';
 import { prepareSync } from './sync/base/crossWindowSync.ts';
+
+/**
+ * 按窗口类型动态导入，避免日历弹窗/桌面组件打包进设置页与移动端依赖。
+ * MainWindow（antd 设置）仅在主窗口路径加载。
+ */
+const PopupWindow = lazy(() => import('./windows/PopupWindow.tsx'));
+const MacosPopupWindow = lazy(() => import('./windows/MacosPopupWindow.tsx'));
+const DesktopWindow = lazy(() => import('./windows/DesktopWindow.tsx'));
+const MainWindow = lazy(() => import('./windows/MainWindow.tsx'));
+const MobileWindow = lazy(() => import('./windows/mobile/MobileWindow.tsx'));
 
 /** 根据当前平台和 URL 参数，决定应用根节点应该渲染哪一种窗口视图。 */
 const resolveWindow = (
@@ -61,7 +66,7 @@ function App(): ReactElement {
     };
   }, []);
 
-  return resolveWindow(mobileView);
+  return <Suspense fallback={null}>{resolveWindow(mobileView)}</Suspense>;
 }
 
 /** 等配置同步系统准备完成后，再挂载 React 根节点。 */

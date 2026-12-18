@@ -8,15 +8,31 @@ export type HolidayCountdownInfo = {
   days: number;
 };
 
+let cachedTodayKey: string | null = null;
+let cachedCountdown: HolidayCountdownInfo | null = null;
+
 /**
  * 从今天起向后最多扫一年，找到下一个休假日并计算剩余天数（用于页脚倒计时）。
  * `today` 为占位 `dayjs(0)`（后端时间未到）时不展示倒计时。
  * 若**当天**已是休假日（剩余 0 天），则跳过该日，继续找之后的下一个休假日。
+ * 同一本地日只扫描一次。
  */
 export function useHolidayCountdown(today: Dayjs): HolidayCountdownInfo | null {
   if (today.valueOf() === 0) {
     return null;
   }
+  const todayKey = today.format('YYYY-MM-DD');
+  if (cachedTodayKey === todayKey) {
+    return cachedCountdown;
+  }
+  const result = computeHolidayCountdown(today);
+  cachedTodayKey = todayKey;
+  cachedCountdown = result;
+  return result;
+}
+
+/** 纯函数版，供基准与测试直接调用 */
+export function computeHolidayCountdown(today: Dayjs): HolidayCountdownInfo | null {
   const startOf = today.startOf('day');
   const maxSearchDays = 365;
   for (let i = 0; i < maxSearchDays; i++) {
@@ -35,4 +51,10 @@ export function useHolidayCountdown(today: Dayjs): HolidayCountdownInfo | null {
     }
   }
   return null;
+}
+
+/** 测试与基准可重置倒计时缓存 */
+export function clearHolidayCountdownCache(): void {
+  cachedTodayKey = null;
+  cachedCountdown = null;
 }

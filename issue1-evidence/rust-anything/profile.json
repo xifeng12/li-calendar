@@ -1,0 +1,61 @@
+{"mode":"cached","iterations":400,"countdown":{"name":"元旦节","days":14,"date":"2025年1月1日"},"checksumHead":"2024-11-25廿五false|2024-11-26廿六false|2024-11-27廿七","checksumLen":758,"totalMs":16.462,"avgMs":0.0412,"heapUsedMb":7.16,"rssMb":67.54}
+{
+  "schema": "rust-anything/profile@1",
+  "language": "ts",
+  "command": [
+    "node",
+    "scripts/bench/calendar-selection-churn.mjs"
+  ],
+  "total_ms": 48.372,
+  "repo_pct": 12.820512820512821,
+  "hot": [
+    {
+      "name": "(anonymous):1",
+      "file": "scripts/bench/calendar-selection-churn.mjs",
+      "line": 1,
+      "unit": "scripts/bench/",
+      "exported": false,
+      "self_ms": 3.7209230769230768,
+      "total_ms": 38.44953846153847,
+      "total_pct": 79.4871794871795,
+      "callers": [],
+      "advice": "Hot inside `scripts/bench/`: port the exported function that calls it, with it."
+    },
+    {
+      "name": "(anonymous):76",
+      "file": "scripts/bench/calendar-selection-churn.mjs",
+      "line": 76,
+      "unit": "scripts/bench/",
+      "exported": false,
+      "self_ms": 1.2403076923076923,
+      "total_ms": 12.403076923076924,
+      "total_pct": 25.641025641025642,
+      "callers": [],
+      "advice": "Hot inside `scripts/bench/`: port the exported function that calls it, with it."
+    },
+    {
+      "name": "baseModel",
+      "file": "scripts/bench/calendar-selection-churn.mjs",
+      "line": 18,
+      "unit": "scripts/bench/",
+      "exported": false,
+      "self_ms": 0.0,
+      "total_ms": 11.162769230769232,
+      "total_pct": 23.076923076923077,
+      "callers": [],
+      "advice": "Hot inside `scripts/bench/`: port the exported function that calls it, with it."
+    },
+    {
+      "name": "(anonymous):81",
+      "file": "scripts/bench/calendar-selection-churn.mjs",
+      "line": 81,
+      "unit": "scripts/bench/",
+      "exported": false,
+      "self_ms": 1.2403076923076923,
+      "total_ms": 1.2403076923076923,
+      "total_pct": 2.5641025641025643,
+      "callers": [],
+      "advice": "Hot inside `scripts/bench/`: port the exported function that calls it, with it."
+    }
+  ]
+}

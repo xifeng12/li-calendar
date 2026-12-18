@@ -12,6 +12,8 @@ mod desktop_widget;
 pub mod main_window;
 #[path = "windows/taskbar_popup.rs"]
 mod taskbar_popup;
+#[path = "windows/webview2_memory.rs"]
+mod webview2_memory;
 
 /// 管理任务栏日历弹窗、桌面日历与可选叠加说明窗口。
 pub struct CalendarWindowManager {

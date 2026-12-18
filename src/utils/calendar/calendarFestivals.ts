@@ -3,26 +3,22 @@ import { Solar } from 'lunar-typescript';
 
 /**
  * 收集某日阳历、农历的主要节日名称（不含其它小众节日接口）。
+ * 同一日只创建一次 Solar/Lunar。
  */
 export function getAllFestivals(date: Dayjs): string[] {
   const solar = Solar.fromDate(date.toDate());
   const lunar = solar.getLunar();
-  const festivals: string[] = [];
-
-  // 仅获取主要节日，排除 getOtherFestivals() (小众/次要节日)
-  festivals.push(...solar.getFestivals());
-  festivals.push(...lunar.getFestivals());
-
-  return festivals;
+  return [...solar.getFestivals(), ...lunar.getFestivals()];
 }
 
 /**
  * 底部节日区：在 `getAllFestivals` 结果前插入当日节气名（若有），与原先展示顺序一致。
+ * 复用同一次 Solar/Lunar，避免二次 `fromDate`。
  */
 export function getSelectedFestivalsWithJieQi(selectedDate: Dayjs): string[] {
   const solar = Solar.fromDate(selectedDate.toDate());
   const lunar = solar.getLunar();
-  const list = getAllFestivals(selectedDate);
+  const list = [...solar.getFestivals(), ...lunar.getFestivals()];
   const jieQi = lunar.getJieQi();
   if (jieQi) {
     list.unshift(jieQi);
