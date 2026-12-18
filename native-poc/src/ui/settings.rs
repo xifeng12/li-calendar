@@ -1,4 +1,4 @@
-//! Minimal Win32 settings surface (modeless popup).
+//! Native Win32 settings surface (modeless).
 
 use crate::app::{save_config_file, SharedState};
 use crate::host::{Host, HostCommand};
@@ -24,12 +24,35 @@ const IDC_FOOTER_CD: i32 = 2008;
 const IDC_WEATHER: i32 = 2009;
 const IDC_REDUCE_MOTION: i32 = 2010;
 const IDC_AUTOSTART: i32 = 2011;
+const IDC_PIN: i32 = 2012;
+const IDC_WIN_EFFECT: i32 = 2013;
 const IDC_CITY: i32 = 2100;
+const IDC_TIME_FMT: i32 = 2101;
+const IDC_DATE_FMT: i32 = 2102;
+const IDC_EFFECT_KIND: i32 = 2103;
 const IDC_GEOCODE: i32 = 2200;
 const IDC_SAVE: i32 = 2201;
 const IDC_CANCEL: i32 = 2202;
 
 const BST_CHECKED: u32 = 1;
+
+const TIME_PRESETS: &[&str] = &["HH:mm", "tt h:mm:ss", "HH:mm:ss"];
+const DATE_PRESETS: &[&str] = &[
+    "ddd yyyy-M-d",
+    "yyyy/M/d dddd",
+    "M月d日 ddd",
+    "M月d日 dddd",
+];
+const EFFECT_PRESETS: &[&str] = &[
+    "acrylic",
+    "blur",
+    "mica",
+    "mica-dark",
+    "mica-light",
+    "tabbed",
+    "tabbed-dark",
+    "tabbed-light",
+];
 
 pub struct SettingsWindow {
     hwnd: HWND,
@@ -50,18 +73,17 @@ impl SettingsWindow {
             };
             let _ = RegisterClassW(&wc);
 
-            // Do not parent to the message-only host HWND (can fail to create/show).
             let _ = parent;
-            let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE;
+            let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE | WS_VSCROLL;
             let hwnd = match CreateWindowExW(
                 WINDOW_EX_STYLE::default(),
                 CLASS,
                 w!("LiCalendar Settings"),
                 style,
                 200,
-                120,
-                420,
-                520,
+                80,
+                460,
+                640,
                 None,
                 None,
                 Some(hinst.into()),
@@ -127,7 +149,7 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(0x0000_0003),
             12,
             *y,
-            380,
+            420,
             22,
             Some(hwnd),
             Some(menu_id(id)),
@@ -137,7 +159,7 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
         if checked {
             let _ = SendMessageW(h, BM_SETCHECK, Some(WPARAM(BST_CHECKED as usize)), Some(LPARAM(0)));
         }
-        *y += 26;
+        *y += 24;
         Ok(())
     };
 
@@ -149,7 +171,14 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
         cfg.custom_tray_clock,
         &mut y,
     )?;
+    add_chk(IDC_PIN, w!("日历窗口置顶"), cfg.calendar_pinned, &mut y)?;
     add_chk(IDC_THEME_DARK, w!("深色主题"), cfg.theme == "dark", &mut y)?;
+    add_chk(
+        IDC_WIN_EFFECT,
+        w!("启用窗口半透明/材质效果"),
+        cfg.window_effect_enabled,
+        &mut y,
+    )?;
     add_chk(IDC_FOOTER, w!("显示底部区域"), cfg.footer_visible, &mut y)?;
     add_chk(IDC_FOOTER_FEST, w!("  节日"), cfg.footer_festival, &mut y)?;
     add_chk(IDC_FOOTER_YIJI, w!("  宜忌"), cfg.footer_yiji, &mut y)?;
@@ -158,21 +187,31 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
     add_chk(IDC_REDUCE_MOTION, w!("减少动画"), cfg.reduce_motion, &mut y)?;
     add_chk(IDC_AUTOSTART, w!("开机自启动"), cfg.autostart, &mut y)?;
 
-    let _ = CreateWindowExW(
-        WINDOW_EX_STYLE::default(),
-        w!("STATIC"),
-        w!("天气城市:"),
-        WS_CHILD | WS_VISIBLE,
+    y += 4;
+    label(hwnd, hinst, "时间格式预设/编辑:", 12, y)?;
+    y += 20;
+    edit_or_combo(hwnd, hinst, IDC_TIME_FMT, &cfg.time_format, TIME_PRESETS, 12, y, 420)?;
+    y += 28;
+    label(hwnd, hinst, "日期格式预设/编辑:", 12, y)?;
+    y += 20;
+    edit_or_combo(hwnd, hinst, IDC_DATE_FMT, &cfg.date_format, DATE_PRESETS, 12, y, 420)?;
+    y += 28;
+    label(hwnd, hinst, "窗口效果 (blur/acrylic/mica/...):", 12, y)?;
+    y += 20;
+    edit_or_combo(
+        hwnd,
+        hinst,
+        IDC_EFFECT_KIND,
+        &cfg.window_effect,
+        EFFECT_PRESETS,
         12,
         y,
-        80,
-        20,
-        Some(hwnd),
-        None,
-        Some(hinst.into()),
-        None,
-    );
-    y += 22;
+        420,
+    )?;
+    y += 30;
+
+    label(hwnd, hinst, "天气城市:", 12, y)?;
+    y += 20;
     let city = CreateWindowExW(
         WINDOW_EX_STYLE::default(),
         w!("EDIT"),
@@ -180,7 +219,7 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
         WS_CHILD | WS_VISIBLE | WS_BORDER | WINDOW_STYLE(0x0080),
         12,
         y,
-        280,
+        300,
         24,
         Some(hwnd),
         Some(menu_id(IDC_CITY)),
@@ -193,15 +232,15 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
         w!("BUTTON"),
         w!("解析坐标"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-        300,
+        320,
         y,
-        90,
+        100,
         24,
         Some(hwnd),
         Some(menu_id(IDC_GEOCODE)),
         Some(hinst.into()),
         None,
-    );
+    )?;
     y += 40;
     let _ = CreateWindowExW(
         WINDOW_EX_STYLE::default(),
@@ -216,7 +255,7 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
         Some(menu_id(IDC_SAVE)),
         Some(hinst.into()),
         None,
-    );
+    )?;
     let _ = CreateWindowExW(
         WINDOW_EX_STYLE::default(),
         w!("BUTTON"),
@@ -230,7 +269,65 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
         Some(menu_id(IDC_CANCEL)),
         Some(hinst.into()),
         None,
-    );
+    )?;
+    Ok(())
+}
+
+unsafe fn label(hwnd: HWND, hinst: windows::Win32::Foundation::HMODULE, text: &str, x: i32, y: i32) -> Result<()> {
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let _ = CreateWindowExW(
+        WINDOW_EX_STYLE::default(),
+        w!("STATIC"),
+        PCWSTR(wide.as_ptr()),
+        WS_CHILD | WS_VISIBLE,
+        x,
+        y,
+        420,
+        18,
+        Some(hwnd),
+        None,
+        Some(hinst.into()),
+        None,
+    )?;
+    Ok(())
+}
+
+unsafe fn edit_or_combo(
+    hwnd: HWND,
+    hinst: windows::Win32::Foundation::HMODULE,
+    id: i32,
+    current: &str,
+    presets: &[&str],
+    x: i32,
+    y: i32,
+    w: i32,
+) -> Result<()> {
+    // COMBOBOX with CBS_DROPDOWN so user can pick preset or type custom.
+    let style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(0x0002 | 0x0040); // CBS_DROPDOWN | CBS_AUTOHSCROLL
+    let combo = CreateWindowExW(
+        WINDOW_EX_STYLE::default(),
+        w!("COMBOBOX"),
+        PCWSTR::null(),
+        style,
+        x,
+        y,
+        w,
+        180,
+        Some(hwnd),
+        Some(menu_id(id)),
+        Some(hinst.into()),
+        None,
+    )?;
+    for p in presets {
+        let wide: Vec<u16> = p.encode_utf16().chain(std::iter::once(0)).collect();
+        SendMessageW(
+            combo,
+            CB_ADDSTRING,
+            Some(WPARAM(0)),
+            Some(LPARAM(wide.as_ptr() as isize)),
+        );
+    }
+    set_edit_text(combo, current);
     Ok(())
 }
 
@@ -274,6 +371,8 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                                 s.config.weather_city = hit.name.clone();
                                 s.config.weather_lat = hit.latitude;
                                 s.config.weather_lon = hit.longitude;
+                                s.weather_by_date.clear();
+                                weather::clear_cache();
                                 save_config_file(&s.config);
                                 let msg = format!(
                                     "已定位: {} ({:.2}, {:.2})",
@@ -291,11 +390,13 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                     cfg.desktop_enabled = chk(hwnd, IDC_DESKTOP);
                     cfg.taskbar_enabled = chk(hwnd, IDC_TASKBAR);
                     cfg.custom_tray_clock = chk(hwnd, IDC_CUSTOM_CLOCK);
+                    cfg.calendar_pinned = chk(hwnd, IDC_PIN);
                     cfg.theme = if chk(hwnd, IDC_THEME_DARK) {
                         "dark".into()
                     } else {
                         "light".into()
                     };
+                    cfg.window_effect_enabled = chk(hwnd, IDC_WIN_EFFECT);
                     cfg.footer_visible = chk(hwnd, IDC_FOOTER);
                     cfg.footer_festival = chk(hwnd, IDC_FOOTER_FEST);
                     cfg.footer_yiji = chk(hwnd, IDC_FOOTER_YIJI);
@@ -306,8 +407,33 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                     if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_CITY) {
                         cfg.weather_city = get_edit_text(edit);
                     }
+                    if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_TIME_FMT) {
+                        let t = get_edit_text(edit);
+                        if !t.trim().is_empty() {
+                            cfg.time_format = t;
+                        }
+                    }
+                    if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_DATE_FMT) {
+                        let t = get_edit_text(edit);
+                        if !t.trim().is_empty() {
+                            cfg.date_format = t;
+                        }
+                    }
+                    if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_EFFECT_KIND) {
+                        let t = get_edit_text(edit);
+                        if !t.trim().is_empty() {
+                            cfg.window_effect = t.trim().to_string();
+                        }
+                    }
                     {
                         let mut s = ctx.state.lock();
+                        let city_changed = s.config.weather_lat != cfg.weather_lat
+                            || s.config.weather_lon != cfg.weather_lon
+                            || s.config.weather_city != cfg.weather_city;
+                        if city_changed || !cfg.weather_enabled {
+                            s.weather_by_date.clear();
+                            weather::clear_cache();
+                        }
                         s.config = cfg.clone();
                         save_config_file(&s.config);
                     }

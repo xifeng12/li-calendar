@@ -1,21 +1,24 @@
-//! Open-Meteo forecast + geocoding (blocking `ureq`). UI wiring optional.
+//! Open-Meteo forecast + geocoding. Network I/O is blocking; callers must run off UI thread.
 
-use chrono::NaiveDate;
+use chrono::{Duration, Local, NaiveDate};
 use once_cell::sync::Lazy;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::{Duration as StdDuration, Instant};
 
-static FORECAST_CACHE: Lazy<Mutex<HashMap<String, CachedForecast>>> =
+static FORECAST_CACHE: Lazy<Mutex<HashMap<String, CachedRange>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 
-struct CachedForecast {
+struct CachedRange {
     fetched: Instant,
-    value: ForecastDay,
+    city_key: String,
+    map: HashMap<NaiveDate, WeatherIcon>,
 }
 
-const CACHE_TTL: Duration = Duration::from_secs(30 * 60);
+const CACHE_TTL: StdDuration = StdDuration::from_secs(45 * 60);
+/// Open-Meteo free forecast typically covers about 16 days ahead.
+const FORECAST_HORIZON_DAYS: i64 = 15;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum WeatherIcon {
@@ -59,6 +62,7 @@ pub enum WeatherError {
     Http(String),
     Parse(String),
     NotFound,
+    OutOfRange,
 }
 
 impl std::fmt::Display for WeatherError {
@@ -67,6 +71,7 @@ impl std::fmt::Display for WeatherError {
             WeatherError::Http(e) => write!(f, "http error: {e}"),
             WeatherError::Parse(e) => write!(f, "parse error: {e}"),
             WeatherError::NotFound => write!(f, "not found"),
+            WeatherError::OutOfRange => write!(f, "date out of forecast range"),
         }
     }
 }
@@ -93,7 +98,23 @@ pub fn weather_code_to_icon(code: u16) -> WeatherIcon {
     }
 }
 
-/// Forward geocode a place name via Open-Meteo geocoding API.
+pub fn clear_cache() {
+    FORECAST_CACHE.lock().clear();
+}
+
+/// Clamp a requested span to [today, today+horizon], dropping past dates.
+pub fn clamp_forecast_span(from: NaiveDate, to: NaiveDate) -> Option<(NaiveDate, NaiveDate)> {
+    let today = Local::now().date_naive();
+    let max = today + Duration::days(FORECAST_HORIZON_DAYS);
+    let start = from.max(today);
+    let end = to.min(max);
+    if start > end {
+        None
+    } else {
+        Some((start, end))
+    }
+}
+
 pub fn geocode(name: &str) -> Result<Vec<GeocodeResult>, WeatherError> {
     if name.trim().is_empty() {
         return Err(WeatherError::NotFound);
@@ -103,6 +124,7 @@ pub fn geocode(name: &str) -> Result<Vec<GeocodeResult>, WeatherError> {
         urlencoding_enc(name)
     );
     let resp = ureq::get(&url)
+        .timeout(StdDuration::from_secs(8))
         .call()
         .map_err(|e| WeatherError::Http(e.to_string()))?;
     let body = resp
@@ -124,71 +146,7 @@ pub fn geocode(name: &str) -> Result<Vec<GeocodeResult>, WeatherError> {
         .collect())
 }
 
-/// Daily forecast for `lat`/`lon`. Uses in-memory cache keyed by rounded coords + date.
-pub fn fetch_forecast(lat: f64, lon: f64, for_date: NaiveDate) -> Result<ForecastDay, WeatherError> {
-    let cache_key = format!(
-        "{:.3},{:.3},{}",
-        lat,
-        lon,
-        for_date.format("%Y-%m-%d")
-    );
-    {
-        let guard = FORECAST_CACHE.lock();
-        if let Some(entry) = guard.get(&cache_key) {
-            if entry.fetched.elapsed() < CACHE_TTL {
-                return Ok(entry.value.clone());
-            }
-        }
-    }
-
-    let url = format!(
-        "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&start_date={d}&end_date={d}",
-        lat = lat,
-        lon = lon,
-        d = for_date.format("%Y-%m-%d")
-    );
-    let resp = ureq::get(&url)
-        .call()
-        .map_err(|e| WeatherError::Http(e.to_string()))?;
-    let body = resp
-        .into_string()
-        .map_err(|e| WeatherError::Http(e.to_string()))?;
-    let parsed: ForecastResponse =
-        serde_json::from_str(&body).map_err(|e| WeatherError::Parse(e.to_string()))?;
-    let code = parsed
-        .daily
-        .weather_code
-        .first()
-        .copied()
-        .ok_or_else(|| WeatherError::Parse("missing weather_code".into()))?;
-    let tmax = *parsed
-        .daily
-        .temperature_2m_max
-        .first()
-        .ok_or_else(|| WeatherError::Parse("missing tmax".into()))?;
-    let tmin = *parsed
-        .daily
-        .temperature_2m_min
-        .first()
-        .ok_or_else(|| WeatherError::Parse("missing tmin".into()))?;
-    let day = ForecastDay {
-        date: for_date,
-        weather_code: code,
-        icon: weather_code_to_icon(code),
-        temperature_max_c: tmax,
-        temperature_min_c: tmin,
-    };
-    FORECAST_CACHE.lock().insert(
-        cache_key,
-        CachedForecast {
-            fetched: Instant::now(),
-            value: day.clone(),
-        },
-    );
-    Ok(day)
-}
-
-/// Daily weather icons for an inclusive date span (one Open-Meteo request).
+/// Daily weather icons for an inclusive date span (one Open-Meteo request + TTL cache).
 pub fn fetch_icon_map(
     lat: f64,
     lon: f64,
@@ -198,14 +156,34 @@ pub fn fetch_icon_map(
     if lat == 0.0 && lon == 0.0 {
         return Err(WeatherError::NotFound);
     }
+    let Some((from, to)) = clamp_forecast_span(from, to) else {
+        return Err(WeatherError::OutOfRange);
+    };
+    let city_key = format!("{:.3},{:.3}", lat, lon);
+    let cache_key = format!(
+        "{}:{}:{}",
+        city_key,
+        from.format("%Y-%m-%d"),
+        to.format("%Y-%m-%d")
+    );
+    {
+        let guard = FORECAST_CACHE.lock();
+        if let Some(entry) = guard.get(&cache_key) {
+            if entry.fetched.elapsed() < CACHE_TTL && entry.city_key == city_key {
+                return Ok(entry.map.clone());
+            }
+        }
+    }
+
     let url = format!(
-        "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&daily=weather_code&timezone=auto&start_date={from}&end_date={to}",
+        "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&start_date={from}&end_date={to}",
         lat = lat,
         lon = lon,
         from = from.format("%Y-%m-%d"),
         to = to.format("%Y-%m-%d")
     );
     let resp = ureq::get(&url)
+        .timeout(StdDuration::from_secs(10))
         .call()
         .map_err(|e| WeatherError::Http(e.to_string()))?;
     let body = resp
@@ -220,10 +198,34 @@ pub fn fetch_icon_map(
         let Ok(date) = NaiveDate::parse_from_str(t, "%Y-%m-%d") else {
             continue;
         };
+        if date < from || date > to {
+            continue;
+        }
         let code = codes.get(i).copied().unwrap_or(255);
         map.insert(date, weather_code_to_icon(code));
     }
+    FORECAST_CACHE.lock().insert(
+        cache_key,
+        CachedRange {
+            fetched: Instant::now(),
+            city_key,
+            map: map.clone(),
+        },
+    );
     Ok(map)
+}
+
+/// Single-day forecast helper (uses shared range cache when possible).
+pub fn fetch_forecast(lat: f64, lon: f64, for_date: NaiveDate) -> Result<ForecastDay, WeatherError> {
+    let map = fetch_icon_map(lat, lon, for_date, for_date)?;
+    let icon = *map.get(&for_date).ok_or(WeatherError::OutOfRange)?;
+    Ok(ForecastDay {
+        date: for_date,
+        weather_code: 0,
+        icon,
+        temperature_max_c: 0.0,
+        temperature_min_c: 0.0,
+    })
 }
 
 fn urlencoding_enc(s: &str) -> String {
@@ -253,18 +255,6 @@ struct GeocodeHit {
 }
 
 #[derive(Deserialize)]
-struct ForecastResponse {
-    daily: DailyForecast,
-}
-
-#[derive(Deserialize)]
-struct DailyForecast {
-    weather_code: Vec<u16>,
-    temperature_2m_max: Vec<f64>,
-    temperature_2m_min: Vec<f64>,
-}
-
-#[derive(Deserialize)]
 struct RangeForecastResponse {
     daily: RangeDaily,
 }
@@ -273,4 +263,26 @@ struct RangeForecastResponse {
 struct RangeDaily {
     time: Option<Vec<String>>,
     weather_code: Vec<u16>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clamp_drops_past_and_caps_horizon() {
+        let today = Local::now().date_naive();
+        let past = today - Duration::days(10);
+        let far = today + Duration::days(40);
+        let (a, b) = clamp_forecast_span(past, far).unwrap();
+        assert_eq!(a, today);
+        assert_eq!(b, today + Duration::days(FORECAST_HORIZON_DAYS));
+    }
+
+    #[test]
+    fn weather_code_mapping() {
+        assert_eq!(weather_code_to_icon(0), WeatherIcon::Clear);
+        assert_eq!(weather_code_to_icon(61), WeatherIcon::Rain);
+        assert_eq!(weather_code_to_icon(95), WeatherIcon::Thunderstorm);
+    }
 }

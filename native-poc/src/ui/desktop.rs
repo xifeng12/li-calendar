@@ -183,7 +183,8 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
                     footer_yiji: false,
                     footer_countdown: false,
                     reduce_motion: true,
-                    anim_tick: 0,
+                    now_ms: 0,
+                    dual_anim: Default::default(),
                     weather: Some(&snap.2),
                 };
                 let _ = paint::paint_month(&ctx.d2d, &snap.0, w as f32, h as f32, &view);

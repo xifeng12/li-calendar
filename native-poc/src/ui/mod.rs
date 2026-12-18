@@ -2,6 +2,7 @@
 
 mod d2d;
 mod desktop;
+mod effect;
 mod paint;
 mod popup;
 mod settings;

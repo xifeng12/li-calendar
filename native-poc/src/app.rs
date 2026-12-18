@@ -4,13 +4,16 @@ use crate::calendar::MonthModel;
 use crate::host::{autostart, Host, HostCommand};
 use crate::taskbar;
 use crate::ui::{DesktopWindow, PopupWindow, SettingsWindow};
-use crate::weather::{fetch_icon_map, WeatherIcon};
+use crate::weather::{self, WeatherIcon};
 use chrono::{Datelike, Local, NaiveDate};
+use once_cell::sync::Lazy;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::thread;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -34,6 +37,9 @@ pub struct Config {
     pub weather_lon: f64,
     pub reduce_motion: bool,
     pub autostart: bool,
+    /// Windows DWM backdrop: none | blur | acrylic | mica | mica-dark | mica-light | tabbed
+    pub window_effect: String,
+    pub window_effect_enabled: bool,
 }
 
 impl Default for Config {
@@ -58,7 +64,37 @@ impl Default for Config {
             weather_lon: 0.0,
             reduce_motion: false,
             autostart: false,
+            window_effect: "acrylic".into(),
+            window_effect_enabled: false,
         }
+    }
+}
+
+/// Dual-event caption transition: finite short crossfade, then idle.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DualEventAnim {
+    pub active: bool,
+    pub start_ms: u64,
+    pub duration_ms: u64,
+}
+
+impl DualEventAnim {
+    pub const DEFAULT_MS: u64 = 240;
+
+    pub fn start_now(now_ms: u64) -> Self {
+        Self {
+            active: true,
+            start_ms: now_ms,
+            duration_ms: Self::DEFAULT_MS,
+        }
+    }
+
+    pub fn elapsed(self, now_ms: u64) -> u64 {
+        now_ms.saturating_sub(self.start_ms)
+    }
+
+    pub fn finished(self, now_ms: u64) -> bool {
+        !self.active || self.elapsed(now_ms) >= self.duration_ms
     }
 }
 
@@ -71,7 +107,19 @@ pub struct SharedState {
     pub desktop: Option<DesktopWindow>,
     pub settings: Option<SettingsWindow>,
     pub weather_by_date: HashMap<NaiveDate, WeatherIcon>,
+    pub weather_generation: u64,
+    pub dual_anim: DualEventAnim,
     pub lifecycle_log: Vec<String>,
+}
+
+static WEATHER_JOB: AtomicU64 = AtomicU64::new(0);
+static PENDING_WEATHER: Lazy<Mutex<Option<PendingWeather>>> = Lazy::new(|| Mutex::new(None));
+
+struct PendingWeather {
+    generation: u64,
+    map: HashMap<NaiveDate, WeatherIcon>,
+    ok: bool,
+    message: String,
 }
 
 impl SharedState {
@@ -116,6 +164,8 @@ impl App {
             desktop: None,
             settings: None,
             weather_by_date: HashMap::new(),
+            weather_generation: 0,
+            dual_anim: DualEventAnim::default(),
             lifecycle_log: Vec::new(),
         }));
 
@@ -203,35 +253,48 @@ impl App {
             HostCommand::ApplySettings => Self::apply_settings(host, state)?,
             HostCommand::GoToday => {
                 let today = Local::now().date_naive();
-                let mut s = state.lock();
-                s.selected = today;
-                s.panel_month = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap();
-                s.rebuild_month();
-                s.log("go_today");
-                Self::repaint_all(&s);
+                {
+                    let mut s = state.lock();
+                    s.selected = today;
+                    s.panel_month = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap();
+                    s.rebuild_month();
+                    Self::maybe_start_dual_anim(&mut s);
+                    s.log("go_today");
+                    Self::repaint_all(&s);
+                }
+                Self::refresh_weather_async(state);
             }
             HostCommand::PrevMonth => {
-                let mut s = state.lock();
-                s.panel_month = shift_month(s.panel_month, -1);
-                s.rebuild_month();
-                s.log("month_prev");
-                Self::repaint_all(&s);
+                {
+                    let mut s = state.lock();
+                    s.panel_month = shift_month(s.panel_month, -1);
+                    s.rebuild_month();
+                    s.log("month_prev");
+                    Self::repaint_all(&s);
+                }
+                // Lock must be released before weather refresh (non-reentrant Mutex).
                 Self::refresh_weather_async(state);
             }
             HostCommand::NextMonth => {
-                let mut s = state.lock();
-                s.panel_month = shift_month(s.panel_month, 1);
-                s.rebuild_month();
-                s.log("month_next");
-                Self::repaint_all(&s);
+                {
+                    let mut s = state.lock();
+                    s.panel_month = shift_month(s.panel_month, 1);
+                    s.rebuild_month();
+                    s.log("month_next");
+                    Self::repaint_all(&s);
+                }
                 Self::refresh_weather_async(state);
             }
             HostCommand::SelectDay(date) => {
                 let mut s = state.lock();
                 s.selected = date;
                 s.rebuild_month();
+                Self::maybe_start_dual_anim(&mut s);
                 s.log(format!("select {}", date));
                 Self::repaint_all(&s);
+            }
+            HostCommand::WeatherReady => {
+                Self::apply_pending_weather(state);
             }
             HostCommand::Exit => {
                 state.lock().log("gui_exit_requested");
@@ -275,17 +338,21 @@ impl App {
         } else {
             taskbar::disable();
         }
-        Self::refresh_weather_async(state);
-        let hwnds: Vec<HWND> = state
-            .lock()
-            .popup
-            .as_ref()
-            .map(|p| p.hwnd())
-            .into_iter()
-            .collect();
-        for h in hwnds {
-            let _ = PopupWindow::apply_pin_style(h, state.lock().config.calendar_pinned);
+        {
+            let mut s = state.lock();
+            // City/coords change must drop stale forecast from previous city.
+            s.weather_by_date.clear();
+            weather::clear_cache();
+            if let Some(p) = s.popup.as_ref() {
+                let _ = PopupWindow::apply_pin_style(p.hwnd(), s.config.calendar_pinned);
+                PopupWindow::apply_effects_hwnd(
+                    p.hwnd(),
+                    s.config.window_effect_enabled,
+                    &s.config.window_effect,
+                );
+            }
         }
+        Self::refresh_weather_async_on(state, Some(host.hwnd()));
         state.lock().log("settings_applied");
         Ok(())
     }
@@ -312,29 +379,112 @@ impl App {
         }
     }
 
+    fn maybe_start_dual_anim(s: &mut SharedState) {
+        if s.config.reduce_motion {
+            s.dual_anim = DualEventAnim::default();
+            return;
+        }
+        let dual = s
+            .month
+            .cells
+            .iter()
+            .find(|c| c.is_selected)
+            .map(|c| c.events.len() >= 2)
+            .unwrap_or(false);
+        if dual {
+            let now = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() };
+            s.dual_anim = DualEventAnim::start_now(now);
+        } else {
+            s.dual_anim = DualEventAnim::default();
+        }
+    }
+
+    fn apply_pending_weather(state: &Arc<Mutex<SharedState>>) {
+        let pending = PENDING_WEATHER.lock().take();
+        let Some(pending) = pending else {
+            return;
+        };
+        let mut s = state.lock();
+        if s.weather_generation != pending.generation || !s.config.weather_enabled {
+            return;
+        }
+        if pending.ok {
+            s.weather_by_date = pending.map;
+            s.log("weather_forecast_applied");
+            Self::repaint_all(&s);
+        } else {
+            s.log(pending.message);
+        }
+    }
+
+    /// Non-blocking weather refresh: worker posts `WeatherReady` (never locks HWND state).
     fn refresh_weather_async(state: &Arc<Mutex<SharedState>>) {
-        let (enabled, lat, lon, from, to) = {
-            let s = state.lock();
-            if !s.config.weather_enabled || (s.config.weather_lat == 0.0 && s.config.weather_lon == 0.0) {
+        Self::refresh_weather_async_on(state, None);
+    }
+
+    fn refresh_weather_async_on(state: &Arc<Mutex<SharedState>>, host: Option<HWND>) {
+        let snapshot = {
+            let mut s = state.lock();
+            if !s.config.weather_enabled || (s.config.weather_lat == 0.0 && s.config.weather_lon == 0.0)
+            {
+                if !s.weather_by_date.is_empty() {
+                    s.weather_by_date.clear();
+                    Self::repaint_all(&s);
+                }
+                s.weather_generation = s.weather_generation.wrapping_add(1);
+                weather::clear_cache();
+                *PENDING_WEATHER.lock() = None;
                 return;
             }
+            s.weather_generation = s.weather_generation.wrapping_add(1);
+            let gen = s.weather_generation;
             let span = s.grid_date_span();
             (
-                true,
+                gen,
                 s.config.weather_lat,
                 s.config.weather_lon,
                 span.0,
                 span.1,
             )
         };
-        if !enabled {
-            return;
-        }
-        if let Ok(map) = fetch_icon_map(lat, lon, from, to) {
-            let mut s = state.lock();
-            s.weather_by_date = map;
-            Self::repaint_all(&s);
-        }
+        let (gen, lat, lon, from, to) = snapshot;
+        let job = WEATHER_JOB.fetch_add(1, Ordering::SeqCst) + 1;
+        let host_raw = host.map(|h| h.0 as isize).unwrap_or(0);
+        // Prefer host from OpenSettings/Apply path when available; else resolve via FindWindow.
+        thread::spawn(move || {
+            let result = weather::fetch_icon_map(lat, lon, from, to);
+            if WEATHER_JOB.load(Ordering::SeqCst) != job {
+                return;
+            }
+            let pending = match result {
+                Ok(map) => PendingWeather {
+                    generation: gen,
+                    map,
+                    ok: true,
+                    message: String::new(),
+                },
+                Err(e) => PendingWeather {
+                    generation: gen,
+                    map: HashMap::new(),
+                    ok: false,
+                    message: format!("weather_fetch_failed_keep_cache: {e}"),
+                },
+            };
+            *PENDING_WEATHER.lock() = Some(pending);
+            unsafe {
+                let hwnd = if host_raw != 0 {
+                    HWND(host_raw as *mut _)
+                } else if let Ok(h) = windows::Win32::UI::WindowsAndMessaging::FindWindowW(
+                    windows::core::w!("LiCalendarNativeHost"),
+                    None,
+                ) {
+                    h
+                } else {
+                    return;
+                };
+                let _ = PostMessageW(Some(hwnd), crate::host::WM_APP_WEATHER, WPARAM(0), LPARAM(0));
+            }
+        });
     }
 
     fn show_popup_near_clock(host: &Host, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
@@ -376,6 +526,15 @@ impl App {
         if let Some(hwnd) = hwnd {
             if let Some((x, y, w, h)) = anchor {
                 PopupWindow::position_hwnd_above_anchor(hwnd, x, y, w, h);
+            }
+            {
+                let mut s = state.lock();
+                PopupWindow::apply_effects_hwnd(
+                    hwnd,
+                    s.config.window_effect_enabled,
+                    &s.config.window_effect,
+                );
+                Self::maybe_start_dual_anim(&mut s);
             }
             PopupWindow::show_hwnd(hwnd);
             Self::refresh_weather_async(state);
@@ -439,8 +598,8 @@ impl App {
     }
 }
 
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetForegroundWindow};
 
 pub fn clock_formats_from(cfg: &Config) -> Option<(String, String)> {
     if cfg.custom_tray_clock {
@@ -498,6 +657,10 @@ struct LegacyLiConfig {
     time_format: Option<String>,
     date_format: Option<String>,
     autostart: Option<bool>,
+    #[serde(alias = "isWindowsEffect")]
+    is_windows_effect: Option<bool>,
+    #[serde(alias = "macosEffect")]
+    macos_effect: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -548,6 +711,12 @@ fn merge_legacy(mut cfg: Config, leg: &LegacyLiConfig) -> Config {
     }
     if let Some(v) = leg.autostart {
         cfg.autostart = v;
+    }
+    if let Some(v) = leg.is_windows_effect {
+        cfg.window_effect_enabled = v;
+    }
+    if let Some(ref e) = leg.macos_effect {
+        cfg.window_effect = e.clone();
     }
     cfg
 }

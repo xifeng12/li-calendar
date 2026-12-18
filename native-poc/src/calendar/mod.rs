@@ -3,7 +3,7 @@
 mod memorial;
 
 use chrono::{Datelike, Duration, NaiveDate, Weekday};
-use memorial::memorial_events;
+use memorial::{memorial_events, western_festival_names};
 use serde::Serialize;
 use tyme4rs::tyme::holiday::LegalHoliday;
 use tyme4rs::tyme::solar::SolarDay;
@@ -112,12 +112,13 @@ fn build_cell(date: NaiveDate, panel_month: u32, today: NaiveDate, selected: Nai
     let solar = solar_from_naive(date);
     let lunar = solar.get_lunar_day();
     let jieqi = jieqi_name(&solar);
-    let core_festivals = core_festival_names(&solar, &lunar);
-    let display_text = cell_display_text(&lunar, jieqi.as_deref(), &core_festivals);
+    // Oracle-equivalent festivals only (no memorial) for display_text / tooltip.
+    let oracle_festivals = oracle_festival_names(&solar, &lunar);
+    let display_text = cell_display_text(&lunar, jieqi.as_deref(), &oracle_festivals);
     let has_jieqi = jieqi.is_some();
     let (badge_text, badge_variant) = legal_holiday_badge(&solar, date.weekday());
     let events = day_events(&solar, &lunar, jieqi.as_deref());
-    let tooltip = festival_tooltip(&events);
+    let tooltip = oracle_tooltip(jieqi.as_deref(), &oracle_festivals);
 
     Cell {
         date,
@@ -138,15 +139,20 @@ fn build_selected_detail(selected: NaiveDate, today: NaiveDate) -> SelectedDetai
     let solar = solar_from_naive(selected);
     let lunar = solar.get_lunar_day();
     let jieqi = jieqi_name(&solar);
+    // UI detail: jieqi + oracle festivals + memorial layer (memorial last).
     let mut festivals = Vec::new();
     if let Some(ref name) = jieqi {
         festivals.push(name.clone());
     }
-    for n in core_festival_names(&solar, &lunar) {
-        festivals.push(n);
+    for n in oracle_festival_names(&solar, &lunar) {
+        if !festivals.iter().any(|f| f == &n) {
+            festivals.push(n);
+        }
     }
     for ev in memorial_events(&solar) {
-        festivals.push(ev.name);
+        if !festivals.iter().any(|f| f == &ev.name) {
+            festivals.push(ev.name);
+        }
     }
     let sixty = solar.get_sixty_cycle_day();
     let yi: Vec<String> = sixty.get_recommends().iter().map(|t| t.get_name()).collect();
@@ -196,20 +202,76 @@ fn jieqi_name(solar: &SolarDay) -> Option<String> {
 fn core_festival_names(solar: &SolarDay, lunar: &tyme4rs::tyme::lunar::LunarDay) -> Vec<String> {
     let mut out = Vec::new();
     if let Some(f) = solar.get_festival() {
-        out.push(f.get_name());
+        out.push(normalize_festival_name(f.get_name()));
     }
     if let Some(f) = lunar.get_festival() {
-        out.push(f.get_name());
+        out.push(normalize_festival_name(f.get_name()));
     }
     out
 }
 
-fn month_display_caption(month: &tyme4rs::tyme::lunar::LunarMonth) -> String {
-    let name = month.get_name();
-    if name.ends_with('月') {
-        name
+/// Festivals that belong in oracle cell fingerprints (tyme + western supplements).
+fn oracle_festival_names(solar: &SolarDay, lunar: &tyme4rs::tyme::lunar::LunarDay) -> Vec<String> {
+    let jieqi = jieqi_name(solar);
+    let mut out = Vec::new();
+    for name in core_festival_names(solar, lunar) {
+        // lunar-typescript tooltip keeps jieqi only; drop `{jieqi}节` duplicates.
+        if let Some(ref j) = jieqi {
+            if name == *j || name == format!("{j}节") {
+                continue;
+            }
+        }
+        if !out.iter().any(|n| n == &name) {
+            out.push(name);
+        }
+    }
+    for name in western_festival_names(solar) {
+        if !out.iter().any(|n| n == &name) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+fn normalize_festival_name(name: String) -> String {
+    // Align common tyme short names with lunar-typescript oracle wording.
+    match name.as_str() {
+        "元旦" => "元旦节".into(),
+        other => other.to_string(),
+    }
+}
+
+fn oracle_tooltip(jieqi: Option<&str>, festivals: &[String]) -> Option<String> {
+    let mut parts = Vec::new();
+    if let Some(j) = jieqi {
+        parts.push(j.to_string());
+    }
+    for f in festivals {
+        if !parts.iter().any(|p| p == f) {
+            parts.push(f.clone());
+        }
+    }
+    if parts.is_empty() {
+        None
     } else {
-        format!("{name}月")
+        Some(parts.join(" · "))
+    }
+}
+
+fn month_display_caption(month: &tyme4rs::tyme::lunar::LunarMonth) -> String {
+    // Align with lunar-typescript month captions (冬月/腊月).
+    let raw = month.get_name();
+    let leap = month.is_leap();
+    let base = match raw.as_str() {
+        "十一月" | "冬月" => "冬月",
+        "十二月" | "腊月" => "腊月",
+        other if other.ends_with('月') => other,
+        other => return format!("{other}月"),
+    };
+    if leap && !base.starts_with('闰') {
+        format!("闰{base}")
+    } else {
+        base.to_string()
     }
 }
 
@@ -256,33 +318,50 @@ fn day_events(
             kind: DayEventKind::JieQi,
         });
     }
-    if let Some(f) = solar.get_festival() {
-        events.push(DayEvent {
-            name: f.get_name(),
-            kind: DayEventKind::Festival,
-        });
+    for name in oracle_festival_names(solar, lunar) {
+        if !events.iter().any(|e| e.name == name) {
+            events.push(DayEvent {
+                name,
+                kind: DayEventKind::Festival,
+            });
+        }
     }
-    if let Some(f) = lunar.get_festival() {
-        events.push(DayEvent {
-            name: f.get_name(),
-            kind: DayEventKind::Festival,
-        });
+    // Memorial layer is additive for dual-event UI; not part of oracle tooltip.
+    for ev in memorial_events(solar) {
+        if !events.iter().any(|e| e.name == ev.name) {
+            events.push(ev);
+        }
     }
-    events.extend(memorial_events(solar));
     events
 }
 
-fn festival_tooltip(events: &[DayEvent]) -> Option<String> {
-    if events.is_empty() {
-        return None;
-    }
-    Some(
-        events
-            .iter()
-            .map(|e| e.name.as_str())
-            .collect::<Vec<_>>()
-            .join(" · "),
-    )
+/// Oracle cell fingerprint matching Issue #1 production-oracle format.
+pub fn cell_oracle_fingerprint(cell: &Cell) -> String {
+    [
+        cell.date.format("%Y-%m-%d").to_string(),
+        cell.display_text.clone(),
+        if cell.has_jieqi { "1" } else { "0" }.into(),
+        cell.tooltip.clone().unwrap_or_default(),
+        if cell.is_today { "1" } else { "0" }.into(),
+        if cell.is_selected { "1" } else { "0" }.into(),
+        if cell.in_month { "0" } else { "1" }.into(),
+        cell.badge_text.clone(),
+        match cell.badge_variant {
+            BadgeVariant::Rest => "rest".into(),
+            BadgeVariant::Work => "work".into(),
+            BadgeVariant::None => String::new(),
+        },
+    ]
+    .join("|")
+}
+
+pub fn month_oracle_checksum(model: &MonthModel) -> String {
+    model
+        .cells
+        .iter()
+        .map(cell_oracle_fingerprint)
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn format_date_cn(date: NaiveDate) -> String {
@@ -305,7 +384,7 @@ pub fn holiday_countdown(today: NaiveDate) -> Option<HolidayCountdown> {
             continue;
         }
         return Some(HolidayCountdown {
-            name: h.get_name(),
+            name: normalize_festival_name(h.get_name()),
             date: format_date_cn(date),
             days,
         });
@@ -337,7 +416,18 @@ mod tests {
         assert!(detail.festivals.iter().any(|f| f.contains("长津湖")));
         assert!(detail.festivals.iter().any(|f| f == "平安夜"));
         let cell = model.cell_for(d(2024, 12, 24)).unwrap();
-        assert_eq!(cell.events.len(), 2);
+        assert!(cell.events.len() >= 2);
+        // Oracle fields must stay 平安夜-only (memorial is separate UI layer).
+        assert_eq!(cell.display_text, "平安夜");
+        assert_eq!(cell.tooltip.as_deref(), Some("平安夜"));
+    }
+
+    #[test]
+    fn thanksgiving_2024_11_28_oracle_fields() {
+        let model = MonthModel::build(2024, 11, d(2024, 11, 28), d(2024, 11, 28));
+        let cell = model.cell_for(d(2024, 11, 28)).unwrap();
+        assert_eq!(cell.display_text, "感恩节");
+        assert_eq!(cell.tooltip.as_deref(), Some("感恩节"));
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! Shared calendar painter for popup/desktop HWNDs.
 
 use super::d2d::{color, D2dCtx};
+use crate::app::DualEventAnim;
 use crate::calendar::{BadgeVariant, MonthModel, SelectedDetail};
 use crate::weather::WeatherIcon;
 use chrono::NaiveDate;
@@ -40,7 +41,8 @@ pub struct PaintView<'a> {
     pub footer_yiji: bool,
     pub footer_countdown: bool,
     pub reduce_motion: bool,
-    pub anim_tick: u64,
+    pub now_ms: u64,
+    pub dual_anim: DualEventAnim,
     pub weather: Option<&'a HashMap<NaiveDate, WeatherIcon>>,
 }
 
@@ -234,17 +236,14 @@ pub unsafe fn paint_month(
 
         if let Some(map) = view.weather {
             if let Some(icon) = map.get(&cell.date) {
-                let label = weather_label(*icon);
-                draw_text(
+                // Keep icon clear of day number, badge, and caption.
+                draw_weather_icon(
                     rt,
-                    &ctx.dwrite,
-                    label,
-                    &cap_fmt,
-                    &brush_muted,
-                    x + cell_w - 16.0,
-                    y + cell_h - 18.0,
-                    14.0,
-                    14.0,
+                    *icon,
+                    x + cell_w - 15.0,
+                    y + cell_h - 15.0,
+                    10.0,
+                    view.dark,
                 )?;
             }
         }
@@ -283,20 +282,158 @@ pub unsafe fn paint_month(
     Ok(())
 }
 
-fn weather_label(icon: WeatherIcon) -> &'static str {
-    match icon {
-        WeatherIcon::Clear | WeatherIcon::MainlyClear => "晴",
-        WeatherIcon::PartlyCloudy | WeatherIcon::Overcast => "云",
-        WeatherIcon::Fog => "雾",
+unsafe fn draw_weather_icon(
+    rt: &ID2D1HwndRenderTarget,
+    icon: WeatherIcon,
+    cx: f32,
+    cy: f32,
+    size: f32,
+    dark: bool,
+) -> Result<()> {
+    let (r, g, b) = match icon {
+        WeatherIcon::Clear | WeatherIcon::MainlyClear => (0.95, 0.72, 0.15),
+        WeatherIcon::PartlyCloudy | WeatherIcon::Overcast => {
+            if dark {
+                (0.7, 0.72, 0.76)
+            } else {
+                (0.55, 0.58, 0.62)
+            }
+        }
+        WeatherIcon::Fog => (0.65, 0.68, 0.7),
         WeatherIcon::Drizzle
         | WeatherIcon::FreezingDrizzle
         | WeatherIcon::Rain
         | WeatherIcon::FreezingRain
-        | WeatherIcon::RainShowers => "雨",
-        WeatherIcon::Snow | WeatherIcon::SnowGrains | WeatherIcon::SnowShowers => "雪",
-        WeatherIcon::Thunderstorm | WeatherIcon::ThunderstormHail => "雷",
-        WeatherIcon::Unknown => "-",
+        | WeatherIcon::RainShowers => (0.25, 0.5, 0.85),
+        WeatherIcon::Snow | WeatherIcon::SnowGrains | WeatherIcon::SnowShowers => (0.55, 0.75, 0.95),
+        WeatherIcon::Thunderstorm | WeatherIcon::ThunderstormHail => (0.75, 0.55, 0.15),
+        WeatherIcon::Unknown => (0.5, 0.5, 0.5),
+    };
+    let brush: ID2D1SolidColorBrush = rt.CreateSolidColorBrush(&color(r, g, b, 1.0), None)?;
+    let half = size * 0.5;
+    match icon {
+        WeatherIcon::Clear | WeatherIcon::MainlyClear => {
+            let el = D2D1_ELLIPSE {
+                point: Vector2 { X: cx, Y: cy },
+                radiusX: half * 0.7,
+                radiusY: half * 0.7,
+            };
+            rt.FillEllipse(&el, &brush);
+        }
+        WeatherIcon::PartlyCloudy | WeatherIcon::Overcast | WeatherIcon::Fog => {
+            let el = D2D1_ELLIPSE {
+                point: Vector2 {
+                    X: cx - 1.0,
+                    Y: cy,
+                },
+                radiusX: half * 0.85,
+                radiusY: half * 0.55,
+            };
+            rt.FillEllipse(&el, &brush);
+            if matches!(icon, WeatherIcon::Fog) {
+                rt.DrawLine(
+                    Vector2 {
+                        X: cx - half,
+                        Y: cy + 2.0,
+                    },
+                    Vector2 {
+                        X: cx + half,
+                        Y: cy + 2.0,
+                    },
+                    &brush,
+                    1.0,
+                    None,
+                );
+            }
+        }
+        WeatherIcon::Drizzle
+        | WeatherIcon::FreezingDrizzle
+        | WeatherIcon::Rain
+        | WeatherIcon::FreezingRain
+        | WeatherIcon::RainShowers
+        | WeatherIcon::Thunderstorm
+        | WeatherIcon::ThunderstormHail => {
+            let el = D2D1_ELLIPSE {
+                point: Vector2 {
+                    X: cx,
+                    Y: cy - 1.5,
+                },
+                radiusX: half * 0.7,
+                radiusY: half * 0.45,
+            };
+            rt.FillEllipse(&el, &brush);
+            for i in 0..3 {
+                let dx = -3.0 + i as f32 * 3.0;
+                rt.DrawLine(
+                    Vector2 {
+                        X: cx + dx,
+                        Y: cy,
+                    },
+                    Vector2 {
+                        X: cx + dx - 1.0,
+                        Y: cy + half * 0.8,
+                    },
+                    &brush,
+                    1.2,
+                    None,
+                );
+            }
+            if matches!(
+                icon,
+                WeatherIcon::Thunderstorm | WeatherIcon::ThunderstormHail
+            ) {
+                let bolt = rt.CreateSolidColorBrush(&color(0.95, 0.85, 0.2, 1.0), None)?;
+                rt.DrawLine(
+                    Vector2 {
+                        X: cx + 2.0,
+                        Y: cy - half * 0.3,
+                    },
+                    Vector2 {
+                        X: cx - 1.0,
+                        Y: cy + half * 0.2,
+                    },
+                    &bolt,
+                    1.5,
+                    None,
+                );
+                rt.DrawLine(
+                    Vector2 {
+                        X: cx - 1.0,
+                        Y: cy + half * 0.2,
+                    },
+                    Vector2 {
+                        X: cx + 2.5,
+                        Y: cy + half * 0.9,
+                    },
+                    &bolt,
+                    1.5,
+                    None,
+                );
+            }
+        }
+        WeatherIcon::Snow | WeatherIcon::SnowGrains | WeatherIcon::SnowShowers => {
+            for (dx, dy) in [(-2.5_f32, -1.5), (2.0, -2.0), (0.0, 2.0), (-2.0, 2.5), (2.5, 1.5)] {
+                let el = D2D1_ELLIPSE {
+                    point: Vector2 {
+                        X: cx + dx,
+                        Y: cy + dy,
+                    },
+                    radiusX: 1.2,
+                    radiusY: 1.2,
+                };
+                rt.FillEllipse(&el, &brush);
+            }
+        }
+        WeatherIcon::Unknown => {
+            let el = D2D1_ELLIPSE {
+                point: Vector2 { X: cx, Y: cy },
+                radiusX: half * 0.5,
+                radiusY: half * 0.5,
+            };
+            rt.DrawEllipse(&el, &brush, 1.0, None);
+        }
     }
+    Ok(())
 }
 
 fn cell_caption(
@@ -304,18 +441,25 @@ fn cell_caption(
     view: &PaintView<'_>,
     _model: &MonthModel,
 ) -> String {
-    if cell.is_selected && cell.events.len() >= 2 && !view.reduce_motion {
+    if cell.is_selected && cell.events.len() >= 2 {
+        if view.reduce_motion {
+            return cell
+                .events
+                .iter()
+                .map(|e| e.name.as_str())
+                .collect::<Vec<_>>()
+                .join("·");
+        }
         let names: Vec<&str> = cell.events.iter().map(|e| e.name.as_str()).collect();
-        let idx = ((view.anim_tick / 200) as usize) % names.len();
-        return names[idx].to_string();
-    }
-    if cell.is_selected && cell.events.len() >= 2 && view.reduce_motion {
-        return cell
-            .events
-            .iter()
-            .map(|e| e.name.as_str())
-            .collect::<Vec<_>>()
-            .join("·");
+        if view.dual_anim.active && !view.dual_anim.finished(view.now_ms) {
+            let t = view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32;
+            if t < 0.5 {
+                return names[0].to_string();
+            }
+            return names[1.min(names.len() - 1)].to_string();
+        }
+        // Settled: prefer festival caption for oracle readability; memorial remains in footer.
+        return cell.display_text.clone();
     }
     cell.display_text.clone()
 }
@@ -324,13 +468,17 @@ fn caption_fade_alpha(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> f32
     if !cell.is_selected || cell.events.len() < 2 || view.reduce_motion {
         return 1.0;
     }
-    let phase = (view.anim_tick % 200) as f32 / 200.0;
-  if phase < 0.15 {
-        1.0 - phase / 0.15 * 0.85
-    } else if phase > 0.85 {
-        (phase - 0.85) / 0.15 * 0.85 + 0.15
+    if !view.dual_anim.active || view.dual_anim.finished(view.now_ms) {
+        return 1.0;
+    }
+    let t = view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32;
+    // Crossfade dip in the middle of the short transition, then restore.
+    if t < 0.35 {
+        1.0 - (t / 0.35) * 0.7
+    } else if t < 0.65 {
+        0.3
     } else {
-        0.15
+        0.3 + ((t - 0.65) / 0.35) * 0.7
     }
 }
 
@@ -419,10 +567,14 @@ pub fn hit_prev(x: f32, y: f32, width: f32) -> bool {
 pub fn hit_next(x: f32, y: f32, width: f32) -> bool {
     y < 44.0 && x > width - 50.0 && x < width - 20.0
 }
-pub fn hit_cell(x: f32, y: f32, width: f32, height: f32) -> Option<usize> {
+pub fn hit_cell(x: f32, y: f32, width: f32, height: f32, footer_visible: bool) -> Option<usize> {
     let layout = Layout::default();
     let grid_top = layout.header_h + layout.subtitle_h + layout.week_h;
-    let grid_bottom = height - layout.footer_h;
+    let grid_bottom = if footer_visible {
+        height - layout.footer_h
+    } else {
+        height - layout.pad
+    };
     if y < grid_top || y > grid_bottom || x < layout.pad || x > width - layout.pad {
         return None;
     }

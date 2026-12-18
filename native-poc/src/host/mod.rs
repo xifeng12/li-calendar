@@ -17,6 +17,7 @@ pub use tray::WM_TRAYICON;
 const HOST_CLASS: PCWSTR = w!("LiCalendarNativeHost");
 pub const WM_APP_COMMAND: u32 = WM_APP + 40;
 pub const WM_APP_TICK: u32 = WM_APP + 41;
+pub const WM_APP_WEATHER: u32 = WM_APP + 42;
 pub const TIMER_TICK: usize = 1;
 
 #[derive(Debug, Clone, Copy)]
@@ -34,6 +35,7 @@ pub enum HostCommand {
     OpenSettings,
     ApplySettings,
     GoToday,
+    WeatherReady,
 }
 
 pub struct Host {
@@ -126,6 +128,7 @@ fn encode_command(cmd: HostCommand) -> (usize, isize) {
         HostCommand::OpenSettings => (11, 0),
         HostCommand::ApplySettings => (12, 0),
         HostCommand::GoToday => (13, 0),
+        HostCommand::WeatherReady => (14, 0),
         HostCommand::SelectDay(d) => {
             use chrono::Datelike;
             let ymd = d.year() as i64 * 10000 + d.month() as i64 * 100 + d.day() as i64;
@@ -149,6 +152,7 @@ fn decode_command(wp: usize, lp: isize) -> Option<HostCommand> {
         11 => Some(HostCommand::OpenSettings),
         12 => Some(HostCommand::ApplySettings),
         13 => Some(HostCommand::GoToday),
+        14 => Some(HostCommand::WeatherReady),
         10 => {
             let v = lp as i64;
             let y = (v / 10000) as i32;
@@ -170,8 +174,13 @@ unsafe extern "system" fn host_wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
             tray::on_menu_command(hwnd, wp.0 as u32);
             LRESULT(0)
         }
-        WM_APP_COMMAND => {
-            if let Some(cmd) = decode_command(wp.0, lp.0) {
+        WM_APP_COMMAND | WM_APP_WEATHER => {
+            let cmd = if msg == WM_APP_WEATHER {
+                Some(HostCommand::WeatherReady)
+            } else {
+                decode_command(wp.0, lp.0)
+            };
+            if let Some(cmd) = cmd {
                 let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Arc<Mutex<SharedState>>;
                 if !ptr.is_null() {
                     let state = (*ptr).clone();

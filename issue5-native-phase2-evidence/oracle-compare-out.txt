@@ -1,0 +1,15 @@
+  --> src\calendar\memorial.rs:74:8
+   |
+74 | pub fn memorial_events_for_date(date: NaiveDate) -> Vec<DayEvent> {
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+oracle=F:\github\rili\issue1-final-acceptance\candidate\issue1-evidence\bench\production-oracle.json
+PASS mid-month cells=42 checksum_len=1290
+PASS month-start cells=42 checksum_len=1290
+PASS cross-year-panel cells=42 checksum_len=1348
+PASS leap-feb cells=42 checksum_len=1353
+PASS other-month-cell cells=42 checksum_len=1290
+PASS spring-festival-week cells=42 checksum_len=1348
+summary scenarios_failed=0/6 cell_diffs=0

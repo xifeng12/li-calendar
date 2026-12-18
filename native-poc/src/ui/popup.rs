@@ -1,6 +1,7 @@
 //! On-demand calendar popup (create on show, destroy on hide).
 
 use super::d2d::D2dCtx;
+use super::effect;
 use super::paint::{self, PaintView};
 use crate::app::SharedState;
 use crate::host::{Host, HostCommand};
@@ -17,7 +18,7 @@ const CLASS: PCWSTR = w!("LiCalendarNativePopup");
 const POPUP_W: i32 = 420;
 const POPUP_H: i32 = 560;
 const TIMER_ANIM: usize = 42;
-const ANIM_MS: u32 = 50;
+const ANIM_MS: u32 = 16;
 
 pub struct PopupWindow {
     hwnd: HWND,
@@ -108,6 +109,10 @@ impl PopupWindow {
         }
     }
 
+    pub fn apply_effects_hwnd(hwnd: HWND, enabled: bool, effect: &str) {
+        let _ = effect::apply_window_effect(hwnd, enabled, effect);
+    }
+
     pub fn position_hwnd_above_anchor(hwnd: HWND, ax: i32, ay: i32, aw: i32, _ah: i32) {
         let x = ax + aw / 2 - POPUP_W / 2;
         let y = ay - POPUP_H - 8;
@@ -154,13 +159,8 @@ fn should_animate(state: &SharedState) -> bool {
     if state.config.reduce_motion {
         return false;
     }
-    state
-        .month
-        .cells
-        .iter()
-        .find(|c| c.is_selected)
-        .map(|c| c.events.len() >= 2)
-        .unwrap_or(false)
+    let now = unsafe { GetTickCount64() };
+    state.dual_anim.active && !state.dual_anim.finished(now)
 }
 
 unsafe fn update_anim_timer(hwnd: HWND) {
@@ -168,7 +168,10 @@ unsafe fn update_anim_timer(hwnd: HWND) {
     if ptr.is_null() {
         return;
     }
-    let want = should_animate(&(*ptr).state.lock());
+    let want = {
+        let s = (*ptr).state.lock();
+        should_animate(&s)
+    };
     let ctx = &mut *ptr;
     if want && !ctx.anim_timer_on {
         let _ = SetTimer(Some(hwnd), TIMER_ANIM, ANIM_MS, None);
@@ -176,6 +179,11 @@ unsafe fn update_anim_timer(hwnd: HWND) {
     } else if !want && ctx.anim_timer_on {
         stop_anim_timer(hwnd);
         ctx.anim_timer_on = false;
+        // Mark anim settled so paint stays idle.
+        let mut s = ctx.state.lock();
+        if s.dual_anim.active {
+            s.dual_anim.active = false;
+        }
     }
 }
 
@@ -233,6 +241,7 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                         s.config.footer_countdown,
                         s.config.reduce_motion,
                         s.weather_by_date.clone(),
+                        s.dual_anim,
                     )
                 };
                 let view = PaintView {
@@ -243,7 +252,8 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                     footer_yiji: snap.4,
                     footer_countdown: snap.5,
                     reduce_motion: snap.6,
-                    anim_tick: unsafe { GetTickCount64() },
+                    now_ms: GetTickCount64(),
+                    dual_anim: snap.8,
                     weather: Some(&snap.7),
                 };
                 let _ = paint::paint_month(&ctx.d2d, &snap.0, w as f32, h as f32, &view);
@@ -269,10 +279,13 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                     Host::post_command(host, HostCommand::PrevMonth);
                 } else if paint::hit_next(x, y, width) {
                     Host::post_command(host, HostCommand::NextMonth);
-                } else if let Some(idx) = paint::hit_cell(x, y, width, height) {
-                    let date = ctx.state.lock().month.cells.get(idx).map(|c| c.date);
-                    if let Some(d) = date {
-                        Host::post_command(host, HostCommand::SelectDay(d));
+                } else {
+                    let footer_visible = ctx.state.lock().config.footer_visible;
+                    if let Some(idx) = paint::hit_cell(x, y, width, height, footer_visible) {
+                        let date = ctx.state.lock().month.cells.get(idx).map(|c| c.date);
+                        if let Some(d) = date {
+                            Host::post_command(host, HostCommand::SelectDay(d));
+                        }
                     }
                 }
                 update_anim_timer(hwnd);

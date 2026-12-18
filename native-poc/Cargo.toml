@@ -5,6 +5,10 @@ edition = "2021"
 description = "Issue #3 phase-1 native Windows PoC (Win32 host + Direct2D calendar)"
 publish = false
 
+[lib]
+name = "li_calendar_native"
+path = "src/lib.rs"
+
 [[bin]]
 name = "li-calendar-native"
 path = "src/main.rs"
@@ -24,6 +28,7 @@ windows = { version = "0.62.2", features = [
   "Win32_Graphics_Direct2D",
   "Win32_Graphics_Direct2D_Common",
   "Win32_Graphics_DirectWrite",
+  "Win32_Graphics_Dwm",
   "Win32_Graphics_Dxgi",
   "Win32_Graphics_Dxgi_Common",
   "Win32_Graphics_Gdi",

@@ -1,0 +1,1 @@
+nav_alive_mid=True exit_clean=True hwnd=721538

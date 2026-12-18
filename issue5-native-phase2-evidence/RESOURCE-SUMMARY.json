@@ -1,24 +1,25 @@
 {
-  "generatedAt": "2026-12-18T22:41:17.0909219+08:00",
-  "native_tray": {
-    "pb": 2.64,
-    "pws": 2.11
+  "generatedAt": "2026-12-18T23:03:30+08:00",
+  "baseline_tray": { "pb": 285.43, "pws": 210.31 },
+  "baseline_desktop": { "pb": 290.02, "pws": 202.08 },
+  "rounds": {
+    "weather_off_tray_mean": { "pb": 2.78, "pws": 2.16 },
+    "weather_off_desktop_mean": { "pb": 38.03, "pws": 23.02 },
+    "weather_on_tray_mean": { "pb": 2.85, "pws": 2.21 },
+    "weather_on_desktop_mean": { "pb": 38.4, "pws": 23.36 }
   },
-  "native_desktop": {
-    "pb": 38.21,
-    "pws": 23.19
+  "drops_weather_off": {
+    "tray_pb_drop": 99.03,
+    "tray_pws_drop": 98.97,
+    "desk_pb_drop": 86.89,
+    "desk_pws_drop": 88.61
   },
-  "baseline_tray": {
-    "pb": 285.43,
-    "pws": 210.31
+  "drops_weather_on": {
+    "tray_pb_drop": 99.0,
+    "tray_pws_drop": 98.95,
+    "desk_pb_drop": 86.76,
+    "desk_pws_drop": 88.44
   },
-  "baseline_desktop": {
-    "pb": 290.02,
-    "pws": 202.08
-  },
-  "tray_pb_drop": 99.08,
-  "tray_pws_drop": 99.0,
-  "desk_pb_drop": 86.83,
-  "desk_pws_drop": 88.52,
-  "weather_enabled": false
+  "source": "F:/github/rili/issue5-native-phase2-evidence/samples/ROUNDS-SUMMARY.json",
+  "nav_smoke": "samples/nav-smoke-fix2.txt (month_next/prev x6 + go_today, process stayed responsive)"
 }
