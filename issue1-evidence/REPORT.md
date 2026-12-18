@@ -93,3 +93,8 @@ checksum 前缀一致（行为未漂）。
 
 本地入口：`scripts/bench/calendar-workload.mjs`、`scripts/bench/calendar-selection-churn.mjs`。
 EOF
+---
+
+## 验收跟进（续作）
+
+见 `issue1-evidence/ACCEPTANCE-FOLLOWUP.md`。关键修复：隐藏路径接入 `hide_calendar`、主线程窗口 clone、生产 oracle 与按窗口 chunk 证据。Windows 真机仍阻断。

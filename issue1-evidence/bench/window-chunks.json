@@ -1,0 +1,204 @@
+{
+  "entry": "index-BJ5AqIsS.js",
+  "entryBytes": 4188,
+  "windows": {
+    "popup": {
+      "loader": "PopupWindow-J-wGyGv4.js",
+      "skippedOtherWindowLoaders": [
+        "DesktopWindow-kr2JybF2.js",
+        "MacosPopupWindow-Drb0Pz0Z.js",
+        "MainWindow-LEMMFfNv.js",
+        "MobileWindow-B-l96YLd.js"
+      ],
+      "files": [
+        {
+          "file": "PopupWindow-J-wGyGv4.js",
+          "bytes": 67
+        },
+        {
+          "file": "antd-3gilRZeo.js",
+          "bytes": 786183
+        },
+        {
+          "file": "calendar-ui-Be4JxGnf.js",
+          "bytes": 369663
+        },
+        {
+          "file": "index-BJ5AqIsS.js",
+          "bytes": 4188
+        },
+        {
+          "file": "rolldown-runtime-297CnYNL.js",
+          "bytes": 554
+        }
+      ],
+      "totalBytes": 1160655,
+      "totalKb": 1133.5,
+      "includesAntd": true,
+      "includesSettings": false,
+      "includesCalendarUi": true,
+      "includesLunar": false
+    },
+    "desktop": {
+      "loader": "DesktopWindow-kr2JybF2.js",
+      "skippedOtherWindowLoaders": [
+        "PopupWindow-J-wGyGv4.js",
+        "MacosPopupWindow-Drb0Pz0Z.js",
+        "MainWindow-LEMMFfNv.js",
+        "MobileWindow-B-l96YLd.js"
+      ],
+      "files": [
+        {
+          "file": "DesktopWindow-kr2JybF2.js",
+          "bytes": 67
+        },
+        {
+          "file": "antd-3gilRZeo.js",
+          "bytes": 786183
+        },
+        {
+          "file": "calendar-ui-Be4JxGnf.js",
+          "bytes": 369663
+        },
+        {
+          "file": "index-BJ5AqIsS.js",
+          "bytes": 4188
+        },
+        {
+          "file": "rolldown-runtime-297CnYNL.js",
+          "bytes": 554
+        }
+      ],
+      "totalBytes": 1160655,
+      "totalKb": 1133.5,
+      "includesAntd": true,
+      "includesSettings": false,
+      "includesCalendarUi": true,
+      "includesLunar": false
+    },
+    "macos-popup": {
+      "loader": "MacosPopupWindow-Drb0Pz0Z.js",
+      "skippedOtherWindowLoaders": [
+        "PopupWindow-J-wGyGv4.js",
+        "DesktopWindow-kr2JybF2.js",
+        "MainWindow-LEMMFfNv.js",
+        "MobileWindow-B-l96YLd.js"
+      ],
+      "files": [
+        {
+          "file": "MacosPopupWindow-Drb0Pz0Z.js",
+          "bytes": 67
+        },
+        {
+          "file": "antd-3gilRZeo.js",
+          "bytes": 786183
+        },
+        {
+          "file": "calendar-ui-Be4JxGnf.js",
+          "bytes": 369663
+        },
+        {
+          "file": "index-BJ5AqIsS.js",
+          "bytes": 4188
+        },
+        {
+          "file": "rolldown-runtime-297CnYNL.js",
+          "bytes": 554
+        }
+      ],
+      "totalBytes": 1160655,
+      "totalKb": 1133.5,
+      "includesAntd": true,
+      "includesSettings": false,
+      "includesCalendarUi": true,
+      "includesLunar": false
+    },
+    "main": {
+      "loader": "MainWindow-LEMMFfNv.js",
+      "skippedOtherWindowLoaders": [
+        "PopupWindow-J-wGyGv4.js",
+        "DesktopWindow-kr2JybF2.js",
+        "MacosPopupWindow-Drb0Pz0Z.js",
+        "MobileWindow-B-l96YLd.js"
+      ],
+      "files": [
+        {
+          "file": "MainWindow-LEMMFfNv.js",
+          "bytes": 59
+        },
+        {
+          "file": "antd-3gilRZeo.js",
+          "bytes": 786183
+        },
+        {
+          "file": "calendar-ui-Be4JxGnf.js",
+          "bytes": 369663
+        },
+        {
+          "file": "index-BJ5AqIsS.js",
+          "bytes": 4188
+        },
+        {
+          "file": "rolldown-runtime-297CnYNL.js",
+          "bytes": 554
+        },
+        {
+          "file": "settings-CWRM9H2J.js",
+          "bytes": 22819
+        }
+      ],
+      "totalBytes": 1183466,
+      "totalKb": 1155.7,
+      "includesAntd": true,
+      "includesSettings": true,
+      "includesCalendarUi": true,
+      "includesLunar": false
+    },
+    "mobile": {
+      "loader": "MobileWindow-B-l96YLd.js",
+      "skippedOtherWindowLoaders": [
+        "PopupWindow-J-wGyGv4.js",
+        "DesktopWindow-kr2JybF2.js",
+        "MacosPopupWindow-Drb0Pz0Z.js",
+        "MainWindow-LEMMFfNv.js"
+      ],
+      "files": [
+        {
+          "file": "MobileWindow-B-l96YLd.js",
+          "bytes": 836
+        },
+        {
+          "file": "antd-3gilRZeo.js",
+          "bytes": 786183
+        },
+        {
+          "file": "calendar-ui-Be4JxGnf.js",
+          "bytes": 369663
+        },
+        {
+          "file": "index-BJ5AqIsS.js",
+          "bytes": 4188
+        },
+        {
+          "file": "rolldown-runtime-297CnYNL.js",
+          "bytes": 554
+        }
+      ],
+      "totalBytes": 1161424,
+      "totalKb": 1134.2,
+      "includesAntd": true,
+      "includesSettings": false,
+      "includesCalendarUi": true,
+      "includesLunar": false
+    }
+  },
+  "assertions": {
+    "popupLoadsSettingsChunk": false,
+    "popupLoadsAntdChunk": true,
+    "mainLoadsSettingsChunk": true,
+    "mainLoadsAntdChunk": true,
+    "desktopLoadsSettingsChunk": false,
+    "desktopLoadsAntdChunk": true,
+    "note": "popup/desktop 因 CalendarMonthGrid→antd Tooltip 仍会加载 antd chunk（预期，未强行去 Tooltip）。 settings 分包应仅 main（及 mobile settings）路径加载。"
+  }
+}

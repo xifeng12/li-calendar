@@ -74,14 +74,16 @@ fn schedule_popup_suspend(window: WebviewWindow, generation: u64) {
                 return;
             }
             // with_webview 必须在主线程执行；勿在主线程阻塞等待 COM 回调。
+            // run_on_main_thread 接收 &self，先 clone 再移入闭包，避免同时借用 receiver。
+            let window_on_main = window.clone();
             let _ = window.run_on_main_thread(move || {
                 if current_popup_memory_generation() != generation {
                     return;
                 }
-                if window.is_visible().unwrap_or(true) {
+                if window_on_main.is_visible().unwrap_or(true) {
                     return;
                 }
-                let _ = window.with_webview(|platform| {
+                let _ = window_on_main.with_webview(|platform| {
                     set_memory_usage_level(&platform, false);
                     set_controller_visible(&platform, false);
                     request_suspend_webview(&platform);

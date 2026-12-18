@@ -17,7 +17,7 @@ let cachedCountdown: HolidayCountdownInfo | null = null;
  * 若**当天**已是休假日（剩余 0 天），则跳过该日，继续找之后的下一个休假日。
  * 同一本地日只扫描一次。
  */
-export function useHolidayCountdown(today: Dayjs): HolidayCountdownInfo | null {
+export function getHolidayCountdown(today: Dayjs): HolidayCountdownInfo | null {
   if (today.valueOf() === 0) {
     return null;
   }
@@ -29,6 +29,11 @@ export function useHolidayCountdown(today: Dayjs): HolidayCountdownInfo | null {
   cachedTodayKey = todayKey;
   cachedCountdown = result;
   return result;
+}
+
+/** React 视图层沿用原 hook 名；实现与 `getHolidayCountdown` 相同。 */
+export function useHolidayCountdown(today: Dayjs): HolidayCountdownInfo | null {
+  return getHolidayCountdown(today);
 }
 
 /** 纯函数版，供基准与测试直接调用 */
