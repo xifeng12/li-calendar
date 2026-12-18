@@ -1,0 +1,112 @@
+{
+  "generatedAt": "2026-12-18T21:17:14.5636908+08:00",
+  "runs": [
+    {
+      "run": 1,
+      "baseline_tray_idle": {
+        "privateBytesMB": 289.92,
+        "privateWSMB": 214.79,
+        "processCount": 8.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      },
+      "baseline_desktop_resident": {
+        "privateBytesMB": 289.81,
+        "privateWSMB": 214.4,
+        "processCount": 8.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      },
+      "native_tray_idle": {
+        "privateBytesMB": 1.68,
+        "privateWSMB": 1.18,
+        "processCount": 1.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      },
+      "native_desktop_resident": {
+        "privateBytesMB": 1.68,
+        "privateWSMB": 1.2,
+        "processCount": 1.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      }
+    },
+    {
+      "run": 2,
+      "baseline_tray_idle": {
+        "privateBytesMB": 287.16,
+        "privateWSMB": 212.85,
+        "processCount": 8.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      },
+      "baseline_desktop_resident": {
+        "privateBytesMB": 291.97,
+        "privateWSMB": 216.26,
+        "processCount": 8.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      },
+      "native_tray_idle": {
+        "privateBytesMB": 1.68,
+        "privateWSMB": 1.19,
+        "processCount": 1.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      },
+      "native_desktop_resident": {
+        "privateBytesMB": 1.66,
+        "privateWSMB": 1.18,
+        "processCount": 1.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      }
+    },
+    {
+      "run": 3,
+      "baseline_tray_idle": {
+        "privateBytesMB": 279.22,
+        "privateWSMB": 203.29,
+        "processCount": 8.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      },
+      "baseline_desktop_resident": {
+        "privateBytesMB": 288.28,
+        "privateWSMB": 175.58,
+        "processCount": 8.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      },
+      "native_tray_idle": {
+        "privateBytesMB": 1.68,
+        "privateWSMB": 1.19,
+        "processCount": 1.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      },
+      "native_desktop_resident": {
+        "privateBytesMB": 1.69,
+        "privateWSMB": 1.2,
+        "processCount": 1.0,
+        "n": 6,
+        "pwsSources": "wmi_WorkingSetPrivate"
+      }
+    }
+  ],
+  "aggregate": {
+    "baseline_tray_pb": 285.43333333333334,
+    "native_tray_pb": 1.68,
+    "baseline_desk_pb": 290.02,
+    "native_desk_pb": 1.6766666666666665,
+    "baseline_tray_pws": 210.30999999999997,
+    "native_tray_pws": 1.1866666666666668,
+    "baseline_desk_pws": 202.08,
+    "native_desk_pws": 1.1933333333333334,
+    "tray_pb_drop_pct": 99.41142123087702,
+    "tray_pws_drop_pct": 99.43575357012665,
+    "desk_pb_drop_pct": 99.42187895087696,
+    "desk_pws_drop_pct": 99.40947479546054
+  }
+}

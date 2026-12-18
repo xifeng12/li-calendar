@@ -1,0 +1,30 @@
+{
+  "tray": {
+    "pws": 1.2,
+    "pb": 1.69
+  },
+  "desktopAvg": {
+    "pws": 18.04,
+    "pb": 32.85
+  },
+  "desktop": [
+    {
+      "run": 1,
+      "pbMB": 32.83,
+      "pwsMB": 18.04,
+      "logDesktop": 0
+    },
+    {
+      "run": 2,
+      "pbMB": 32.83,
+      "pwsMB": 18.01,
+      "logDesktop": 0
+    },
+    {
+      "run": 3,
+      "pbMB": 32.89,
+      "pwsMB": 18.07,
+      "logDesktop": 0
+    }
+  ]
+}
