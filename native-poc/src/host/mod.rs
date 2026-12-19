@@ -1,6 +1,7 @@
 //! Win32 message-loop host + tray (Argus-inspired architecture, original code).
 
 pub mod autostart;
+pub mod single_instance;
 mod tray;
 
 use crate::app::{App, SharedState};

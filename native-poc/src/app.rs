@@ -301,6 +301,17 @@ impl App {
                 host.post_quit();
             }
             HostCommand::Tick => {
+                let today = Local::now().date_naive();
+                {
+                    let mut s = state.lock();
+                    let stamped_today = s.month.cells.iter().find(|c| c.is_today).map(|c| c.date);
+                    if stamped_today != Some(today) {
+                        // Cross-midnight: refresh today markers + countdown.
+                        s.rebuild_month();
+                        Self::repaint_all(&s);
+                        s.log("calendar_day_rolled");
+                    }
+                }
                 let (taskbar_on, custom_clock, formats) = {
                     let s = state.lock();
                     (
@@ -309,8 +320,12 @@ impl App {
                         clock_formats_from(&s.config),
                     )
                 };
-                if taskbar_on && custom_clock {
-                    taskbar::refresh_clock_text(formats);
+                if taskbar_on {
+                    // Keep clock hit-test rect fresh (taskbar may move / DPI change).
+                    taskbar::refresh_clock_area();
+                    if custom_clock {
+                        taskbar::refresh_clock_text(formats);
+                    }
                 }
             }
         }
@@ -524,11 +539,16 @@ impl App {
             s.popup.as_ref().map(|p| p.hwnd())
         };
         if let Some(hwnd) = hwnd {
+            let pinned = state.lock().config.calendar_pinned;
             if let Some((x, y, w, h)) = anchor {
-                PopupWindow::position_hwnd_above_anchor(hwnd, x, y, w, h);
+                PopupWindow::position_hwnd_above_anchor(hwnd, x, y, w, h, pinned);
+            } else {
+                // Tray open without clock anchor: place in primary work area.
+                PopupWindow::position_hwnd_above_anchor(hwnd, 200, 200, 80, 40, pinned);
             }
             {
                 let mut s = state.lock();
+                let _ = PopupWindow::apply_pin_style(hwnd, pinned);
                 PopupWindow::apply_effects_hwnd(
                     hwnd,
                     s.config.window_effect_enabled,

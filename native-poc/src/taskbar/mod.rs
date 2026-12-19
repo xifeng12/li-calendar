@@ -61,6 +61,10 @@ pub fn clock_anchor() -> Option<(i32, i32, i32, i32)> {
     clock::anchor_rect()
 }
 
+pub fn refresh_clock_area() {
+    clock::refresh_area_cache();
+}
+
 pub fn refresh_clock_text(formats: Option<(String, String)>) {
     if !is_enabled() {
         return;

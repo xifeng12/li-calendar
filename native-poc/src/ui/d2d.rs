@@ -32,6 +32,9 @@ impl D2dCtx {
         height: u32,
     ) -> Result<()> {
         unsafe {
+            // Match HWND DPI so GetSize() DIPs line up with paint/hit-test.
+            // pixelSize is physical client pixels from GetClientRect.
+            let dpi = super::dpi::hwnd_dpi(hwnd) as f32;
             let size = D2D_SIZE_U { width, height };
             let props = D2D1_RENDER_TARGET_PROPERTIES {
                 r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
@@ -39,8 +42,8 @@ impl D2dCtx {
                     format: DXGI_FORMAT_B8G8R8A8_UNORM,
                     alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
                 },
-                dpiX: 0.0,
-                dpiY: 0.0,
+                dpiX: dpi,
+                dpiY: dpi,
                 usage: D2D1_RENDER_TARGET_USAGE_NONE,
                 minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
             };
@@ -49,11 +52,23 @@ impl D2dCtx {
                 pixelSize: size,
                 presentOptions: D2D1_PRESENT_OPTIONS_NONE,
             };
-            // windows-rs exposes CreateHwndRenderTarget on ID2D1Factory via the Direct2D module helpers.
             let rt: ID2D1HwndRenderTarget = self.factory.CreateHwndRenderTarget(&props, &hwnd_props)?;
             self.render = Some(rt);
             Ok(())
         }
+    }
+
+    /// DIP size of the current HWND target (falls back to pixel size if unset).
+    pub fn dip_size(&self, fallback_px_w: f32, fallback_px_h: f32) -> (f32, f32) {
+        if let Some(rt) = &self.render {
+            unsafe {
+                let sz = rt.GetSize();
+                if sz.width > 0.0 && sz.height > 0.0 {
+                    return (sz.width, sz.height);
+                }
+            }
+        }
+        (fallback_px_w, fallback_px_h)
     }
 
     pub fn resize(&self, width: u32, height: u32) -> Result<()> {

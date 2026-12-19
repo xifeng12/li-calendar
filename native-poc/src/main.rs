@@ -23,6 +23,11 @@ fn main() {
                 windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
             );
         }
+        // Acquire before tray / hook / registry so a second double-click cannot duplicate them.
+        let Some(_instance) = host::single_instance::try_acquire() else {
+            // Existing instance activated (toggle popup); exit quietly.
+            return;
+        };
         if let Err(e) = App::run() {
             eprintln!("li-calendar-native failed: {e:?}");
             std::process::exit(1);

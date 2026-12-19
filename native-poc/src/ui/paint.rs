@@ -24,11 +24,11 @@ pub struct Layout {
 impl Default for Layout {
     fn default() -> Self {
         Self {
-            header_h: 36.0,
+            header_h: 40.0,
             subtitle_h: 22.0,
             week_h: 26.0,
-            footer_h: 92.0,
-            pad: 10.0,
+            footer_h: 120.0,
+            pad: 12.0,
         }
     }
 }
@@ -86,15 +86,20 @@ pub unsafe fn paint_month(
     let week_fmt = make_format(&ctx.dwrite, 12.0, DWRITE_FONT_WEIGHT_MEDIUM)?;
     let foot_fmt = make_format(&ctx.dwrite, 11.0, DWRITE_FONT_WEIGHT_NORMAL)?;
 
+    // Header: [今天] title ..................... [<] [>]
+    let today_w = if view.interactive { 48.0 } else { 0.0 };
+    let nav_w = if view.interactive { 80.0 } else { 0.0 };
+    let title_x = layout.pad + today_w + if view.interactive { 8.0 } else { 0.0 };
+    let title_w = (width - title_x - nav_w - layout.pad).max(80.0);
     draw_text(
         rt,
         &ctx.dwrite,
         &model.title,
         &title_fmt,
         &brush_text,
-        layout.pad,
+        title_x,
         8.0,
-        width - 160.0,
+        title_w,
         28.0,
     )?;
     draw_text(
@@ -110,9 +115,39 @@ pub unsafe fn paint_month(
     )?;
 
     if view.interactive {
-        draw_text(rt, &ctx.dwrite, "今天", &sub_fmt, &brush_text, layout.pad, 8.0, 44.0, 22.0)?;
-        draw_text(rt, &ctx.dwrite, "<", &title_fmt, &brush_text, width - 90.0, 8.0, 30.0, 28.0)?;
-        draw_text(rt, &ctx.dwrite, ">", &title_fmt, &brush_text, width - 50.0, 8.0, 30.0, 28.0)?;
+        draw_text(
+            rt,
+            &ctx.dwrite,
+            "今天",
+            &sub_fmt,
+            &brush_text,
+            layout.pad,
+            10.0,
+            today_w,
+            22.0,
+        )?;
+        draw_text(
+            rt,
+            &ctx.dwrite,
+            "<",
+            &title_fmt,
+            &brush_text,
+            width - 78.0,
+            8.0,
+            28.0,
+            28.0,
+        )?;
+        draw_text(
+            rt,
+            &ctx.dwrite,
+            ">",
+            &title_fmt,
+            &brush_text,
+            width - 44.0,
+            8.0,
+            28.0,
+            28.0,
+        )?;
     }
 
     let grid_top = layout.header_h + layout.subtitle_h;
@@ -501,14 +536,14 @@ unsafe fn paint_footer(
     }
     if view.footer_yiji {
         if !detail.yi.is_empty() {
-            let yi = format!("宜 {}", detail.yi.iter().take(6).cloned().collect::<Vec<_>>().join(" "));
-            draw_text(rt, dwrite, &yi, fmt, brush_muted, x, y, w, 18.0)?;
-            y += 18.0;
+            let yi = format!("宜 {}", detail.yi.join(" "));
+            draw_text(rt, dwrite, &yi, fmt, brush_muted, x, y, w, 32.0)?;
+            y += 28.0;
         }
         if !detail.ji.is_empty() {
-            let ji = format!("忌 {}", detail.ji.iter().take(6).cloned().collect::<Vec<_>>().join(" "));
-            draw_text(rt, dwrite, &ji, fmt, brush_muted, x, y, w, 18.0)?;
-            y += 18.0;
+            let ji = format!("忌 {}", detail.ji.join(" "));
+            draw_text(rt, dwrite, &ji, fmt, brush_muted, x, y, w, 32.0)?;
+            y += 28.0;
         }
     }
     if view.footer_countdown {
@@ -559,13 +594,13 @@ unsafe fn draw_text(
 }
 
 pub fn hit_today(x: f32, y: f32) -> bool {
-    y < 36.0 && x >= 10.0 && x <= 58.0
+    y < 40.0 && x >= 10.0 && x <= 60.0
 }
 pub fn hit_prev(x: f32, y: f32, width: f32) -> bool {
-    y < 44.0 && x > width - 90.0 && x < width - 60.0
+    y < 44.0 && x > width - 78.0 && x < width - 50.0
 }
 pub fn hit_next(x: f32, y: f32, width: f32) -> bool {
-    y < 44.0 && x > width - 50.0 && x < width - 20.0
+    y < 44.0 && x > width - 44.0 && x < width - 16.0
 }
 pub fn hit_cell(x: f32, y: f32, width: f32, height: f32, footer_visible: bool) -> Option<usize> {
     let layout = Layout::default();

@@ -2,6 +2,7 @@
 
 mod d2d;
 mod desktop;
+pub mod dpi;
 mod effect;
 mod paint;
 mod popup;

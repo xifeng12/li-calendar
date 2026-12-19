@@ -14,9 +14,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use super::dpi;
+
 const CLASS: PCWSTR = w!("LiCalendarNativeDesktop");
-const DESKTOP_W: i32 = 320;
-const DESKTOP_H: i32 = 340;
+const DESKTOP_LOGICAL_W: i32 = 340;
+const DESKTOP_LOGICAL_H: i32 = 360;
 
 pub struct DesktopWindow {
     hwnd: HWND,
@@ -43,8 +45,8 @@ impl DesktopWindow {
                 WS_POPUP | WS_BORDER,
                 x,
                 y,
-                DESKTOP_W,
-                DESKTOP_H,
+                DESKTOP_LOGICAL_W,
+                DESKTOP_LOGICAL_H,
                 Some(parent),
                 None,
                 Some(hinst.into()),
@@ -58,6 +60,18 @@ impl DesktopWindow {
                 }
             }
 
+            let dpi_v = dpi::hwnd_dpi(hwnd);
+            let cw = dpi::dip_to_px(DESKTOP_LOGICAL_W as f32, dpi_v);
+            let ch = dpi::dip_to_px(DESKTOP_LOGICAL_H as f32, dpi_v);
+            let mut rc = RECT {
+                left: 0,
+                top: 0,
+                right: cw,
+                bottom: ch,
+            };
+            let style = WINDOW_STYLE(GetWindowLongW(hwnd, GWL_STYLE) as u32);
+            let ex = WINDOW_EX_STYLE(GetWindowLongW(hwnd, GWL_EXSTYLE) as u32);
+            let _ = AdjustWindowRectEx(&mut rc, style, false, ex);
             let ctx = Box::new(DesktopCtx {
                 state,
                 d2d: D2dCtx::new()?,
@@ -72,9 +86,9 @@ impl DesktopWindow {
                 Some(HWND_BOTTOM),
                 x,
                 y,
-                0,
-                0,
-                SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                rc.right - rc.left,
+                rc.bottom - rc.top,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
 
             Ok(Self { hwnd })
@@ -175,6 +189,7 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
                     let s = ctx.state.lock();
                     (s.month.clone(), s.config.theme == "dark", s.weather_by_date.clone())
                 };
+                let (dip_w, dip_h) = ctx.d2d.dip_size(w as f32, h as f32);
                 let view = PaintView {
                     dark: snap.1,
                     interactive: false,
@@ -187,7 +202,7 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
                     dual_anim: Default::default(),
                     weather: Some(&snap.2),
                 };
-                let _ = paint::paint_month(&ctx.d2d, &snap.0, w as f32, h as f32, &view);
+                let _ = paint::paint_month(&ctx.d2d, &snap.0, dip_w, dip_h, &view);
             }
             EndPaint(hwnd, &ps);
             LRESULT(0)

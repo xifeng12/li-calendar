@@ -28,6 +28,14 @@ struct OracleScenario {
     festivals: Vec<String>,
     #[serde(rename = "festivalsWithJieQi", default)]
     festivals_with_jieqi: Vec<String>,
+    countdown: Option<OracleCountdown>,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+struct OracleCountdown {
+    name: String,
+    date: String,
+    days: u32,
 }
 
 fn parse_ymd(s: &str) -> NaiveDate {
@@ -70,29 +78,102 @@ fn main() -> ExitCode {
             failed += 1;
             continue;
         };
-        if &got == expected {
-            println!("PASS {} cells={} checksum_len={}", sc.id, model.cells.len(), got.len());
-            continue;
-        }
-        failed += 1;
-        let g_lines: Vec<&str> = got.lines().collect();
-        let e_lines: Vec<&str> = expected.lines().collect();
-        let mut diffs = 0usize;
-        let n = g_lines.len().max(e_lines.len());
-        println!("FAIL {} first diffs:", sc.id);
-        for i in 0..n {
-            let a = e_lines.get(i).copied().unwrap_or("<missing>");
-            let b = g_lines.get(i).copied().unwrap_or("<missing>");
-            if a != b {
-                diffs += 1;
-                if diffs <= 8 {
-                    println!("  [{i}] expected={a}");
-                    println!("       got     ={b}");
+        let mut scenario_failed = false;
+        if &got != expected {
+            scenario_failed = true;
+            let g_lines: Vec<&str> = got.lines().collect();
+            let e_lines: Vec<&str> = expected.lines().collect();
+            let mut diffs = 0usize;
+            let n = g_lines.len().max(e_lines.len());
+            println!("FAIL {} cell fingerprint diffs:", sc.id);
+            for i in 0..n {
+                let a = e_lines.get(i).copied().unwrap_or("<missing>");
+                let b = g_lines.get(i).copied().unwrap_or("<missing>");
+                if a != b {
+                    diffs += 1;
+                    if diffs <= 8 {
+                        println!("  [{i}] expected={a}");
+                        println!("       got     ={b}");
+                    }
                 }
             }
+            total_cell_diffs += diffs;
+            println!("  cell_diffs={diffs}/{}", n);
         }
-        total_cell_diffs += diffs;
-        println!("  cell_diffs={diffs}/{}", n);
+
+        // festivals = selected solar/lunar festivals without jieqi (oracle field).
+        // festivalsWithJieQi = jieqi (if any) + festivals.
+        // Memorial layer must NOT appear in these oracle fields.
+        let detail = &model.selected_detail;
+        let got_fest_jieqi: Vec<String> = detail
+            .festivals
+            .iter()
+            .filter(|f| !f.contains("长津湖"))
+            .cloned()
+            .collect();
+        // Rebuild festivals without jieqi for comparison with oracle.festivals.
+        let solar = {
+            use tyme4rs::tyme::Culture;
+            use tyme4rs::tyme::solar::SolarDay;
+            SolarDay::from_ymd(
+                selected.year() as isize,
+                selected.month() as usize,
+                selected.day() as usize,
+            )
+        };
+        let jieqi = {
+            use tyme4rs::tyme::Culture;
+            let td = solar.get_term_day();
+            if td.get_day_index() == 0 {
+                Some(td.get_solar_term().get_name())
+            } else {
+                None
+            }
+        };
+        let got_festivals: Vec<String> = got_fest_jieqi
+            .iter()
+            .filter(|f| jieqi.as_ref().map(|j| j != *f).unwrap_or(true))
+            .cloned()
+            .collect();
+
+        if got_festivals != sc.festivals {
+            scenario_failed = true;
+            println!(
+                "FAIL {} festivals expected={:?} got={:?}",
+                sc.id, sc.festivals, got_festivals
+            );
+        }
+        if got_fest_jieqi != sc.festivals_with_jieqi {
+            scenario_failed = true;
+            println!(
+                "FAIL {} festivalsWithJieQi expected={:?} got={:?}",
+                sc.id, sc.festivals_with_jieqi, got_fest_jieqi
+            );
+        }
+        let got_cd = detail.countdown.as_ref().map(|c| OracleCountdown {
+            name: c.name.clone(),
+            date: c.date.clone(),
+            days: c.days,
+        });
+        if got_cd != sc.countdown {
+            scenario_failed = true;
+            println!(
+                "FAIL {} countdown expected={:?} got={:?}",
+                sc.id, sc.countdown, got_cd
+            );
+        }
+
+        if scenario_failed {
+            failed += 1;
+        } else {
+            println!(
+                "PASS {} cells={} festivals={} countdown={:?}",
+                sc.id,
+                model.cells.len(),
+                got_festivals.len(),
+                got_cd.as_ref().map(|c| &c.name)
+            );
+        }
     }
     println!(
         "summary scenarios_failed={failed}/{} cell_diffs={total_cell_diffs}",

@@ -140,7 +140,9 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
                 if msg == WM_LBUTTONUP {
                     let hwnd = HWND(HOST_HWND.load(Ordering::SeqCst) as *mut _);
                     if !hwnd.0.is_null() {
-                        Host::post_command(hwnd, HostCommand::ShowPopupAtClock);
+                        // Toggle: second click on clock hides; eat both down/up to suppress
+                        // the system calendar flyout.
+                        Host::post_command(hwnd, HostCommand::TogglePopup);
                     }
                 }
                 return LRESULT(1);

@@ -1,74 +1,55 @@
-# Issue #5 Phase 2 — Native full migration report (fix pass)
+# Issue #5 Phase 2 — Native full migration report (P0 trial fix)
 
-**Verdict: `PASS_NATIVE_PHASE2`** (FAIL review blockers addressed; awaiting user trial / visual ack)
+**Verdict: `FAIL_NATIVE_PHASE2` until user re-trial confirms P0.**  
+Local P0 remediations are in this build; do not merge or publish.
 
-Date: 2026-12-18  
+Date: 2026-12-19  
 Frozen Phase1 SHA: `639efd409a25d158615dc857a97c062c7fa3aefa`  
 Original baseline: `c74250194903a878e5afa66fe16e5fdcd4dfb088`  
 Branch: `codex/issue5-native-calendar-phase2`  
 Draft PR: https://github.com/xifeng12/li-calendar/pull/6  
 Work dir: `F:\github\rili\issue5-native-phase2-evidence\`  
-User test: `issue5-native-phase2-evidence/USER-TEST.md` / `run-native.cmd`
+User test: `issue5-native-phase2-evidence/USER-TEST.md`
 
-## Gates
+## Environment of this P0 pass
 
-| Gate | Result |
+| Item | Value |
 |---|---|
-| Windows Release build (no WebView2/Tauri/Node runtime) | **PASS** |
-| P0 month-nav mutex deadlock | **PASS** — lock released before weather; worker posts `WM_APP_WEATHER`; lifecycle shows continuous `month_next`/`month_prev`/`go_today` |
-| Calendar core + Issue #1 oracle 6-scenario checksum | **PASS** — `cargo run --example oracle_compare` → `scenarios_failed=0/6 cell_diffs=0` |
-| Tray/desktop/settings/autostart/clock formats / pin / window effect | **PASS** (settings: pin, time/date presets, DWM acrylic/mica/blur) |
-| Weather icons (Open-Meteo, async, cache, range clamp, disable clears) | **PASS** (geometric D2D icons; TTL cache; forecast horizon clamp) |
-| 12/24 dual events + finite short transition / reduce_motion | **PASS** (240ms one-shot; timer stops; reduce_motion static `A·B`) |
-| Resource ≥50% PB+PWS tray & desktop (weather off **and** on) | **PASS** (3 independent rounds) |
-| Stop; Draft PR; no merge/publish | **YES** |
-
-## FAIL-review remediation
-
-| Finding | Fix |
-|---|---|
-| P0 翻月死锁 | Drop `Mutex` before `refresh_weather_async`; weather worker never locks HWND state |
-| Oracle PARTIAL | Western supplements (感恩节/母亲节/父亲节…); 冬月/腊月 captions; jieqi/`冬至节` dedupe; memorial excluded from oracle tooltip/display |
-| 天气文字非图标 | D2D geometric icons (sun/cloud/rain/snow/thunder/fog) |
-| 天气伪 async / 无缓存范围 | Thread + `WM_APP_WEATHER`; TTL cache; clamp to today…+15d; disable/city-change clears |
-| 动效 50ms 常驻循环 | Finite 240ms crossfade; kill timer when finished |
-| hit_cell vs footer | `hit_cell(..., footer_visible)` matches paint grid |
-| 设置缺格式/置顶/材质 | Combo presets + pin + `window_effect_enabled` / DWM backdrop |
-
-## Resource (3 rounds, Release, same-machine baseline)
-
-| Scene | Baseline PB/PWS | Native mean PB/PWS | Drop |
-|---|---:|---:|---:|
-| Tray idle (weather off) | 285.43 / 210.31 | 2.78 / 2.16 | **99.03% / 98.97%** |
-| Desktop (weather off) | 290.02 / 202.08 | 38.03 / 23.02 | **86.89% / 88.61%** |
-| Tray idle (weather on) | 285.43 / 210.31 | 2.85 / 2.21 | **99.00% / 98.95%** |
-| Desktop (weather on) | 290.02 / 202.08 | 38.40 / 23.36 | **86.76% / 88.44%** |
-
-Raw: `samples/ROUNDS-SUMMARY.json`, `samples/round*-*.jsonl`.
-
-## Oracle
-
-```text
-cargo run --example oracle_compare
-→ scenarios_failed=0/6 cell_diffs=0
-```
-
-Engine: **tyme4rs 1.5.3** + western supplements + memorial UI layer (长津湖 not in oracle fields).
-
-## Deliverables
-
-| Item | Path |
-|---|---|
+| OS | Windows 10 Pro 24H2, build 26100.6899 |
+| Scale | 150% (`GetDpiForWindow=144`) |
+| Physical screen | 2560×1600 |
 | Release EXE | `F:\github\rili\issue5-native-phase2-evidence\builds\li-calendar-native.exe` |
-| SHA256 | `42149F35AB91ABC56702AE4A95A99833B8B13E5CC01DA01B5EBE48D42A17DB40` |
-| Build | `issue5-native-phase2-evidence/build-native.cmd` |
-| User entry | `USER-TEST.md` / `run-native.cmd` |
-| Nav smoke | `samples/nav-smoke-fix2.txt` + lifecycle month_next/prev |
+| SHA256 | `0680220301A894B651DE5B6838BB2BB0D89A26916E0DAEB06938851689384DD3` |
 
-## Runtime stack
+## User-trial P0 (2026-12-18)
 
-Rust + Win32 + Direct2D/DirectWrite + tyme4rs + Open-Meteo. **No** WebView2 / Tauri / GPUI / Node in the product process.
+User screenshots showed title overlap, clipped weekday/date columns, second EXE instance, and worse layout after taskbar takeover.
+
+| P0 | Local result | Evidence |
+|---|---|---|
+| Layout / DPI clip + title overlap | Fixed on this machine | `screens/popup-p0-layout.png` — 7×6 grid, 今天/月份/翻月, footer 宜忌/倒计时 |
+| Single instance | Second launch exits; process count stays 1 | mutex `Local\li-calendar-native-single-instance` |
+| Taskbar clock takeover | Real mouse click at clock center opens/closes native popup; no system calendar flyout observed | `screens/popup-clock-takeover.png`, lifecycle `taskbar_clock_enabled` → click show/hide → `taskbar_restored_and_exit` |
+
+Root cause of clip: Per-Monitor V2 physical `GetClientRect` pixels were used as D2D DIPs while the HWND target DPI did not match; 「今天」 and month title shared the same left origin. Window size now uses `AdjustWindowRectEx` client DIPs scaled by DPI; paint/hit-test use D2D `GetSize()` DIPs; popup is clamped to the monitor work area.
+
+## Previously accepted (not re-optimized)
+
+- Month-nav mutex deadlock fix
+- Oracle 6-scenario cell checksum 0 diff; this pass also compares `festivals` / `festivalsWithJieQi` / `countdown`
+- Weather D2D icons + async cache
+- Finite 240ms dual-event fade
+- Resource ≥50% PB/PWS (prior 3-round matrix; not re-sampled this P0 pass)
+
+## Remaining for user re-trial
+
+Please re-run the new EXE (check SHA256) and confirm:
+
+1. Direct launch / tray: full calendar, no clip, no title overlap
+2. Double-click EXE twice: only one process
+3. Enable 任务栏增强, click system clock: native calendar toggles, system flyout does not appear
+4. Exit restores clock formats
 
 ## Stop
 
-Fix pass delivered for user trial. **Do not merge or publish** until user authorizes after试用. Visual screenshot/录屏 of 12/24 fade remains for user confirmation on trial machine.
+P0 fix build delivered for user re-trial. **Do not merge Draft PR #6 or publish.**
