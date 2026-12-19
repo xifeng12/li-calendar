@@ -3,7 +3,7 @@
 use super::d2d::D2dCtx;
 use super::dpi;
 use super::effect;
-use super::paint::{self, PaintView};
+use super::paint::{self, Hit, Hover, PaintView};
 use crate::app::SharedState;
 use crate::host::{Host, HostCommand};
 use parking_lot::Mutex;
@@ -19,8 +19,9 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 const CLASS: PCWSTR = w!("LiCalendarNativePopup");
 /// Logical (96-DPI) client size — physical size scales with GetDpiForWindow.
-pub const POPUP_LOGICAL_W: i32 = 520;
-pub const POPUP_LOGICAL_H: i32 = 640;
+/// Close to the original 320px Windows calendar, with room for 7 compact columns.
+pub const POPUP_LOGICAL_W: i32 = 368;
+pub const POPUP_LOGICAL_H: i32 = 592;
 const TIMER_ANIM: usize = 42;
 const ANIM_MS: u32 = 16;
 
@@ -67,12 +68,15 @@ impl PopupWindow {
             )?;
 
             apply_dpi_size(hwnd);
+            apply_rounded_corners(hwnd);
 
             let ctx = Box::new(PopupCtx {
                 state,
                 d2d: D2dCtx::new()?,
                 host: parent,
                 anim_timer_on: false,
+                hover: Hover::None,
+                tracking_mouse: false,
             });
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(ctx) as isize);
             Ok(Self { hwnd })
@@ -182,6 +186,22 @@ struct PopupCtx {
     d2d: D2dCtx,
     host: HWND,
     anim_timer_on: bool,
+    hover: Hover,
+    tracking_mouse: bool,
+}
+
+unsafe fn apply_rounded_corners(hwnd: HWND) {
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+        DWM_WINDOW_CORNER_PREFERENCE,
+    };
+    let mut pref = DWMWCP_ROUND;
+    let _ = DwmSetWindowAttribute(
+        hwnd,
+        DWMWA_WINDOW_CORNER_PREFERENCE,
+        &mut pref as *mut DWM_WINDOW_CORNER_PREFERENCE as *mut _,
+        std::mem::size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+    );
 }
 
 fn should_animate(state: &SharedState) -> bool {
@@ -313,12 +333,15 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                         s.config.reduce_motion,
                         s.weather_by_date.clone(),
                         s.dual_anim,
+                        s.config.calendar_pinned,
                     )
                 };
                 let (dip_w, dip_h) = ctx.d2d.dip_size(pw as f32, ph as f32);
                 let view = PaintView {
                     dark: snap.1,
                     interactive: true,
+                    pinned: snap.9,
+                    hover: ctx.hover,
                     footer_visible: snap.2,
                     footer_festival: snap.3,
                     footer_yiji: snap.4,
@@ -336,6 +359,40 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             let _ = EndPaint(hwnd, &ps);
             LRESULT(0)
         }
+        WM_MOUSEMOVE => {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
+            if !ptr.is_null() {
+                let ctx = &mut *ptr;
+                if !ctx.tracking_mouse {
+                    let mut tme = windows::Win32::UI::Input::KeyboardAndMouse::TRACKMOUSEEVENT {
+                        cbSize: std::mem::size_of::<windows::Win32::UI::Input::KeyboardAndMouse::TRACKMOUSEEVENT>() as u32,
+                        dwFlags: windows::Win32::UI::Input::KeyboardAndMouse::TME_LEAVE,
+                        hwndTrack: hwnd,
+                        dwHoverTime: 0,
+                    };
+                    let _ = windows::Win32::UI::Input::KeyboardAndMouse::TrackMouseEvent(&mut tme);
+                    ctx.tracking_mouse = true;
+                }
+                let hover = hover_at(hwnd, ctx, lp);
+                if hover != ctx.hover {
+                    ctx.hover = hover;
+                    let _ = InvalidateRect(Some(hwnd), None, false);
+                }
+            }
+            LRESULT(0)
+        }
+        0x02A3 => {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
+            if !ptr.is_null() {
+                let ctx = &mut *ptr;
+                ctx.tracking_mouse = false;
+                if ctx.hover != Hover::None {
+                    ctx.hover = Hover::None;
+                    let _ = InvalidateRect(Some(hwnd), None, false);
+                }
+            }
+            LRESULT(0)
+        }
         WM_LBUTTONUP => {
             let dpi = dpi::hwnd_dpi(hwnd);
             let x = dpi::px_to_dip(loword(lp.0) as f32, dpi);
@@ -348,20 +405,22 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             if !ptr.is_null() {
                 let ctx = &*ptr;
                 let host = ctx.host;
-                if paint::hit_today(x, y) {
-                    Host::post_command(host, HostCommand::GoToday);
-                } else if paint::hit_prev(x, y, dip_w) {
-                    Host::post_command(host, HostCommand::PrevMonth);
-                } else if paint::hit_next(x, y, dip_w) {
-                    Host::post_command(host, HostCommand::NextMonth);
-                } else {
-                    let footer_visible = ctx.state.lock().config.footer_visible;
-                    if let Some(idx) = paint::hit_cell(x, y, dip_w, dip_h, footer_visible) {
+                let footer_visible = ctx.state.lock().config.footer_visible;
+                match paint::hit_test(x, y, dip_w, dip_h, footer_visible, true) {
+                    Hit::Today => Host::post_command(host, HostCommand::GoToday),
+                    Hit::Prev => Host::post_command(host, HostCommand::PrevMonth),
+                    Hit::Next => Host::post_command(host, HostCommand::NextMonth),
+                    Hit::Theme => Host::post_command(host, HostCommand::ToggleTheme),
+                    Hit::Pin => Host::post_command(host, HostCommand::TogglePin),
+                    Hit::Settings => Host::post_command(host, HostCommand::OpenSettings),
+                    Hit::Close => Host::post_command(host, HostCommand::HidePopup),
+                    Hit::Cell(idx) => {
                         let date = ctx.state.lock().month.cells.get(idx).map(|c| c.date);
                         if let Some(d) = date {
                             Host::post_command(host, HostCommand::SelectDay(d));
                         }
                     }
+                    Hit::None => {}
                 }
                 update_anim_timer(hwnd);
             }
@@ -381,6 +440,18 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
         }
         _ => DefWindowProcW(hwnd, msg, wp, lp),
     }
+}
+
+unsafe fn hover_at(hwnd: HWND, ctx: &PopupCtx, lp: LPARAM) -> Hover {
+    let dpi = dpi::hwnd_dpi(hwnd);
+    let x = dpi::px_to_dip(loword(lp.0) as f32, dpi);
+    let y = dpi::px_to_dip(hiword(lp.0) as f32, dpi);
+    let mut rc = RECT::default();
+    let _ = GetClientRect(hwnd, &mut rc);
+    let dip_w = dpi::px_to_dip((rc.right - rc.left).max(1) as f32, dpi);
+    let dip_h = dpi::px_to_dip((rc.bottom - rc.top).max(1) as f32, dpi);
+    let footer_visible = ctx.state.lock().config.footer_visible;
+    paint::hover_from_hit(paint::hit_test(x, y, dip_w, dip_h, footer_visible, true))
 }
 
 fn loword(v: isize) -> u16 {

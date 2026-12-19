@@ -1,4 +1,6 @@
 //! Shared calendar painter for popup/desktop HWNDs.
+//! Layout follows the original Windows calendar chrome: date header, toolbar,
+//! month nav, compact circular cells, and a sectioned footer.
 
 use super::d2d::{color, D2dCtx};
 use crate::app::DualEventAnim;
@@ -13,29 +15,129 @@ use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
 use windows_numerics::Vector2;
 
-pub struct Layout {
-    pub header_h: f32,
-    pub subtitle_h: f32,
-    pub week_h: f32,
-    pub footer_h: f32,
-    pub pad: f32,
+const PAD: f32 = 16.0;
+const HEADER_H: f32 = 52.0;
+const HEADER_GAP: f32 = 16.0;
+const NAV_H: f32 = 28.0;
+const NAV_GAP: f32 = 8.0;
+const WEEK_H: f32 = 28.0;
+const FOOTER_H: f32 = 156.0;
+const BTN: f32 = 28.0;
+const BTN_GAP: f32 = 8.0;
+const CELL_CIRCLE: f32 = 40.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hover {
+    None,
+    Theme,
+    Pin,
+    Settings,
+    Close,
+    Today,
+    Prev,
+    Next,
+    Cell(usize),
 }
 
-impl Default for Layout {
-    fn default() -> Self {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hit {
+    None,
+    Theme,
+    Pin,
+    Settings,
+    Close,
+    Today,
+    Prev,
+    Next,
+    Cell(usize),
+}
+
+pub struct ChromeLayout {
+    pub pad: f32,
+    pub header_top: f32,
+    pub header_h: f32,
+    pub nav_top: f32,
+    pub nav_h: f32,
+    pub week_top: f32,
+    pub week_h: f32,
+    pub grid_top: f32,
+    pub grid_bottom: f32,
+    pub cell_w: f32,
+    pub cell_h: f32,
+    pub footer_top: f32,
+    pub footer_h: f32,
+}
+
+impl ChromeLayout {
+    pub fn compute(width: f32, height: f32, footer_visible: bool, interactive: bool) -> Self {
+        let header_h = if interactive { HEADER_H } else { 44.0 };
+        let nav_h = NAV_H;
+        let footer_h = if footer_visible { FOOTER_H } else { 0.0 };
+        let header_top = 12.0;
+        let nav_top = header_top + header_h + if interactive { HEADER_GAP } else { 8.0 };
+        let week_top = nav_top + nav_h + NAV_GAP;
+        let grid_top = week_top + WEEK_H;
+        let footer_top = if footer_visible {
+            height - PAD - footer_h
+        } else {
+            height - 8.0
+        };
+        let grid_bottom = if footer_visible {
+            footer_top - 12.0
+        } else {
+            height - 8.0
+        };
+        let cell_w = ((width - PAD * 2.0) / 7.0).max(1.0);
+        let cell_h = ((grid_bottom - grid_top) / 6.0).max(1.0);
         Self {
-            header_h: 40.0,
-            subtitle_h: 22.0,
-            week_h: 26.0,
-            footer_h: 120.0,
-            pad: 12.0,
+            pad: PAD,
+            header_top,
+            header_h,
+            nav_top,
+            nav_h,
+            week_top,
+            week_h: WEEK_H,
+            grid_top,
+            grid_bottom,
+            cell_w,
+            cell_h,
+            footer_top,
+            footer_h,
         }
+    }
+
+    fn toolbar_centers(&self, width: f32) -> [(Hover, f32, f32); 4] {
+        let cy = self.header_top + self.header_h * 0.5;
+        let close_cx = width - self.pad - BTN * 0.5;
+        let settings_cx = close_cx - BTN - BTN_GAP;
+        let pin_cx = settings_cx - BTN - BTN_GAP;
+        let theme_cx = pin_cx - BTN - BTN_GAP;
+        [
+            (Hover::Theme, theme_cx, cy),
+            (Hover::Pin, pin_cx, cy),
+            (Hover::Settings, settings_cx, cy),
+            (Hover::Close, close_cx, cy),
+        ]
+    }
+
+    fn nav_centers(&self, width: f32) -> [(Hover, f32, f32); 3] {
+        let cy = self.nav_top + self.nav_h * 0.5;
+        let next_cx = width - self.pad - BTN * 0.5;
+        let prev_cx = next_cx - BTN - 4.0;
+        let today_cx = prev_cx - BTN - 4.0;
+        [
+            (Hover::Today, today_cx, cy),
+            (Hover::Prev, prev_cx, cy),
+            (Hover::Next, next_cx, cy),
+        ]
     }
 }
 
 pub struct PaintView<'a> {
     pub dark: bool,
     pub interactive: bool,
+    pub pinned: bool,
+    pub hover: Hover,
     pub footer_visible: bool,
     pub footer_festival: bool,
     pub footer_yiji: bool,
@@ -56,265 +158,449 @@ pub unsafe fn paint_month(
     let Some(rt) = ctx.render.as_ref() else {
         return Ok(());
     };
-    let layout = Layout::default();
     let footer_draw = view.footer_visible && view.interactive;
-    let grid_bottom = if footer_draw {
-        height - layout.footer_h
-    } else {
-        height - layout.pad
-    };
+    let layout = ChromeLayout::compute(width, height, footer_draw, view.interactive);
 
     rt.BeginDraw();
-    let (bg, text_c, muted_c) = if view.dark {
-        (color(0.11, 0.11, 0.13, 1.0), color(0.92, 0.92, 0.94, 1.0), color(0.55, 0.55, 0.6, 1.0))
+    let palette = Palette::new(view.dark);
+    rt.Clear(Some(&palette.bg as *const _));
+
+    let brush_text = rt.CreateSolidColorBrush(&palette.text, None)?;
+    let brush_muted = rt.CreateSolidColorBrush(&palette.muted, None)?;
+    let brush_sec = rt.CreateSolidColorBrush(&palette.sec, None)?;
+    let brush_accent = rt.CreateSolidColorBrush(&palette.accent, None)?;
+    let brush_on_accent = rt.CreateSolidColorBrush(&palette.on_accent, None)?;
+    let brush_other = rt.CreateSolidColorBrush(&palette.other, None)?;
+    let brush_hover = rt.CreateSolidColorBrush(&palette.hover, None)?;
+    let brush_btn = rt.CreateSolidColorBrush(&palette.btn, None)?;
+    let brush_jieqi = rt.CreateSolidColorBrush(&palette.jieqi, None)?;
+    let brush_footer = rt.CreateSolidColorBrush(&palette.footer_bg, None)?;
+    let brush_line = rt.CreateSolidColorBrush(&palette.line, None)?;
+    let brush_yi = rt.CreateSolidColorBrush(&palette.yi, None)?;
+    let brush_yi_bg = rt.CreateSolidColorBrush(&palette.yi_bg, None)?;
+    let brush_ji = rt.CreateSolidColorBrush(&palette.ji, None)?;
+    let brush_ji_bg = rt.CreateSolidColorBrush(&palette.ji_bg, None)?;
+
+    let title_fmt = make_format(
+        &ctx.dwrite,
+        16.0,
+        DWRITE_FONT_WEIGHT_MEDIUM,
+        DWRITE_TEXT_ALIGNMENT_LEADING,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let sub_fmt = make_format(
+        &ctx.dwrite,
+        13.0,
+        DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_TEXT_ALIGNMENT_LEADING,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let nav_fmt = make_format(
+        &ctx.dwrite,
+        14.0,
+        DWRITE_FONT_WEIGHT_SEMI_BOLD,
+        DWRITE_TEXT_ALIGNMENT_LEADING,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let week_fmt = make_format(
+        &ctx.dwrite,
+        13.0,
+        DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_TEXT_ALIGNMENT_CENTER,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let day_fmt = make_format(
+        &ctx.dwrite,
+        13.0,
+        DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_TEXT_ALIGNMENT_CENTER,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let cap_fmt = make_format(
+        &ctx.dwrite,
+        10.0,
+        DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_TEXT_ALIGNMENT_CENTER,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let cap_bold_fmt = make_format(
+        &ctx.dwrite,
+        10.0,
+        DWRITE_FONT_WEIGHT_SEMI_BOLD,
+        DWRITE_TEXT_ALIGNMENT_CENTER,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let badge_fmt = make_format(
+        &ctx.dwrite,
+        8.0,
+        DWRITE_FONT_WEIGHT_BOLD,
+        DWRITE_TEXT_ALIGNMENT_CENTER,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let today_fmt = make_format(
+        &ctx.dwrite,
+        12.0,
+        DWRITE_FONT_WEIGHT_MEDIUM,
+        DWRITE_TEXT_ALIGNMENT_CENTER,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let foot_fmt = make_format(
+        &ctx.dwrite,
+        13.0,
+        DWRITE_FONT_WEIGHT_MEDIUM,
+        DWRITE_TEXT_ALIGNMENT_LEADING,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let yi_fmt = make_format(
+        &ctx.dwrite,
+        12.0,
+        DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_TEXT_ALIGNMENT_LEADING,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+    let badge_label_fmt = make_format(
+        &ctx.dwrite,
+        11.0,
+        DWRITE_FONT_WEIGHT_BOLD,
+        DWRITE_TEXT_ALIGNMENT_CENTER,
+        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    )?;
+
+    let toolbar_reserve = if view.interactive {
+        BTN * 4.0 + BTN_GAP * 3.0 + 8.0
     } else {
-        (color(0.98, 0.98, 0.97, 1.0), color(0.12, 0.12, 0.14, 1.0), color(0.55, 0.55, 0.58, 1.0))
+        0.0
     };
-    rt.Clear(Some(&bg as *const _));
-
-    let brush_text: ID2D1SolidColorBrush = rt.CreateSolidColorBrush(&text_c, None)?;
-    let brush_muted: ID2D1SolidColorBrush = rt.CreateSolidColorBrush(&muted_c, None)?;
-    let brush_accent: ID2D1SolidColorBrush = rt.CreateSolidColorBrush(&color(0.85, 0.25, 0.2, 1.0), None)?;
-    let brush_sel: ID2D1SolidColorBrush = rt.CreateSolidColorBrush(&color(0.2, 0.45, 0.85, 0.18), None)?;
-    let brush_line: ID2D1SolidColorBrush = rt.CreateSolidColorBrush(&color(0.88, 0.88, 0.9, 0.6), None)?;
-    let brush_jieqi: ID2D1SolidColorBrush = rt.CreateSolidColorBrush(&color(0.15, 0.55, 0.35, 1.0), None)?;
-
-    let title_fmt = make_format(&ctx.dwrite, 17.0, DWRITE_FONT_WEIGHT_SEMI_BOLD)?;
-    let sub_fmt = make_format(&ctx.dwrite, 11.0, DWRITE_FONT_WEIGHT_NORMAL)?;
-    let cell_fmt = make_format(&ctx.dwrite, 14.0, DWRITE_FONT_WEIGHT_NORMAL)?;
-    let cap_fmt = make_format(&ctx.dwrite, 11.0, DWRITE_FONT_WEIGHT_NORMAL)?;
-    let week_fmt = make_format(&ctx.dwrite, 12.0, DWRITE_FONT_WEIGHT_MEDIUM)?;
-    let foot_fmt = make_format(&ctx.dwrite, 11.0, DWRITE_FONT_WEIGHT_NORMAL)?;
-
-    // Header: [今天] title ..................... [<] [>]
-    let today_w = if view.interactive { 48.0 } else { 0.0 };
-    let nav_w = if view.interactive { 80.0 } else { 0.0 };
-    let title_x = layout.pad + today_w + if view.interactive { 8.0 } else { 0.0 };
-    let title_w = (width - title_x - nav_w - layout.pad).max(80.0);
     draw_text(
         rt,
         &ctx.dwrite,
-        &model.title,
+        &model.selected_title,
         &title_fmt,
         &brush_text,
-        title_x,
-        8.0,
-        title_w,
-        28.0,
+        layout.pad,
+        layout.header_top,
+        (width - layout.pad * 2.0 - toolbar_reserve).max(120.0),
+        22.0,
     )?;
     draw_text(
         rt,
         &ctx.dwrite,
         &model.lunar_subtitle,
         &sub_fmt,
-        &brush_muted,
+        &brush_sec,
         layout.pad,
-        layout.header_h - 4.0,
-        width - layout.pad * 2.0,
-        layout.subtitle_h,
+        layout.header_top + 24.0,
+        (width - layout.pad * 2.0 - toolbar_reserve).max(120.0),
+        20.0,
     )?;
 
     if view.interactive {
-        draw_text(
-            rt,
-            &ctx.dwrite,
-            "今天",
-            &sub_fmt,
-            &brush_text,
-            layout.pad,
-            10.0,
-            today_w,
-            22.0,
-        )?;
-        draw_text(
-            rt,
-            &ctx.dwrite,
-            "<",
-            &title_fmt,
-            &brush_text,
-            width - 78.0,
-            8.0,
-            28.0,
-            28.0,
-        )?;
-        draw_text(
-            rt,
-            &ctx.dwrite,
-            ">",
-            &title_fmt,
-            &brush_text,
-            width - 44.0,
-            8.0,
-            28.0,
-            28.0,
-        )?;
+        for (kind, cx, cy) in layout.toolbar_centers(width) {
+            let hovered = view.hover == kind;
+            fill_circle(rt, cx, cy, BTN * 0.5, if hovered { &brush_hover } else { &brush_btn });
+            let icon_brush = if kind == Hover::Pin && view.pinned {
+                &brush_accent
+            } else {
+                &brush_sec
+            };
+            match kind {
+                Hover::Theme => {
+                    if view.dark {
+                        draw_sun(rt, cx, cy, icon_brush)?;
+                    } else {
+                        draw_moon(rt, cx, cy, icon_brush, &palette.bg)?;
+                    }
+                }
+                Hover::Pin => draw_pin(rt, cx, cy, icon_brush, view.pinned)?,
+                Hover::Settings => draw_gear(rt, cx, cy, icon_brush)?,
+                Hover::Close => draw_chevron_down(rt, cx, cy, icon_brush),
+                _ => {}
+            }
+        }
     }
 
-    let grid_top = layout.header_h + layout.subtitle_h;
-    let cell_w = (width - layout.pad * 2.0) / 7.0;
+    draw_text(
+        rt,
+        &ctx.dwrite,
+        &model.title,
+        &nav_fmt,
+        &brush_text,
+        layout.pad + 4.0,
+        layout.nav_top,
+        width * 0.5,
+        layout.nav_h,
+    )?;
+    if view.interactive {
+        for (kind, cx, cy) in layout.nav_centers(width) {
+            if view.hover == kind {
+                fill_circle(rt, cx, cy, BTN * 0.5, &brush_hover);
+            }
+            match kind {
+                Hover::Today => {
+                    draw_text(
+                        rt,
+                        &ctx.dwrite,
+                        "今",
+                        &today_fmt,
+                        &brush_text,
+                        cx - BTN * 0.5,
+                        cy - BTN * 0.5,
+                        BTN,
+                        BTN,
+                    )?;
+                }
+                Hover::Prev => draw_caret(rt, cx, cy, true, &brush_text),
+                Hover::Next => draw_caret(rt, cx, cy, false, &brush_text),
+                _ => {}
+            }
+        }
+    }
+
     for (i, label) in model.weekday_labels.iter().enumerate() {
-        let x = layout.pad + i as f32 * cell_w;
+        let x = layout.pad + i as f32 * layout.cell_w;
         draw_text(
             rt,
             &ctx.dwrite,
             label,
             &week_fmt,
-            &brush_muted,
+            &brush_text,
             x,
-            grid_top + 2.0,
-            cell_w,
+            layout.week_top,
+            layout.cell_w,
             layout.week_h,
         )?;
     }
 
-    let body_top = grid_top + layout.week_h;
-    let body_h = grid_bottom - body_top;
-    let cell_h = body_h / 6.0;
-
     for (idx, cell) in model.cells.iter().enumerate() {
         let row = (idx / 7) as f32;
         let col = (idx % 7) as f32;
-        let x = layout.pad + col * cell_w;
-        let y = body_top + row * cell_h;
+        let slot_x = layout.pad + col * layout.cell_w;
+        let slot_y = layout.grid_top + row * layout.cell_h;
+        let cx = slot_x + layout.cell_w * 0.5;
+        let cy = slot_y + layout.cell_h * 0.5;
+        let radius = (CELL_CIRCLE * 0.5).min(layout.cell_w * 0.5 - 1.0).min(layout.cell_h * 0.5 - 1.0);
 
-        rt.DrawLine(
-            Vector2 { X: x, Y: y },
-            Vector2 { X: x + cell_w, Y: y },
-            &brush_line,
-            0.5,
-            None,
-        );
-
-        if cell.is_selected {
-            let rect = D2D_RECT_F {
-                left: x + 2.0,
-                top: y + 2.0,
-                right: x + cell_w - 2.0,
-                bottom: y + cell_h - 2.0,
+        let hovered = view.hover == Hover::Cell(idx);
+        if cell.is_today {
+            fill_circle(rt, cx, cy, radius, &brush_accent);
+        } else if hovered {
+            fill_circle(rt, cx, cy, radius, &brush_hover);
+        }
+        if cell.is_selected && !cell.is_today {
+            let ring: ID2D1SolidColorBrush = rt.CreateSolidColorBrush(&palette.accent, None)?;
+            let el = D2D1_ELLIPSE {
+                point: Vector2 { X: cx, Y: cy },
+                radiusX: radius,
+                radiusY: radius,
             };
-            rt.FillRectangle(&rect, &brush_sel);
+            rt.DrawEllipse(&el, &ring, 1.4, None);
         }
 
         let day_brush = if cell.is_today {
-            &brush_accent
+            &brush_on_accent
         } else if cell.in_month {
             &brush_text
         } else {
-            &brush_muted
+            &brush_other
         };
         draw_text(
             rt,
             &ctx.dwrite,
             &cell.day.to_string(),
-            &cell_fmt,
+            &day_fmt,
             day_brush,
-            x + 4.0,
-            y + 4.0,
-            cell_w - 8.0,
-            18.0,
+            cx - radius,
+            cy - 14.0,
+            radius * 2.0,
+            16.0,
         )?;
 
         let cap_text = cell_caption(cell, view, model);
         if !cap_text.is_empty() {
             let fade = caption_fade_alpha(cell, view);
-            let (cr, cg, cb) = if cell.has_jieqi {
-                (0.15_f32, 0.55, 0.35)
-            } else if view.dark {
-                (0.55, 0.55, 0.6)
+            let cap_brush = if cell.is_today {
+                rt.CreateSolidColorBrush(
+                    &color(palette.on_accent.r, palette.on_accent.g, palette.on_accent.b, fade),
+                    None,
+                )?
+            } else if cell.has_jieqi {
+                rt.CreateSolidColorBrush(&color(palette.jieqi.r, palette.jieqi.g, palette.jieqi.b, fade), None)?
+            } else if cell.in_month {
+                rt.CreateSolidColorBrush(&color(palette.lunar.r, palette.lunar.g, palette.lunar.b, fade), None)?
             } else {
-                (0.55, 0.55, 0.58)
+                rt.CreateSolidColorBrush(&color(palette.other.r, palette.other.g, palette.other.b, fade), None)?
             };
-            let brush_cap = rt.CreateSolidColorBrush(&color(cr, cg, cb, fade), None)?;
+            let fmt = if cell.has_jieqi { &cap_bold_fmt } else { &cap_fmt };
             draw_text(
                 rt,
                 &ctx.dwrite,
                 &cap_text,
-                &cap_fmt,
-                &brush_cap,
-                x + 4.0,
-                y + 22.0,
-                cell_w - 10.0,
-                16.0,
+                fmt,
+                &cap_brush,
+                cx - radius,
+                cy + 1.0,
+                radius * 2.0,
+                14.0,
             )?;
         }
 
-        if cell.events.len() > 1 {
-            let dot = D2D1_ELLIPSE {
-                point: Vector2 {
-                    X: x + cell_w - 10.0,
-                    Y: y + cell_h - 8.0,
-                },
-                radiusX: 2.5,
-                radiusY: 2.5,
-            };
-            rt.FillEllipse(&dot, &brush_accent);
-        }
-
         if !cell.badge_text.is_empty() {
-            let badge_brush = match cell.badge_variant {
-                BadgeVariant::Rest => &brush_accent,
-                BadgeVariant::Work => &brush_jieqi,
-                BadgeVariant::None => &brush_muted,
+            let (bg, fg) = match cell.badge_variant {
+                BadgeVariant::Rest => (
+                    rt.CreateSolidColorBrush(&palette.rest_bg, None)?,
+                    rt.CreateSolidColorBrush(&palette.rest_fg, None)?,
+                ),
+                BadgeVariant::Work => (
+                    rt.CreateSolidColorBrush(&palette.work_bg, None)?,
+                    rt.CreateSolidColorBrush(&palette.work_fg, None)?,
+                ),
+                BadgeVariant::None => (
+                    rt.CreateSolidColorBrush(&palette.btn, None)?,
+                    rt.CreateSolidColorBrush(&palette.muted, None)?,
+                ),
             };
+            let bx = cx + radius - 4.0;
+            let by = cy - radius + 4.0;
+            fill_circle(rt, bx, by, 6.0, &bg);
             draw_text(
                 rt,
                 &ctx.dwrite,
                 &cell.badge_text,
-                &cap_fmt,
-                badge_brush,
-                x + cell_w - 18.0,
-                y + 2.0,
-                16.0,
-                14.0,
+                &badge_fmt,
+                &fg,
+                bx - 6.0,
+                by - 6.0,
+                12.0,
+                12.0,
             )?;
         }
 
         if let Some(map) = view.weather {
             if let Some(icon) = map.get(&cell.date) {
-                // Keep icon clear of day number, badge, and caption.
-                draw_weather_icon(
-                    rt,
-                    *icon,
-                    x + cell_w - 15.0,
-                    y + cell_h - 15.0,
-                    10.0,
-                    view.dark,
-                )?;
+                draw_weather_icon(rt, *icon, cx - radius + 7.0, cy - radius + 7.0, 8.0, view.dark)?;
             }
         }
     }
 
     if footer_draw {
-        let fy = grid_bottom + 6.0;
-        rt.DrawLine(
-            Vector2 {
-                X: layout.pad,
-                Y: fy,
+        let fx = layout.pad;
+        let fy = layout.footer_top;
+        let fw = width - layout.pad * 2.0;
+        let rr = D2D1_ROUNDED_RECT {
+            rect: D2D_RECT_F {
+                left: fx,
+                top: fy,
+                right: fx + fw,
+                bottom: fy + layout.footer_h,
             },
-            Vector2 {
-                X: width - layout.pad,
-                Y: fy,
-            },
-            &brush_line,
-            1.0,
-            None,
-        );
+            radiusX: 8.0,
+            radiusY: 8.0,
+        };
+        rt.FillRoundedRectangle(&rr, &brush_footer);
         paint_footer(
             rt,
             &ctx.dwrite,
             &foot_fmt,
+            &yi_fmt,
+            &badge_label_fmt,
             &brush_text,
-            &brush_muted,
+            &brush_sec,
+            &brush_accent,
+            &brush_line,
+            &brush_yi,
+            &brush_yi_bg,
+            &brush_ji,
+            &brush_ji_bg,
             &model.selected_detail,
             view,
-            layout.pad,
-            fy + 8.0,
-            width - layout.pad * 2.0,
+            fx + 12.0,
+            fy + 10.0,
+            fw - 24.0,
         )?;
     }
 
+    let _ = brush_muted;
+    let _ = brush_jieqi;
     rt.EndDraw(None, None)?;
     Ok(())
+}
+
+struct Palette {
+    bg: D2D1_COLOR_F,
+    text: D2D1_COLOR_F,
+    muted: D2D1_COLOR_F,
+    sec: D2D1_COLOR_F,
+    accent: D2D1_COLOR_F,
+    on_accent: D2D1_COLOR_F,
+    other: D2D1_COLOR_F,
+    hover: D2D1_COLOR_F,
+    btn: D2D1_COLOR_F,
+    jieqi: D2D1_COLOR_F,
+    lunar: D2D1_COLOR_F,
+    footer_bg: D2D1_COLOR_F,
+    line: D2D1_COLOR_F,
+    yi: D2D1_COLOR_F,
+    yi_bg: D2D1_COLOR_F,
+    ji: D2D1_COLOR_F,
+    ji_bg: D2D1_COLOR_F,
+    rest_bg: D2D1_COLOR_F,
+    rest_fg: D2D1_COLOR_F,
+    work_bg: D2D1_COLOR_F,
+    work_fg: D2D1_COLOR_F,
+}
+
+impl Palette {
+    fn new(dark: bool) -> Self {
+        if dark {
+            Self {
+                bg: color(0.12, 0.12, 0.13, 1.0),
+                text: color(1.0, 1.0, 1.0, 1.0),
+                muted: color(0.80, 0.80, 0.80, 1.0),
+                sec: color(0.80, 0.80, 0.80, 1.0),
+                accent: color(0.376, 0.804, 1.0, 1.0),
+                on_accent: color(0.0, 0.0, 0.0, 1.0),
+                other: color(0.40, 0.40, 0.40, 1.0),
+                hover: color(1.0, 1.0, 1.0, 0.10),
+                btn: color(1.0, 1.0, 1.0, 0.05),
+                jieqi: color(0.506, 0.780, 0.518, 1.0),
+                lunar: color(0.60, 0.60, 0.60, 1.0),
+                footer_bg: color(1.0, 1.0, 1.0, 0.05),
+                line: color(1.0, 1.0, 1.0, 0.10),
+                yi: color(0.506, 0.780, 0.518, 1.0),
+                yi_bg: color(0.118, 0.227, 0.184, 1.0),
+                ji: color(0.949, 0.545, 0.510, 1.0),
+                ji_bg: color(0.235, 0.118, 0.118, 1.0),
+                rest_bg: color(0.176, 0.302, 0.176, 1.0),
+                rest_fg: color(0.60, 1.0, 0.60, 1.0),
+                work_bg: color(0.302, 0.176, 0.184, 1.0),
+                work_fg: color(1.0, 0.60, 0.60, 1.0),
+            }
+        } else {
+            Self {
+                bg: color(0.973, 0.973, 0.973, 1.0),
+                text: color(0.110, 0.110, 0.110, 1.0),
+                muted: color(0.365, 0.365, 0.365, 1.0),
+                sec: color(0.365, 0.365, 0.365, 1.0),
+                accent: color(0.0, 0.404, 0.753, 1.0),
+                on_accent: color(1.0, 1.0, 1.0, 1.0),
+                other: color(0.749, 0.749, 0.749, 1.0),
+                hover: color(0.0, 0.0, 0.0, 0.05),
+                btn: color(0.0, 0.0, 0.0, 0.03),
+                jieqi: color(0.180, 0.490, 0.196, 1.0),
+                lunar: color(0.439, 0.439, 0.439, 1.0),
+                footer_bg: color(0.0, 0.0, 0.0, 0.03),
+                line: color(0.0, 0.0, 0.0, 0.06),
+                yi: color(0.118, 0.557, 0.243, 1.0),
+                yi_bg: color(0.902, 0.957, 0.918, 1.0),
+                ji: color(0.851, 0.188, 0.145, 1.0),
+                ji_bg: color(0.988, 0.910, 0.902, 1.0),
+                rest_bg: color(0.875, 0.965, 0.867, 1.0),
+                rest_fg: color(0.063, 0.486, 0.063, 1.0),
+                work_bg: color(0.992, 0.906, 0.914, 1.0),
+                work_fg: color(0.659, 0.0, 0.0, 1.0),
+            }
+        }
+    }
 }
 
 unsafe fn draw_weather_icon(
@@ -493,7 +779,6 @@ fn cell_caption(
             }
             return names[1.min(names.len() - 1)].to_string();
         }
-        // Settled: prefer festival caption for oracle readability; memorial remains in footer.
         return cell.display_text.clone();
     }
     cell.display_text.clone()
@@ -507,7 +792,6 @@ fn caption_fade_alpha(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> f32
         return 1.0;
     }
     let t = view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32;
-    // Crossfade dip in the middle of the short transition, then restore.
     if t < 0.35 {
         1.0 - (t / 0.35) * 0.7
     } else if t < 0.65 {
@@ -520,36 +804,77 @@ fn caption_fade_alpha(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> f32
 unsafe fn paint_footer(
     rt: &ID2D1HwndRenderTarget,
     dwrite: &IDWriteFactory,
-    fmt: &IDWriteTextFormat,
+    fest_fmt: &IDWriteTextFormat,
+    yi_fmt: &IDWriteTextFormat,
+    badge_fmt: &IDWriteTextFormat,
     brush_text: &ID2D1SolidColorBrush,
-    brush_muted: &ID2D1SolidColorBrush,
+    brush_sec: &ID2D1SolidColorBrush,
+    brush_accent: &ID2D1SolidColorBrush,
+    brush_line: &ID2D1SolidColorBrush,
+    brush_yi: &ID2D1SolidColorBrush,
+    brush_yi_bg: &ID2D1SolidColorBrush,
+    brush_ji: &ID2D1SolidColorBrush,
+    brush_ji_bg: &ID2D1SolidColorBrush,
     detail: &SelectedDetail,
     view: &PaintView<'_>,
     x: f32,
     mut y: f32,
     w: f32,
 ) -> Result<()> {
-    if view.footer_festival && !detail.festivals.is_empty() {
-        let line = detail.festivals.join(" · ");
-        draw_text(rt, dwrite, &line, fmt, brush_text, x, y, w, 18.0)?;
-        y += 20.0;
+    if view.footer_festival {
+        if detail.festivals.is_empty() {
+            draw_text(rt, dwrite, "当前无节假日", yi_fmt, brush_sec, x, y, w, 20.0)?;
+        } else {
+            let line = detail.festivals.join(" · ");
+            draw_text(rt, dwrite, &line, fest_fmt, brush_accent, x, y, w, 20.0)?;
+        }
+        y += 24.0;
+        if view.footer_yiji || view.footer_countdown {
+            rt.DrawLine(
+                Vector2 { X: x, Y: y },
+                Vector2 { X: x + w, Y: y },
+                brush_line,
+                1.0,
+                None,
+            );
+            y += 10.0;
+        }
     }
     if view.footer_yiji {
-        if !detail.yi.is_empty() {
-            let yi = format!("宜 {}", detail.yi.join(" "));
-            draw_text(rt, dwrite, &yi, fmt, brush_muted, x, y, w, 32.0)?;
-            y += 28.0;
-        }
-        if !detail.ji.is_empty() {
-            let ji = format!("忌 {}", detail.ji.join(" "));
-            draw_text(rt, dwrite, &ji, fmt, brush_muted, x, y, w, 32.0)?;
-            y += 28.0;
+        fill_circle(rt, x + 9.0, y + 10.0, 9.0, brush_yi_bg);
+        draw_text(rt, dwrite, "宜", badge_fmt, brush_yi, x, y + 1.0, 18.0, 18.0)?;
+        let yi = if detail.yi.is_empty() {
+            "—".to_string()
+        } else {
+            detail.yi.join(" · ")
+        };
+        draw_text(rt, dwrite, &yi, yi_fmt, brush_text, x + 26.0, y, w - 26.0, 20.0)?;
+        y += 24.0;
+        fill_circle(rt, x + 9.0, y + 10.0, 9.0, brush_ji_bg);
+        draw_text(rt, dwrite, "忌", badge_fmt, brush_ji, x, y + 1.0, 18.0, 18.0)?;
+        let ji = if detail.ji.is_empty() {
+            "—".to_string()
+        } else {
+            detail.ji.join(" · ")
+        };
+        draw_text(rt, dwrite, &ji, yi_fmt, brush_text, x + 26.0, y, w - 26.0, 20.0)?;
+        y += 26.0;
+        if view.footer_countdown {
+            rt.DrawLine(
+                Vector2 { X: x, Y: y },
+                Vector2 { X: x + w, Y: y },
+                brush_line,
+                1.0,
+                None,
+            );
+            y += 10.0;
         }
     }
     if view.footer_countdown {
         if let Some(ref cd) = detail.countdown {
-            let line = format!("距{}还有 {} 天 ({})", cd.name, cd.days, cd.date);
-            draw_text(rt, dwrite, &line, fmt, brush_text, x, y, w, 18.0)?;
+            draw_clock_icon(rt, x + 8.0, y + 10.0, brush_sec);
+            let line = format!("距离 {} {} 还有 {} 天", cd.date, cd.name, cd.days);
+            draw_text(rt, dwrite, &line, yi_fmt, brush_sec, x + 22.0, y, w - 22.0, 20.0)?;
         }
     }
     Ok(())
@@ -559,16 +884,21 @@ unsafe fn make_format(
     dwrite: &IDWriteFactory,
     size: f32,
     weight: DWRITE_FONT_WEIGHT,
+    align: DWRITE_TEXT_ALIGNMENT,
+    paragraph: DWRITE_PARAGRAPH_ALIGNMENT,
 ) -> Result<IDWriteTextFormat> {
-    dwrite.CreateTextFormat(
-        w!("Segoe UI"),
+    let format = dwrite.CreateTextFormat(
+        w!("Microsoft YaHei UI"),
         None,
         weight,
         DWRITE_FONT_STYLE_NORMAL,
         DWRITE_FONT_STRETCH_NORMAL,
         size,
         w!("zh-cn"),
-    )
+    )?;
+    format.SetTextAlignment(align)?;
+    format.SetParagraphAlignment(paragraph)?;
+    Ok(format)
 }
 
 unsafe fn draw_text(
@@ -583,45 +913,242 @@ unsafe fn draw_text(
     h: f32,
 ) -> Result<()> {
     let wide: Vec<u16> = text.encode_utf16().collect();
-    let layout = dwrite.CreateTextLayout(&wide, format, w, h)?;
+    let layout = dwrite.CreateTextLayout(&wide, format, w.max(1.0), h.max(1.0))?;
     rt.DrawTextLayout(
         Vector2 { X: x, Y: y },
         &layout,
         brush,
-        D2D1_DRAW_TEXT_OPTIONS_NONE,
+        D2D1_DRAW_TEXT_OPTIONS_CLIP,
     );
     Ok(())
 }
 
-pub fn hit_today(x: f32, y: f32) -> bool {
-    y < 40.0 && x >= 10.0 && x <= 60.0
-}
-pub fn hit_prev(x: f32, y: f32, width: f32) -> bool {
-    y < 44.0 && x > width - 78.0 && x < width - 50.0
-}
-pub fn hit_next(x: f32, y: f32, width: f32) -> bool {
-    y < 44.0 && x > width - 44.0 && x < width - 16.0
-}
-pub fn hit_cell(x: f32, y: f32, width: f32, height: f32, footer_visible: bool) -> Option<usize> {
-    let layout = Layout::default();
-    let grid_top = layout.header_h + layout.subtitle_h + layout.week_h;
-    let grid_bottom = if footer_visible {
-        height - layout.footer_h
-    } else {
-        height - layout.pad
+unsafe fn fill_circle(
+    rt: &ID2D1HwndRenderTarget,
+    cx: f32,
+    cy: f32,
+    r: f32,
+    brush: &ID2D1SolidColorBrush,
+) {
+    let el = D2D1_ELLIPSE {
+        point: Vector2 { X: cx, Y: cy },
+        radiusX: r,
+        radiusY: r,
     };
-    if y < grid_top || y > grid_bottom || x < layout.pad || x > width - layout.pad {
-        return None;
+    rt.FillEllipse(&el, brush);
+}
+
+unsafe fn draw_moon(
+    rt: &ID2D1HwndRenderTarget,
+    cx: f32,
+    cy: f32,
+    brush: &ID2D1SolidColorBrush,
+    cut: &D2D1_COLOR_F,
+) -> Result<()> {
+    fill_circle(rt, cx, cy, 6.0, brush);
+    let cut_brush = rt.CreateSolidColorBrush(cut, None)?;
+    fill_circle(rt, cx + 3.0, cy - 1.5, 5.0, &cut_brush);
+    Ok(())
+}
+
+unsafe fn draw_sun(rt: &ID2D1HwndRenderTarget, cx: f32, cy: f32, brush: &ID2D1SolidColorBrush) -> Result<()> {
+    fill_circle(rt, cx, cy, 3.4, brush);
+    for i in 0..8 {
+        let a = (i as f32) * std::f32::consts::FRAC_PI_4;
+        rt.DrawLine(
+            Vector2 {
+                X: cx + a.cos() * 5.2,
+                Y: cy + a.sin() * 5.2,
+            },
+            Vector2 {
+                X: cx + a.cos() * 7.4,
+                Y: cy + a.sin() * 7.4,
+            },
+            brush,
+            1.3,
+            None,
+        );
     }
-    let cell_w = (width - layout.pad * 2.0) / 7.0;
-    let body_h = grid_bottom - grid_top;
-    let cell_h = body_h / 6.0;
-    let col = ((x - layout.pad) / cell_w) as usize;
-    let row = ((y - grid_top) / cell_h) as usize;
+    Ok(())
+}
+
+unsafe fn draw_pin(
+    rt: &ID2D1HwndRenderTarget,
+    cx: f32,
+    cy: f32,
+    brush: &ID2D1SolidColorBrush,
+    filled: bool,
+) -> Result<()> {
+    if filled {
+        fill_circle(rt, cx, cy - 2.0, 3.4, brush);
+    } else {
+        let el = D2D1_ELLIPSE {
+            point: Vector2 { X: cx, Y: cy - 2.0 },
+            radiusX: 3.4,
+            radiusY: 3.4,
+        };
+        rt.DrawEllipse(&el, brush, 1.3, None);
+    }
+    rt.DrawLine(
+        Vector2 { X: cx, Y: cy + 1.2 },
+        Vector2 { X: cx, Y: cy + 7.0 },
+        brush,
+        1.4,
+        None,
+    );
+    Ok(())
+}
+
+unsafe fn draw_gear(
+    rt: &ID2D1HwndRenderTarget,
+    cx: f32,
+    cy: f32,
+    brush: &ID2D1SolidColorBrush,
+) -> Result<()> {
+    let el = D2D1_ELLIPSE {
+        point: Vector2 { X: cx, Y: cy },
+        radiusX: 3.2,
+        radiusY: 3.2,
+    };
+    rt.DrawEllipse(&el, brush, 1.4, None);
+    for i in 0..6 {
+        let a = (i as f32) * std::f32::consts::FRAC_PI_3;
+        rt.DrawLine(
+            Vector2 {
+                X: cx + a.cos() * 4.4,
+                Y: cy + a.sin() * 4.4,
+            },
+            Vector2 {
+                X: cx + a.cos() * 6.6,
+                Y: cy + a.sin() * 6.6,
+            },
+            brush,
+            1.6,
+            None,
+        );
+    }
+    Ok(())
+}
+
+unsafe fn draw_chevron_down(rt: &ID2D1HwndRenderTarget, cx: f32, cy: f32, brush: &ID2D1SolidColorBrush) {
+    rt.DrawLine(
+        Vector2 { X: cx - 5.0, Y: cy - 2.0 },
+        Vector2 { X: cx, Y: cy + 3.0 },
+        brush,
+        1.4,
+        None,
+    );
+    rt.DrawLine(
+        Vector2 { X: cx, Y: cy + 3.0 },
+        Vector2 { X: cx + 5.0, Y: cy - 2.0 },
+        brush,
+        1.4,
+        None,
+    );
+}
+
+unsafe fn draw_caret(rt: &ID2D1HwndRenderTarget, cx: f32, cy: f32, up: bool, brush: &ID2D1SolidColorBrush) {
+    let dy = if up { -3.5 } else { 3.5 };
+    rt.DrawLine(
+        Vector2 { X: cx - 4.5, Y: cy - dy },
+        Vector2 { X: cx, Y: cy + dy },
+        brush,
+        1.6,
+        None,
+    );
+    rt.DrawLine(
+        Vector2 { X: cx, Y: cy + dy },
+        Vector2 { X: cx + 4.5, Y: cy - dy },
+        brush,
+        1.6,
+        None,
+    );
+}
+
+unsafe fn draw_clock_icon(rt: &ID2D1HwndRenderTarget, cx: f32, cy: f32, brush: &ID2D1SolidColorBrush) {
+    let el = D2D1_ELLIPSE {
+        point: Vector2 { X: cx, Y: cy },
+        radiusX: 6.0,
+        radiusY: 6.0,
+    };
+    rt.DrawEllipse(&el, brush, 1.2, None);
+    rt.DrawLine(
+        Vector2 { X: cx, Y: cy },
+        Vector2 { X: cx, Y: cy - 3.2 },
+        brush,
+        1.2,
+        None,
+    );
+    rt.DrawLine(
+        Vector2 { X: cx, Y: cy },
+        Vector2 { X: cx + 2.6, Y: cy + 1.2 },
+        brush,
+        1.2,
+        None,
+    );
+}
+
+fn in_circle(x: f32, y: f32, cx: f32, cy: f32, r: f32) -> bool {
+    let dx = x - cx;
+    let dy = y - cy;
+    dx * dx + dy * dy <= r * r
+}
+
+pub fn hit_test(
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    footer_visible: bool,
+    interactive: bool,
+) -> Hit {
+    let layout = ChromeLayout::compute(width, height, footer_visible && interactive, interactive);
+    if interactive {
+        for (kind, cx, cy) in layout.toolbar_centers(width) {
+            if in_circle(x, y, cx, cy, BTN * 0.5 + 1.0) {
+                return match kind {
+                    Hover::Theme => Hit::Theme,
+                    Hover::Pin => Hit::Pin,
+                    Hover::Settings => Hit::Settings,
+                    Hover::Close => Hit::Close,
+                    _ => Hit::None,
+                };
+            }
+        }
+        for (kind, cx, cy) in layout.nav_centers(width) {
+            if in_circle(x, y, cx, cy, BTN * 0.5 + 1.0) {
+                return match kind {
+                    Hover::Today => Hit::Today,
+                    Hover::Prev => Hit::Prev,
+                    Hover::Next => Hit::Next,
+                    _ => Hit::None,
+                };
+            }
+        }
+    }
+    if y < layout.grid_top || y > layout.grid_bottom || x < layout.pad || x > width - layout.pad {
+        return Hit::None;
+    }
+    let col = ((x - layout.pad) / layout.cell_w) as usize;
+    let row = ((y - layout.grid_top) / layout.cell_h) as usize;
     if col > 6 || row > 5 {
-        return None;
+        return Hit::None;
     }
-    Some(row * 7 + col)
+    Hit::Cell(row * 7 + col)
+}
+
+pub fn hover_from_hit(hit: Hit) -> Hover {
+    match hit {
+        Hit::None => Hover::None,
+        Hit::Theme => Hover::Theme,
+        Hit::Pin => Hover::Pin,
+        Hit::Settings => Hover::Settings,
+        Hit::Close => Hover::Close,
+        Hit::Today => Hover::Today,
+        Hit::Prev => Hover::Prev,
+        Hit::Next => Hover::Next,
+        Hit::Cell(i) => Hover::Cell(i),
+    }
 }
 
 #[allow(dead_code)]

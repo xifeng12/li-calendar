@@ -218,6 +218,7 @@ impl App {
             HostCommand::TogglePopup => Self::toggle_popup(host, state)?,
             HostCommand::ShowPopupAtClock => Self::show_popup_near_clock(host, state)?,
             HostCommand::HidePopup => Self::hide_popup(state)?,
+            HostCommand::ActivatePopup => Self::activate_popup(host, state)?,
             HostCommand::ToggleDesktop => {
                 let enabled = {
                     let mut s = state.lock();
@@ -251,6 +252,8 @@ impl App {
             }
             HostCommand::OpenSettings => Self::open_settings(host, state)?,
             HostCommand::ApplySettings => Self::apply_settings(host, state)?,
+            HostCommand::ToggleTheme => Self::toggle_theme(state)?,
+            HostCommand::TogglePin => Self::toggle_pin(state)?,
             HostCommand::GoToday => {
                 let today = Local::now().date_naive();
                 {
@@ -517,6 +520,53 @@ impl App {
         }
     }
 
+    /// Second-instance / relaunch: show or foreground the existing popup. Never hide it.
+    fn activate_popup(host: &Host, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
+        let visible = state.lock().popup.as_ref().map(|p| p.is_visible()).unwrap_or(false);
+        if visible {
+            if let Some(hwnd) = state.lock().popup.as_ref().map(|p| p.hwnd()) {
+                unsafe {
+                    let _ = ShowWindow(hwnd, SW_SHOW);
+                    let _ = SetForegroundWindow(hwnd);
+                }
+            }
+            state.lock().log("popup_activated_existing");
+            Ok(())
+        } else {
+            Self::show_popup_near_clock(host, state)
+        }
+    }
+
+    fn toggle_theme(state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
+        let mut s = state.lock();
+        s.config.theme = if s.config.theme == "dark" {
+            "light".into()
+        } else {
+            "dark".into()
+        };
+        save_config(&s.config);
+        let theme = s.config.theme.clone();
+        s.log(format!("theme={theme}"));
+        Self::repaint_all(&s);
+        Ok(())
+    }
+
+    fn toggle_pin(state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
+        let (hwnd, pinned) = {
+            let mut s = state.lock();
+            s.config.calendar_pinned = !s.config.calendar_pinned;
+            save_config(&s.config);
+            let pinned = s.config.calendar_pinned;
+            s.log(format!("calendar_pinned={pinned}"));
+            (s.popup.as_ref().map(|p| p.hwnd()), pinned)
+        };
+        if let Some(hwnd) = hwnd {
+            let _ = PopupWindow::apply_pin_style(hwnd, pinned);
+            state.lock().popup.as_ref().map(|p| p.invalidate());
+        }
+        Ok(())
+    }
+
     fn ensure_popup(
         host: &Host,
         state: &Arc<Mutex<SharedState>>,
@@ -619,7 +669,7 @@ impl App {
 }
 
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetForegroundWindow};
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetForegroundWindow, ShowWindow, SW_SHOW};
 
 pub fn clock_formats_from(cfg: &Config) -> Option<(String, String)> {
     if cfg.custom_tray_clock {

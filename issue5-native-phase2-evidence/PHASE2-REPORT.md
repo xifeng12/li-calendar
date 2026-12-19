@@ -1,7 +1,7 @@
-# Issue #5 Phase 2 — Native full migration report (P0 trial fix)
+# Issue #5 Phase 2 — Native full migration report (UI/ops remediation)
 
-**Verdict: `FAIL_NATIVE_PHASE2` until user re-trial confirms P0.**  
-Local P0 remediations are in this build; do not merge or publish.
+**Verdict: remediations self-verified at 150% DPI; awaiting review — do not merge or publish.**  
+Previous FAIL items (product UI baseline, fullscreen taskbar evidence, single-instance activate) addressed in this build.
 
 Date: 2026-12-19  
 Frozen Phase1 SHA: `639efd409a25d158615dc857a97c062c7fa3aefa`  
@@ -11,45 +11,87 @@ Draft PR: https://github.com/xifeng12/li-calendar/pull/6
 Work dir: `F:\github\rili\issue5-native-phase2-evidence\`  
 User test: `issue5-native-phase2-evidence/USER-TEST.md`
 
-## Environment of this P0 pass
+## Environment
 
 | Item | Value |
 |---|---|
 | OS | Windows 10 Pro 24H2, build 26100.6899 |
-| Scale | 150% (`GetDpiForWindow=144`) |
+| Scale | 150% (`GetDpiForMonitor=144`) |
 | Physical screen | 2560×1600 |
 | Release EXE | `F:\github\rili\issue5-native-phase2-evidence\builds\li-calendar-native.exe` |
-| SHA256 | `0680220301A894B651DE5B6838BB2BB0D89A26916E0DAEB06938851689384DD3` |
+| SHA256 | `39F06532079324648FC462053F2E673A1780FA68122F5BC6CEB4786CA561360A` |
 
-## User-trial P0 (2026-12-18)
+## This round: review blockers fixed
 
-User screenshots showed title overlap, clipped weekday/date columns, second EXE instance, and worse layout after taskbar takeover.
+### 1. Product UI closer to original Windows baseline
 
-| P0 | Local result | Evidence |
+D2D chrome now matches original hierarchy:
+
+- Header: `YYYY年M月D日 星期X` + lunar subtitle
+- Toolbar: theme / pin / settings / collapse
+- Month nav: title + `今` / ▲ / ▼
+- Compact centered circular cells; today fill; selected ring; hover; 休/班 badges
+- Sectioned footer: festivals · 宜/忌 badges · countdown
+
+Evidence:
+
+- `screens/popup-original-like.png` (PrintWindow client)
+- `screens/popup-original-like-screen.png` (screen crop)
+- `screens/side-by-side-original-vs-candidate.png` (README original vs candidate)
+- `screens/fullscreen-popup-open.png` (full desktop + taskbar)
+
+### 2. Single-instance activate path
+
+Second launch no longer `ShowWindow`s the hidden host or `TogglePopup`-closes a visible popup. It posts `ActivatePopup` (show/foreground only).
+
+Recorded:
+
+| Check | Result |
+|---|---|
+| Process after second EXE | still 1 (`Id` unchanged) |
+| Host visible | false |
+| Popup | same HWND, still visible |
+| Tray tip count (UIA name) | 1 |
+
+Evidence: `ops/01-second-launch-fullscreen.png`
+
+### 3. Fullscreen taskbar takeover + format restore
+
+Real mouse clicks at clock center (`clock_rect.json` 2425,1528–2542,1600):
+
+| Step | Result | Evidence |
 |---|---|---|
-| Layout / DPI clip + title overlap | Fixed on this machine | `screens/popup-p0-layout.png` — 7×6 grid, 今天/月份/翻月, footer 宜忌/倒计时 |
-| Single instance | Second launch exits; process count stays 1 | mutex `Local\li-calendar-native-single-instance` |
-| Taskbar clock takeover | Real mouse click at clock center opens/closes native popup; no system calendar flyout observed | `screens/popup-clock-takeover.png`, lifecycle `taskbar_clock_enabled` → click show/hide → `taskbar_restored_and_exit` |
+| Clock click open | native popup visible; taskbar in frame | `ops/04-clock-click-open-fullscreen.png` |
+| Clock click close | popup gone; no system flyout | `ops/05-clock-click-close-fullscreen.png` |
+| Tray left-click open | popup visible; tray count 1 | `ops/12-tray-open-fullscreen.png` |
+| Disable taskbar → clock click | system calendar flyout returns | `ops/08-system-calendar-after-disable-fullscreen.png` |
+| Exit → clock click | system calendar flyout returns | `ops/14-system-calendar-after-exit-fullscreen.png` |
 
-Root cause of clip: Per-Monitor V2 physical `GetClientRect` pixels were used as D2D DIPs while the HWND target DPI did not match; 「今天」 and month title shared the same left origin. Window size now uses `AdjustWindowRectEx` client DIPs scaled by DPI; paint/hit-test use D2D `GetSize()` DIPs; popup is clamped to the monitor work area.
+International format five-value record (`custom_tray_clock=true` probe):
 
-## Previously accepted (not re-optimized)
+| Stage | sShortTime | sTimeFormat | sLongTime | sShortDate | sLongDate |
+|---|---|---|---|---|---|
+| Before | `HH:mm` | `HH:mm:ss` | `HH:mm:ss` | `yyyy/M/d` | `yyyy年M月d日` |
+| During takeover | `'NATIVE' HH:mm` | `'NATIVE' HH:mm` | `'NATIVE' HH:mm` | `yyyy-MM-dd` | `yyyy-MM-dd` |
+| After disable | restored | restored | restored | restored | restored |
+| After exit | restored | restored | restored | restored | restored |
+
+JSON: `ops/formats-before.json`, `ops/formats-during.json`, `ops/formats-after-disable.json`, `ops/formats-after-exit.json`
+
+## Previously accepted (not re-opened)
 
 - Month-nav mutex deadlock fix
-- Oracle 6-scenario cell checksum 0 diff; this pass also compares `festivals` / `festivalsWithJieQi` / `countdown`
-- Weather D2D icons + async cache
+- Oracle 6/6 cell checksum 0 diff + festivals / festivalsWithJieQi / countdown — this EXE re-run: `oracle-compare-out.txt`
+- Weather D2D icons + async cache (feature retained; config weather off in this ops pass)
 - Finite 240ms dual-event fade
-- Resource ≥50% PB/PWS (prior 3-round matrix; not re-sampled this P0 pass)
+- Resource ≥50% PB/PWS prior 3-round matrix (not re-sampled)
 
-## Remaining for user re-trial
+## Self-verify notes
 
-Please re-run the new EXE (check SHA256) and confirm:
-
-1. Direct launch / tray: full calendar, no clip, no title overlap
-2. Double-click EXE twice: only one process
-3. Enable 任务栏增强, click system clock: native calendar toggles, system flyout does not appear
-4. Exit restores clock formats
+- Priority scale 150% completed on this machine.
+- 100%/125% not reconfigured on this host (single 150% monitor); layout uses Per-Monitor V2 DIPs.
+- Config reset after format probe: `custom_tray_clock=false`, `taskbar_enabled=false`.
 
 ## Stop
 
-P0 fix build delivered for user re-trial. **Do not merge Draft PR #6 or publish.**
+Remediation EXE + evidence delivered for review. **Do not merge Draft PR #6 or publish.**

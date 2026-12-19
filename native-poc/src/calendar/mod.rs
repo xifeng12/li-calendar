@@ -65,6 +65,7 @@ pub struct MonthModel {
     pub year: i32,
     pub month: u32,
     pub title: String,
+    pub selected_title: String,
     pub lunar_subtitle: String,
     pub weekday_labels: [&'static str; 7],
     pub cells: Vec<Cell>,
@@ -96,6 +97,7 @@ impl MonthModel {
             year,
             month,
             title: format!("{year}年{month}月"),
+            selected_title: selected_header_title(selected),
             lunar_subtitle,
             weekday_labels: ["一", "二", "三", "四", "五", "六", "日"],
             cells,
@@ -164,6 +166,19 @@ fn build_selected_detail(selected: NaiveDate, today: NaiveDate) -> SelectedDetai
         ji,
         countdown,
     }
+}
+
+fn selected_header_title(date: NaiveDate) -> String {
+    let wd = match date.weekday() {
+        Weekday::Mon => "星期一",
+        Weekday::Tue => "星期二",
+        Weekday::Wed => "星期三",
+        Weekday::Thu => "星期四",
+        Weekday::Fri => "星期五",
+        Weekday::Sat => "星期六",
+        Weekday::Sun => "星期日",
+    };
+    format!("{}年{}月{}日 {wd}", date.year(), date.month(), date.day())
 }
 
 fn lunar_header_subtitle(date: NaiveDate) -> String {

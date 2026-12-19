@@ -37,6 +37,9 @@ pub enum HostCommand {
     ApplySettings,
     GoToday,
     WeatherReady,
+    ToggleTheme,
+    TogglePin,
+    ActivatePopup,
 }
 
 pub struct Host {
@@ -130,6 +133,9 @@ fn encode_command(cmd: HostCommand) -> (usize, isize) {
         HostCommand::ApplySettings => (12, 0),
         HostCommand::GoToday => (13, 0),
         HostCommand::WeatherReady => (14, 0),
+        HostCommand::ToggleTheme => (15, 0),
+        HostCommand::TogglePin => (16, 0),
+        HostCommand::ActivatePopup => (17, 0),
         HostCommand::SelectDay(d) => {
             use chrono::Datelike;
             let ymd = d.year() as i64 * 10000 + d.month() as i64 * 100 + d.day() as i64;
@@ -154,6 +160,9 @@ fn decode_command(wp: usize, lp: isize) -> Option<HostCommand> {
         12 => Some(HostCommand::ApplySettings),
         13 => Some(HostCommand::GoToday),
         14 => Some(HostCommand::WeatherReady),
+        15 => Some(HostCommand::ToggleTheme),
+        16 => Some(HostCommand::TogglePin),
+        17 => Some(HostCommand::ActivatePopup),
         10 => {
             let v = lp as i64;
             let y = (v / 10000) as i32;

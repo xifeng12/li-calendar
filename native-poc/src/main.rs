@@ -25,7 +25,7 @@ fn main() {
         }
         // Acquire before tray / hook / registry so a second double-click cannot duplicate them.
         let Some(_instance) = host::single_instance::try_acquire() else {
-            // Existing instance activated (toggle popup); exit quietly.
+            // Existing instance activated (show/foreground popup); exit quietly.
             return;
         };
         if let Err(e) = App::run() {

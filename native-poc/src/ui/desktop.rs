@@ -17,8 +17,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use super::dpi;
 
 const CLASS: PCWSTR = w!("LiCalendarNativeDesktop");
-const DESKTOP_LOGICAL_W: i32 = 340;
-const DESKTOP_LOGICAL_H: i32 = 360;
+const DESKTOP_LOGICAL_W: i32 = 368;
+const DESKTOP_LOGICAL_H: i32 = 400;
 
 pub struct DesktopWindow {
     hwnd: HWND,
@@ -193,6 +193,8 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
                 let view = PaintView {
                     dark: snap.1,
                     interactive: false,
+                    pinned: false,
+                    hover: paint::Hover::None,
                     footer_visible: false,
                     footer_festival: false,
                     footer_yiji: false,

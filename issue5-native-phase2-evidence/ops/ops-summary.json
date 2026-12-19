@@ -1,0 +1,22 @@
+{
+  "sha256": "39F06532079324648FC462053F2E673A1780FA68122F5BC6CEB4786CA561360A",
+  "dpi": 144,
+  "screen": [2560, 1600],
+  "single_instance": {
+    "process_count_after_second_launch": 1,
+    "host_visible": false,
+    "popup_stayed_visible": true,
+    "tray_count": 1
+  },
+  "clock_toggle": {
+    "open_popup_visible": true,
+    "close_popup_gone": true,
+    "system_flyout_on_takeover": false
+  },
+  "tray_open": { "popup_visible": true, "tray_count": 1 },
+  "restore": {
+    "system_calendar_after_disable": true,
+    "system_calendar_after_exit": true,
+    "formats_restored": true
+  }
+}

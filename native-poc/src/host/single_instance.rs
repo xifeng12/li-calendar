@@ -1,14 +1,13 @@
 //! Per-user-session single-instance guard (named mutex).
 
 use windows::core::*;
-use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, HANDLE, HWND};
+use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, HANDLE};
 use windows::Win32::System::Threading::CreateMutexW;
-use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, IsWindow, PostMessageW, SetForegroundWindow, ShowWindow, SW_SHOW, WM_APP,
-};
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindow, IsWindowVisible, PostMessageW, SetForegroundWindow, WM_APP};
 
 /// Must match `Host` window class in `host/mod.rs`.
 const HOST_CLASS: PCWSTR = w!("LiCalendarNativeHost");
+const POPUP_CLASS: PCWSTR = w!("LiCalendarNativePopup");
 const MUTEX_NAME: PCWSTR = w!("Local\\li-calendar-native-single-instance");
 
 pub struct InstanceGuard {
@@ -26,7 +25,7 @@ impl Drop for InstanceGuard {
 }
 
 /// Returns `Some(guard)` if this process owns the instance.
-/// If another instance is running, activates it (toggle popup) and returns `None`.
+/// If another instance is running, activates its popup and returns `None`.
 pub fn try_acquire() -> Option<InstanceGuard> {
     unsafe {
         let handle = CreateMutexW(None, true, MUTEX_NAME).ok()?;
@@ -45,16 +44,20 @@ fn activate_existing() {
         // Pass explicit title — `FindWindowW(..., None)` marshals as empty and can miss.
         if let Ok(hwnd) = FindWindowW(HOST_CLASS, w!("li-calendar-native-host")) {
             if IsWindow(Some(hwnd)).as_bool() {
-                let _ = ShowWindow(hwnd, SW_SHOW);
-                let _ = SetForegroundWindow(hwnd);
-                // WM_APP_COMMAND TogglePopup = (1, 0) — same encoding as Host::post_command.
+                // Do not ShowWindow the hidden message host. Ask the owner to
+                // show or foreground the existing popup without toggling it closed.
                 const WM_APP_COMMAND: u32 = WM_APP + 40;
                 let _ = PostMessageW(
                     Some(hwnd),
                     WM_APP_COMMAND,
-                    windows::Win32::Foundation::WPARAM(1),
+                    windows::Win32::Foundation::WPARAM(17),
                     windows::Win32::Foundation::LPARAM(0),
                 );
+            }
+        }
+        if let Ok(popup) = FindWindowW(POPUP_CLASS, w!("月历")) {
+            if IsWindow(Some(popup)).as_bool() && IsWindowVisible(popup).as_bool() {
+                let _ = SetForegroundWindow(popup);
             }
         }
     }
