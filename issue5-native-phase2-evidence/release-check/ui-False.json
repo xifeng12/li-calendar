@@ -1,23 +1,23 @@
 ﻿{
     "cores":  16,
-    "sha256":  "D79C7BFB8092480EE3A53A875F708066EF7FE5A501D2AF9B4E55C54E31CA34D7",
-    "pid":  13244,
-    "host_ms":  45,
-    "start":  "2026-12-19T09:53:42.5386519+08:00",
+    "sha256":  "320A71FDBEE469CA857C3B21A281EFA73EBBEDFD4A9191BB18884AC4880D70B6",
+    "pid":  27492,
+    "host_ms":  48,
+    "start":  "2026-12-19T10:56:55.8004188+08:00",
     "weather":  false,
     "desktop":  false,
     "dpi":  144,
     "exit":  0,
     "remaining":  0,
     "log":  [
-                "09:53:42.578 host_created tray_ready (no popup/desktop GPU yet)",
-                "09:53:42.580 popup_created",
-                "09:53:42.811 popup_shown",
-                "09:53:42.822 select 2026-12-19",
-                "09:53:43.245 select 2026-12-24",
-                "09:53:43.884 select 2027-01-01",
-                "09:53:44.498 gui_exit_requested",
-                "09:53:44.514 popup_destroyed_on_exit",
-                "09:53:44.515 taskbar_restored_and_exit"
+                "10:56:55.844 host_created tray_ready (no popup/desktop GPU yet)",
+                "10:56:55.846 popup_created",
+                "10:56:56.039 popup_shown",
+                "10:56:56.051 select 2026-12-19",
+                "10:56:56.529 select 2026-12-24",
+                "10:56:57.160 select 2027-01-01",
+                "10:56:57.780 gui_exit_requested",
+                "10:56:57.799 popup_destroyed_on_exit",
+                "10:56:57.800 taskbar_restored_and_exit"
             ]
 }

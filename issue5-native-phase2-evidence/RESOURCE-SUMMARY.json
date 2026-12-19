@@ -1,5 +1,5 @@
 {
-  "exe_sha256": "D79C7BFB8092480EE3A53A875F708066EF7FE5A501D2AF9B4E55C54E31CA34D7",
+  "exe_sha256": "320A71FDBEE469CA857C3B21A281EFA73EBBEDFD4A9191BB18884AC4880D70B6",
   "units": "MiB",
   "scenarios": {
     "tray_weather_False": {
@@ -10,33 +10,33 @@
       "runs": [
         {
           "file": "r1-wFalse-dFalse",
-          "pid": 11884,
+          "pid": 21196,
           "cpu_pct": 0.0,
-          "pb": 2.5938,
-          "pws": 2.0078
+          "pb": 2.8281,
+          "pws": 2.0586
         },
         {
           "file": "r2-wFalse-dFalse",
-          "pid": 12216,
+          "pid": 21276,
           "cpu_pct": 0.0,
-          "pb": 2.6562,
-          "pws": 2.0547
+          "pb": 2.9688,
+          "pws": 2.043
         },
         {
           "file": "r3-wFalse-dFalse",
-          "pid": 2292,
+          "pid": 29684,
           "cpu_pct": 0.0,
-          "pb": 2.6445,
-          "pws": 2.043
+          "pb": 2.8984,
+          "pws": 2.0938
         }
       ],
       "mean": {
-        "pb": 2.63,
-        "pws": 2.04
+        "pb": 2.9,
+        "pws": 2.07
       },
       "reduction_pct": {
-        "pb": 99.08,
-        "pws": 99.03
+        "pb": 98.98,
+        "pws": 99.02
       },
       "cpu_pct": 0.0
     },
@@ -48,33 +48,33 @@
       "runs": [
         {
           "file": "r1-wTrue-dFalse",
-          "pid": 23660,
+          "pid": 29764,
           "cpu_pct": 0.0,
-          "pb": 2.7266,
-          "pws": 1.9414
+          "pb": 2.8555,
+          "pws": 2.2734
         },
         {
           "file": "r2-wTrue-dFalse",
-          "pid": 20520,
+          "pid": 30348,
           "cpu_pct": 0.0,
-          "pb": 3.0195,
-          "pws": 2.293
+          "pb": 2.7188,
+          "pws": 2.0938
         },
         {
           "file": "r3-wTrue-dFalse",
-          "pid": 8004,
+          "pid": 24032,
           "cpu_pct": 0.0,
-          "pb": 3.5508,
-          "pws": 2.4258
+          "pb": 2.8789,
+          "pws": 2.1289
         }
       ],
       "mean": {
-        "pb": 3.1,
-        "pws": 2.22
+        "pb": 2.82,
+        "pws": 2.17
       },
       "reduction_pct": {
-        "pb": 98.91,
-        "pws": 98.94
+        "pb": 99.01,
+        "pws": 98.97
       },
       "cpu_pct": 0.0
     },
@@ -86,33 +86,33 @@
       "runs": [
         {
           "file": "r1-wFalse-dTrue",
-          "pid": 27640,
+          "pid": 29848,
           "cpu_pct": 0.0,
-          "pb": 39.4883,
-          "pws": 24.375
+          "pb": 39.6211,
+          "pws": 24.5625
         },
         {
           "file": "r2-wFalse-dTrue",
-          "pid": 23504,
+          "pid": 19764,
           "cpu_pct": 0.0,
-          "pb": 39.5312,
-          "pws": 24.5547
+          "pb": 39.5833,
+          "pws": 24.5104
         },
         {
           "file": "r3-wFalse-dTrue",
-          "pid": 26412,
+          "pid": 28228,
           "cpu_pct": 0.0,
-          "pb": 39.4766,
-          "pws": 24.4883
+          "pb": 39.6211,
+          "pws": 24.5352
         }
       ],
       "mean": {
-        "pb": 39.5,
-        "pws": 24.47
+        "pb": 39.61,
+        "pws": 24.54
       },
       "reduction_pct": {
-        "pb": 86.38,
-        "pws": 87.89
+        "pb": 86.34,
+        "pws": 87.86
       },
       "cpu_pct": 0.0
     },
@@ -124,43 +124,144 @@
       "runs": [
         {
           "file": "r1-wTrue-dTrue",
-          "pid": 10908,
+          "pid": 30204,
           "cpu_pct": 0.0,
-          "pb": 41.0586,
-          "pws": 25.8047
+          "pb": 41.1719,
+          "pws": 25.9727
         },
         {
           "file": "r2-wTrue-dTrue",
-          "pid": 29572,
+          "pid": 6296,
           "cpu_pct": 0.0,
-          "pb": 41.0234,
-          "pws": 25.7852
+          "pb": 41.2695,
+          "pws": 25.9922
         },
         {
           "file": "r3-wTrue-dTrue",
-          "pid": 30256,
+          "pid": 9584,
           "cpu_pct": 0.0,
-          "pb": 41.1602,
-          "pws": 25.8789
+          "pb": 41.2148,
+          "pws": 25.9219
         }
       ],
       "mean": {
-        "pb": 41.08,
-        "pws": 25.82
+        "pb": 41.22,
+        "pws": 25.96
       },
       "reduction_pct": {
-        "pb": 85.84,
-        "pws": 87.22
+        "pb": 85.79,
+        "pws": 87.15
       },
       "cpu_pct": 0.0
     }
   },
+  "lifecycle": {
+    "cycles": 20,
+    "hidden_elapsed_ms": 300846,
+    "hidden_cpu_ms": 31.25,
+    "observations": [
+      {
+        "phase": "open1",
+        "pb": 61.53,
+        "pws": 44.23,
+        "handles": 515
+      },
+      {
+        "phase": "open10",
+        "pb": 63.56,
+        "pws": 47.14,
+        "handles": 540
+      },
+      {
+        "phase": "open20",
+        "pb": 63.41,
+        "pws": 47.07,
+        "handles": 567
+      },
+      {
+        "phase": "hidden_797ms",
+        "pb": 41.49,
+        "pws": 37.68,
+        "handles": 514
+      },
+      {
+        "phase": "hidden_30818ms",
+        "pb": 23.81,
+        "pws": 20.27,
+        "handles": 515
+      },
+      {
+        "phase": "hidden_60919ms",
+        "pb": 23.72,
+        "pws": 20.22,
+        "handles": 514
+      },
+      {
+        "phase": "hidden_90924ms",
+        "pb": 23.72,
+        "pws": 20.22,
+        "handles": 514
+      },
+      {
+        "phase": "hidden_120904ms",
+        "pb": 23.7,
+        "pws": 20.22,
+        "handles": 510
+      },
+      {
+        "phase": "hidden_150838ms",
+        "pb": 23.7,
+        "pws": 20.22,
+        "handles": 510
+      },
+      {
+        "phase": "hidden_180822ms",
+        "pb": 23.63,
+        "pws": 20.19,
+        "handles": 510
+      },
+      {
+        "phase": "hidden_210876ms",
+        "pb": 23.63,
+        "pws": 20.19,
+        "handles": 510
+      },
+      {
+        "phase": "hidden_240843ms",
+        "pb": 23.63,
+        "pws": 20.19,
+        "handles": 510
+      },
+      {
+        "phase": "hidden_270891ms",
+        "pb": 23.63,
+        "pws": 20.19,
+        "handles": 510
+      },
+      {
+        "phase": "hidden_300846ms",
+        "pb": 23.67,
+        "pws": 20.21,
+        "handles": 509
+      }
+    ]
+  },
+  "response_ms": {
+    "host": 112,
+    "opens": [
+      271,
+      70,
+      56,
+      49
+    ]
+  },
+  "minimum_reduction_pct": 85.79,
   "network_observed_max": {
-    "pb": 3.39,
-    "pws": 2.32
+    "pb": 3.46,
+    "pws": 2.3
   },
   "animation_observed_max": {
-    "pb": 62.82,
-    "pws": 45.43
+    "pb": 63.01,
+    "pws": 45.52
   }
 }

@@ -1,21 +1,19 @@
-# Issue #5 · Windows 最终试用
+# Windows 试用记录 · Issue #5
 
-等待用户确认。Draft PR #6 保持草稿，未合并、未发布。
+2026 年 12 月 19 日，用户反馈“试用没问题”，同意继续用这份程序验收资源与生命周期。[PR #6](https://github.com/xifeng12/li-calendar/pull/6) 保持草稿，未合并、未发布。
 
-双击本机 `F:\github\rili\issue5-native-phase2-evidence\run-native.cmd`。如已运行旧版，请先从托盘退出旧实例，避免单实例机制唤起旧窗口。
-
-| 本次交付 | 值 |
+| 项目 | 值 |
 |---|---|
-| Release | `F:\github\rili\issue5-native-phase2-evidence\builds\li-calendar-native.exe` |
-| SHA256 | `D79C7BFB8092480EE3A53A875F708066EF7FE5A501D2AF9B4E55C54E31CA34D7` |
-| 核对 | [EXE-SHA256.txt](EXE-SHA256.txt) · [验收记录](PHASE2-REPORT.md) |
+| 启动 | `F:\github\rili\issue5-native-phase2-evidence\run-native.cmd` |
+| 程序 | `F:\github\rili\issue5-native-phase2-evidence\builds\li-calendar-native.exe` |
+| SHA256 | `320A71FDBEE469CA857C3B21A281EFA73EBBEDFD4A9191BB18884AC4880D70B6` |
+| 记录 | [校验值](EXE-SHA256.txt) · [验收报告](PHASE2-REPORT.md) · [资源数据](RESOURCE-SUMMARY.json) |
 
-## 请重点看天气和日期是否容易区分
+## 复现试用操作
 
-1. 在设置中开启天气，搜索并选择城市。预报加载后查看今天和选中日，晴、云图标应与数字、农历及圆环分开，详情保留气温。
-2. 选中 2026 年 12 月 24 日，观察双事件标记与短标题过渡。详情仍分两行显示平安夜、长津湖战役胜利纪念日。选中跨月的元旦，查看“休”角标和标题。
-3. 关闭天气，确认图标和气温消失，日期布局恢复。完成后从托盘退出。
+1. 启动本地程序，点击任务栏时间或日期打开月历，再次点击收起。若已运行其他版本，先从托盘退出，避免单实例机制唤起旧窗口。
+2. 在齿轮设置中启用天气，按省、市选择区县或搜索地名，确认位置并保存。可用滚轮或拖动滚动条查看设置。预报最多覆盖从当天起的 16 天，历史日期不会补天气。
+3. 查看 [12 月 24 日双事件](release-check/True-20261224.png)、[元旦休标](release-check/True-20270101.png) 和 [天气关闭](release-check/False-20261224.png)。实际温度与图形取决于地点和预报。
+4. 点击图钉与齿轮之间的 [通知铃铛](release-check/notifications.png)，月历收起并打开系统通知中心。Win + N 仍可使用。系统任务栏铃铛的显示偏好保持原样。
 
-预报只覆盖当天起最多 16 天，过期日期不会补历史天气。可对照采集当天的完整窗口查看 [19 日](release-check/True-20261219.png)、[24 日](release-check/True-20261224.png)、[元旦](release-check/True-20270101.png) 和 [天气关闭](release-check/False-20261224.png)。
-
-试用沿用本机原生配置 `%APPDATA%\li-calendar-native\config.json`。本次自动验收另用隔离目录。若需回退，退出原生版后再启动原版，避免两个实例同时接管时钟。
+用户试用使用 `%APPDATA%\li-calendar-native\config.json`，资源验收使用隔离配置。需要回退时，从托盘正常退出原生版，再启动原版，避免两个程序同时接管时钟。

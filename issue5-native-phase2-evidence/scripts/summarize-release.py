@@ -15,6 +15,7 @@ def load(name):
     path = root / "release-check" / f"{name}.json"
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     assert data["sha256"] == sha and data["exit"] == data["remaining"] == 0, path
+    assert data["log"][-1].endswith("taskbar_restored_and_exit"), path
     if data["weather"]:
         assert any(re.search(r"weather_forecast_applied days=[1-9]\d* temps=[1-9]", line)
                    for line in data["log"]), path
@@ -60,6 +61,25 @@ assert len(life["cycles"]) == 20 and len(life["hidden"]) == 11
 assert life["hidden"][-1]["elapsed_ms"] >= 300000
 assert not any(row["popup"] for row in life["hidden"])
 assert sum("popup_destroyed_on_hide" in x for x in life["log"]) == 20
+assert sum(x.endswith(" popup_shown") for x in life["log"]) == 21
+hidden = life["hidden"]
+wall = (datetime.fromisoformat(hidden[-1]["time"]) -
+        datetime.fromisoformat(hidden[0]["time"])).total_seconds()
+assert all(a["elapsed_ms"] < b["elapsed_ms"] for a, b in zip(hidden, hidden[1:]))
+assert abs(wall - (hidden[-1]["elapsed_ms"] - hidden[0]["elapsed_ms"]) / 1000) < 1
+summary["lifecycle"] = {
+    "cycles": len(life["cycles"]),
+    "hidden_elapsed_ms": hidden[-1]["elapsed_ms"],
+    "hidden_cpu_ms": hidden[-1]["cpu_ms"] - hidden[0]["cpu_ms"],
+    "observations": [
+        {"phase": label, "pb": round(row["pb"] / 2**20, 2),
+         "pws": round(row["pws"] / 2**20, 2), "handles": row["handles"]}
+        for label, row in [
+            *((key, life[key]) for key in ("open1", "open10", "open20")),
+            *((f"hidden_{row['elapsed_ms']}ms", row) for row in hidden),
+        ]
+    ],
+}
 for enabled in (True, False):
     assert load(f"ui-{enabled}")["dpi"] == 144
 ops = load("ops")
@@ -67,7 +87,13 @@ assert ops["before"] == ops["disabled"] == ops["after_exit"]
 assert ops["during"] == ops["reenabled"] != ops["before"]
 assert ops["instances"] == 1 and ops["open_hwnd"] == ops["after_second"] != 0
 assert not ops["after_click_close"] and not ops["host_visible"]
+assert ops["second_exit"] == 0
 burst = load("burst")
+assert len(burst["opens"]) == 4 and burst["host_respond_ms"] > 0
+summary["response_ms"] = {"host": burst["host_respond_ms"], "opens": burst["opens"]}
+summary["minimum_reduction_pct"] = min(
+    value for scene in summary["scenarios"].values() for value in scene["reduction_pct"].values()
+)
 for stage in ("network", "animation"):
     peaks = {k: round(max(row[k] for row in burst[stage]) / 2**20, 2) for k in ("pb", "pws")}
     assert all(value > 0 for value in peaks.values())

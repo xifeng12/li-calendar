@@ -1,9 +1,9 @@
 ﻿{
     "cores":  16,
-    "sha256":  "D79C7BFB8092480EE3A53A875F708066EF7FE5A501D2AF9B4E55C54E31CA34D7",
-    "pid":  12452,
-    "host_ms":  76,
-    "start":  "2026-12-19T10:02:29.3725564+08:00",
+    "sha256":  "320A71FDBEE469CA857C3B21A281EFA73EBBEDFD4A9191BB18884AC4880D70B6",
+    "pid":  27712,
+    "host_ms":  97,
+    "start":  "2026-12-19T10:57:08.0869942+08:00",
     "weather":  false,
     "desktop":  false,
     "before":  {
@@ -21,15 +21,15 @@
                    "sLongDate":  "ddd yyyy-M-d"
                },
     "clock":  {
-                  "left":  2425,
-                  "top":  1528,
-                  "right":  2542,
-                  "bottom":  1600
+                  "left":  2437,
+                  "top":  1539,
+                  "right":  2531,
+                  "bottom":  1587
               },
-    "open_hwnd":  1967684,
+    "open_hwnd":  2426084,
     "second_exit":  0,
     "instances":  1,
-    "after_second":  1967684,
+    "after_second":  2426084,
     "host_visible":  false,
     "after_click_close":  0,
     "disabled":  {
@@ -56,15 +56,15 @@
                        "sLongDate":  "yyyy年M月d日"
                    },
     "log":  [
-                "10:02:29.412 host_created tray_ready (no popup/desktop GPU yet)",
-                "10:02:29.434 taskbar_enabled=true",
-                "10:02:30.688 popup_created",
-                "10:02:30.885 popup_shown",
-                "10:02:30.939 popup_activated_existing",
-                "10:02:31.294 popup_destroyed_on_hide",
-                "10:02:31.300 taskbar_enabled=false",
-                "10:02:32.016 taskbar_enabled=true",
-                "10:02:33.024 gui_exit_requested",
-                "10:02:33.029 taskbar_restored_and_exit"
+                "10:57:08.136 host_created tray_ready (no popup/desktop GPU yet)",
+                "10:57:08.165 taskbar_enabled=true",
+                "10:57:09.415 popup_created",
+                "10:57:09.627 popup_shown",
+                "10:57:09.692 popup_activated_existing",
+                "10:57:10.058 popup_destroyed_on_hide",
+                "10:57:10.060 taskbar_enabled=false",
+                "10:57:10.766 taskbar_enabled=true",
+                "10:57:11.768 gui_exit_requested",
+                "10:57:11.774 taskbar_restored_and_exit"
             ]
 }

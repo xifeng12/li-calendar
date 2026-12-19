@@ -1,24 +1,24 @@
 ﻿{
     "cores":  16,
-    "sha256":  "D79C7BFB8092480EE3A53A875F708066EF7FE5A501D2AF9B4E55C54E31CA34D7",
-    "pid":  13592,
-    "host_ms":  1672,
-    "start":  "2026-12-19T09:53:34.8190652+08:00",
+    "sha256":  "320A71FDBEE469CA857C3B21A281EFA73EBBEDFD4A9191BB18884AC4880D70B6",
+    "pid":  19272,
+    "host_ms":  99,
+    "start":  "2026-12-19T10:56:49.6095711+08:00",
     "weather":  true,
     "desktop":  false,
     "dpi":  144,
     "exit":  0,
     "remaining":  0,
     "log":  [
-                "09:53:36.450 host_created tray_ready (no popup/desktop GPU yet)",
-                "09:53:36.457 popup_created",
-                "09:53:36.692 popup_shown",
-                "09:53:37.667 weather_forecast_applied days=16 temps=16",
-                "09:53:40.496 select 2026-12-19",
-                "09:53:41.136 select 2026-12-24",
-                "09:53:41.783 select 2027-01-01",
-                "09:53:42.399 gui_exit_requested",
-                "09:53:42.417 popup_destroyed_on_exit",
-                "09:53:42.417 taskbar_restored_and_exit"
+                "10:56:49.658 host_created tray_ready (no popup/desktop GPU yet)",
+                "10:56:49.672 popup_created",
+                "10:56:49.912 popup_shown",
+                "10:56:50.879 weather_forecast_applied days=16 temps=16",
+                "10:56:53.704 select 2026-12-19",
+                "10:56:54.339 select 2026-12-24",
+                "10:56:54.984 select 2027-01-01",
+                "10:56:55.629 gui_exit_requested",
+                "10:56:55.649 popup_destroyed_on_exit",
+                "10:56:55.649 taskbar_restored_and_exit"
             ]
 }
