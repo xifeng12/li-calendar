@@ -1157,11 +1157,23 @@ unsafe fn paint_footer(
     }
     if let Some((tmax, tmin)) = view.selected_temp {
         if tmax.is_finite() && tmin.is_finite() {
-            let line = format!("气温 {tmax:.0}° / {tmin:.0}°");
+            let line = temperature_line(tmax, tmin);
             draw_text(rt, dwrite, &line, yi_fmt, brush_sec, x, y, w, 18.0)?;
         }
     }
     Ok(())
+}
+
+fn temperature_line(tmax: f64, tmin: f64) -> String {
+    format!("气温 {tmax:.0}° / {tmin:.0}°").replace("-0°", "0°")
+}
+
+#[test]
+fn temperature_display_normalizes_only_rounded_negative_zero() {
+    assert_eq!(temperature_line(-0.0, -0.49), "气温 0° / 0°");
+    assert_eq!(temperature_line(-0.4, -7.0), "气温 0° / -7°");
+    assert_eq!(temperature_line(3.6, -0.6), "气温 4° / -1°");
+    assert_eq!(temperature_line(0.0, -10.0), "气温 0° / -10°");
 }
 
 /// Whole-term wrap for 宜/忌 — never split a term across lines.
