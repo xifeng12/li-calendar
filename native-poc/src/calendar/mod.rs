@@ -53,8 +53,14 @@ pub struct HolidayCountdown {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct DetailFestival {
+    pub name: String,
+    pub kind: DayEventKind,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct SelectedDetail {
-    pub festivals: Vec<String>,
+    pub festivals: Vec<DetailFestival>,
     pub yi: Vec<String>,
     pub ji: Vec<String>,
     pub countdown: Option<HolidayCountdown>,
@@ -144,16 +150,25 @@ fn build_selected_detail(selected: NaiveDate, today: NaiveDate) -> SelectedDetai
     // UI detail: jieqi + oracle festivals + memorial layer (memorial last).
     let mut festivals = Vec::new();
     if let Some(ref name) = jieqi {
-        festivals.push(name.clone());
+        festivals.push(DetailFestival {
+            name: name.clone(),
+            kind: DayEventKind::JieQi,
+        });
     }
     for n in oracle_festival_names(&solar, &lunar) {
-        if !festivals.iter().any(|f| f == &n) {
-            festivals.push(n);
+        if !festivals.iter().any(|f| f.name == n) {
+            festivals.push(DetailFestival {
+                name: n,
+                kind: DayEventKind::Festival,
+            });
         }
     }
     for ev in memorial_events(&solar) {
-        if !festivals.iter().any(|f| f == &ev.name) {
-            festivals.push(ev.name);
+        if !festivals.iter().any(|f| f.name == ev.name) {
+            festivals.push(DetailFestival {
+                name: ev.name,
+                kind: DayEventKind::Memorial,
+            });
         }
     }
     let sixty = solar.get_sixty_cycle_day();
@@ -428,8 +443,8 @@ mod tests {
     fn dual_memorial_events_2024_12_24() {
         let model = MonthModel::build(2024, 12, d(2024, 12, 24), d(2024, 12, 24));
         let detail = &model.selected_detail;
-        assert!(detail.festivals.iter().any(|f| f.contains("长津湖")));
-        assert!(detail.festivals.iter().any(|f| f == "平安夜"));
+        assert!(detail.festivals.iter().any(|f| f.name.contains("长津湖")));
+        assert!(detail.festivals.iter().any(|f| f.name == "平安夜"));
         let cell = model.cell_for(d(2024, 12, 24)).unwrap();
         assert!(cell.events.len() >= 2);
         // Oracle fields must stay 平安夜-only (memorial is separate UI layer).

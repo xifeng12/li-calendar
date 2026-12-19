@@ -79,7 +79,8 @@ pub struct DualEventAnim {
 }
 
 impl DualEventAnim {
-    pub const DEFAULT_MS: u64 = 240;
+    /// Long enough for a perceptible crossfade; still short enough to feel snappy.
+    pub const DEFAULT_MS: u64 = 360;
 
     pub fn start_now(now_ms: u64) -> Self {
         Self {

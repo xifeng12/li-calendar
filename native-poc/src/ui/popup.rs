@@ -21,7 +21,7 @@ const CLASS: PCWSTR = w!("LiCalendarNativePopup");
 /// Logical (96-DPI) client size — physical size scales with GetDpiForWindow.
 /// Close to the original 320px Windows calendar, with room for 7 compact columns.
 pub const POPUP_LOGICAL_W: i32 = 368;
-pub const POPUP_LOGICAL_H: i32 = 592;
+pub const POPUP_LOGICAL_H: i32 = 680;
 const TIMER_ANIM: usize = 42;
 const ANIM_MS: u32 = 16;
 

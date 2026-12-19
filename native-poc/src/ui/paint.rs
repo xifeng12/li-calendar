@@ -4,7 +4,7 @@
 
 use super::d2d::{color, D2dCtx};
 use crate::app::DualEventAnim;
-use crate::calendar::{BadgeVariant, MonthModel, SelectedDetail};
+use crate::calendar::{BadgeVariant, DayEventKind, MonthModel, SelectedDetail};
 use crate::weather::WeatherIcon;
 use chrono::NaiveDate;
 use std::collections::HashMap;
@@ -21,7 +21,8 @@ const HEADER_GAP: f32 = 16.0;
 const NAV_H: f32 = 28.0;
 const NAV_GAP: f32 = 8.0;
 const WEEK_H: f32 = 28.0;
-const FOOTER_H: f32 = 168.0;
+/// Reserved footer band — tall enough for per-item festival rows + wrapped 宜/忌.
+const FOOTER_H: f32 = 200.0;
 const BTN: f32 = 28.0;
 const BTN_GAP: f32 = 8.0;
 const CELL_CIRCLE: f32 = 40.0;
@@ -258,7 +259,7 @@ pub unsafe fn paint_month(
         12.0,
         DWRITE_FONT_WEIGHT_NORMAL,
         DWRITE_TEXT_ALIGNMENT_LEADING,
-        DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+        DWRITE_PARAGRAPH_ALIGNMENT_NEAR,
     )?;
     let badge_label_fmt = make_format(
         &ctx.dwrite,
@@ -418,6 +419,7 @@ pub unsafe fn paint_month(
         )?;
 
         let cap_text = cell_caption(cell, view, model);
+        let dual = cell.events.len() > 1;
         if !cap_text.is_empty() {
             let fade = caption_fade_alpha(cell, view);
             let cap_brush = if cell.is_today {
@@ -433,6 +435,8 @@ pub unsafe fn paint_month(
                 rt.CreateSolidColorBrush(&color(palette.other.r, palette.other.g, palette.other.b, fade), None)?
             };
             let fmt = if cell.has_jieqi { &cap_bold_fmt } else { &cap_fmt };
+            // Lift caption slightly when dual marks sit under the circle.
+            let cap_y = if dual { cy - 1.0 } else { cy + 1.0 };
             draw_text(
                 rt,
                 &ctx.dwrite,
@@ -440,7 +444,7 @@ pub unsafe fn paint_month(
                 fmt,
                 &cap_brush,
                 cx - radius,
-                cy + 1.0,
+                cap_y,
                 radius * 2.0,
                 14.0,
             )?;
@@ -477,20 +481,31 @@ pub unsafe fn paint_month(
             )?;
         }
 
-        // Multi-event mark: bottom-center, clear of badge (TR) and weather (TL).
-        if cell.events.len() > 1 {
-            let mark_brush = if cell.is_today {
-                &brush_on_accent
-            } else {
-                &brush_accent
-            };
-            fill_circle(rt, cx, cy + radius - 5.0, 2.2, mark_brush);
+        // Dual-event marks: distinct festival / memorial / jieqi glyphs under the cell.
+        if dual {
+            paint_dual_event_marks(
+                rt,
+                cell,
+                view,
+                cx,
+                cy + radius + 1.0,
+                cell.is_today,
+                &palette,
+            )?;
         }
 
         if let Some(map) = view.weather {
             if let Some(icon) = map.get(&cell.date) {
-                // Top-left of the circle — keep clear of day number / badge / dual-event mark.
-                draw_weather_icon(rt, *icon, cx - radius + 7.0, cy - radius + 7.0, 8.0, view.dark)?;
+                // Top-left corner, outside the day-number core — ≥16 DIP readable glyphs.
+                let wsize = 18.0_f32;
+                draw_weather_icon(
+                    rt,
+                    *icon,
+                    cx - radius + wsize * 0.42,
+                    cy - radius + wsize * 0.42,
+                    wsize,
+                    view.dark,
+                )?;
             }
         }
     }
@@ -647,37 +662,65 @@ unsafe fn draw_weather_icon(
     let half = size * 0.5;
     match icon {
         WeatherIcon::Clear | WeatherIcon::MainlyClear => {
+            let core = half * 0.42;
             let el = D2D1_ELLIPSE {
                 point: Vector2 { X: cx, Y: cy },
-                radiusX: half * 0.7,
-                radiusY: half * 0.7,
+                radiusX: core,
+                radiusY: core,
             };
             rt.FillEllipse(&el, &brush);
-        }
-        WeatherIcon::PartlyCloudy | WeatherIcon::Overcast | WeatherIcon::Fog => {
-            let el = D2D1_ELLIPSE {
-                point: Vector2 {
-                    X: cx - 1.0,
-                    Y: cy,
-                },
-                radiusX: half * 0.85,
-                radiusY: half * 0.55,
-            };
-            rt.FillEllipse(&el, &brush);
-            if matches!(icon, WeatherIcon::Fog) {
+            for i in 0..8 {
+                let a = (i as f32) * std::f32::consts::FRAC_PI_4;
                 rt.DrawLine(
                     Vector2 {
-                        X: cx - half,
-                        Y: cy + 2.0,
+                        X: cx + a.cos() * (core + 1.2),
+                        Y: cy + a.sin() * (core + 1.2),
                     },
                     Vector2 {
-                        X: cx + half,
-                        Y: cy + 2.0,
+                        X: cx + a.cos() * half,
+                        Y: cy + a.sin() * half,
                     },
                     &brush,
-                    1.0,
+                    1.6,
                     None,
                 );
+            }
+        }
+        WeatherIcon::PartlyCloudy | WeatherIcon::Overcast | WeatherIcon::Fog => {
+            if matches!(icon, WeatherIcon::PartlyCloudy) {
+                let sun = rt.CreateSolidColorBrush(&color(0.95, 0.72, 0.15, 1.0), None)?;
+                fill_circle(rt, cx + half * 0.45, cy - half * 0.4, half * 0.36, &sun);
+            }
+            // Three overlapping lobes + flat base read as a cloud, not a dot.
+            fill_circle(rt, cx - half * 0.35, cy + half * 0.05, half * 0.48, &brush);
+            fill_circle(rt, cx + half * 0.15, cy - half * 0.15, half * 0.52, &brush);
+            fill_circle(rt, cx + half * 0.45, cy + half * 0.1, half * 0.4, &brush);
+            let base = D2D1_ELLIPSE {
+                point: Vector2 {
+                    X: cx + half * 0.05,
+                    Y: cy + half * 0.28,
+                },
+                radiusX: half * 0.78,
+                radiusY: half * 0.32,
+            };
+            rt.FillEllipse(&base, &brush);
+            if matches!(icon, WeatherIcon::Fog) {
+                for i in 0..2 {
+                    let yy = cy + half * (0.55 + i as f32 * 0.22);
+                    rt.DrawLine(
+                        Vector2 {
+                            X: cx - half * 0.85,
+                            Y: yy,
+                        },
+                        Vector2 {
+                            X: cx + half * 0.85,
+                            Y: yy,
+                        },
+                        &brush,
+                        1.5,
+                        None,
+                    );
+                }
             }
         }
         WeatherIcon::Drizzle
@@ -690,25 +733,25 @@ unsafe fn draw_weather_icon(
             let el = D2D1_ELLIPSE {
                 point: Vector2 {
                     X: cx,
-                    Y: cy - 1.5,
+                    Y: cy - half * 0.25,
                 },
-                radiusX: half * 0.7,
-                radiusY: half * 0.45,
+                radiusX: half * 0.72,
+                radiusY: half * 0.48,
             };
             rt.FillEllipse(&el, &brush);
             for i in 0..3 {
-                let dx = -3.0 + i as f32 * 3.0;
+                let dx = -half * 0.45 + i as f32 * (half * 0.45);
                 rt.DrawLine(
                     Vector2 {
                         X: cx + dx,
-                        Y: cy,
+                        Y: cy + half * 0.05,
                     },
                     Vector2 {
-                        X: cx + dx - 1.0,
-                        Y: cy + half * 0.8,
+                        X: cx + dx - half * 0.15,
+                        Y: cy + half * 0.85,
                     },
                     &brush,
-                    1.2,
+                    1.6,
                     None,
                 );
             }
@@ -719,41 +762,49 @@ unsafe fn draw_weather_icon(
                 let bolt = rt.CreateSolidColorBrush(&color(0.95, 0.85, 0.2, 1.0), None)?;
                 rt.DrawLine(
                     Vector2 {
-                        X: cx + 2.0,
-                        Y: cy - half * 0.3,
+                        X: cx + half * 0.25,
+                        Y: cy - half * 0.35,
                     },
                     Vector2 {
-                        X: cx - 1.0,
-                        Y: cy + half * 0.2,
+                        X: cx - half * 0.15,
+                        Y: cy + half * 0.15,
                     },
                     &bolt,
-                    1.5,
+                    1.8,
                     None,
                 );
                 rt.DrawLine(
                     Vector2 {
-                        X: cx - 1.0,
-                        Y: cy + half * 0.2,
+                        X: cx - half * 0.15,
+                        Y: cy + half * 0.15,
                     },
                     Vector2 {
-                        X: cx + 2.5,
-                        Y: cy + half * 0.9,
+                        X: cx + half * 0.35,
+                        Y: cy + half * 0.85,
                     },
                     &bolt,
-                    1.5,
+                    1.8,
                     None,
                 );
             }
         }
         WeatherIcon::Snow | WeatherIcon::SnowGrains | WeatherIcon::SnowShowers => {
-            for (dx, dy) in [(-2.5_f32, -1.5), (2.0, -2.0), (0.0, 2.0), (-2.0, 2.5), (2.5, 1.5)] {
+            let s = half / 4.0;
+            let flake_r = (half * 0.22).max(1.4);
+            for (dx, dy) in [
+                (-2.5_f32, -1.5),
+                (2.0, -2.0),
+                (0.0, 2.0),
+                (-2.0, 2.5),
+                (2.5, 1.5),
+            ] {
                 let el = D2D1_ELLIPSE {
                     point: Vector2 {
-                        X: cx + dx,
-                        Y: cy + dy,
+                        X: cx + dx * s,
+                        Y: cy + dy * s,
                     },
-                    radiusX: 1.2,
-                    radiusY: 1.2,
+                    radiusX: flake_r,
+                    radiusY: flake_r,
                 };
                 rt.FillEllipse(&el, &brush);
             }
@@ -776,21 +827,28 @@ fn cell_caption(
     _model: &MonthModel,
 ) -> String {
     if cell.is_selected && cell.events.len() >= 2 {
-        // Cell stays compact (display_text / short fade). Full dual names live in the footer.
+        // Cell stays compact; full dual names live as separate footer rows.
         if view.reduce_motion {
-            return cell.display_text.clone();
+            return short_event_caption(&cell.events[0]);
         }
-        let names: Vec<&str> = cell.events.iter().map(|e| e.name.as_str()).collect();
         if view.dual_anim.active && !view.dual_anim.finished(view.now_ms) {
             let t = view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32;
-            if t < 0.5 {
-                return names[0].to_string();
-            }
-            return names[1.min(names.len() - 1)].to_string();
+            let idx = if t < 0.5 { 0 } else { 1.min(cell.events.len() - 1) };
+            return short_event_caption(&cell.events[idx]);
         }
-        return cell.display_text.clone();
+        return short_event_caption(&cell.events[0]);
     }
     cell.display_text.clone()
+}
+
+fn short_event_caption(ev: &crate::calendar::DayEvent) -> String {
+    // Dual-event cells stay to ≤2 glyphs so marks under the circle stay readable.
+    let chars: String = ev.name.chars().take(2).collect();
+    if chars.is_empty() {
+        ev.name.clone()
+    } else {
+        chars
+    }
 }
 
 fn caption_fade_alpha(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> f32 {
@@ -801,13 +859,180 @@ fn caption_fade_alpha(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> f32
         return 1.0;
     }
     let t = view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32;
-    if t < 0.35 {
-        1.0 - (t / 0.35) * 0.7
-    } else if t < 0.65 {
-        0.3
+    // Crossfade: dip in the middle so mid-anim frames differ from settled.
+    if t < 0.4 {
+        1.0 - (t / 0.4) * 0.75
+    } else if t < 0.6 {
+        0.25
     } else {
-        0.3 + ((t - 0.65) / 0.35) * 0.7
+        0.25 + ((t - 0.6) / 0.4) * 0.75
     }
+}
+
+fn dual_anim_t(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> Option<f32> {
+    if !cell.is_selected || cell.events.len() < 2 || view.reduce_motion {
+        return None;
+    }
+    if !view.dual_anim.active || view.dual_anim.finished(view.now_ms) {
+        return None;
+    }
+    Some(
+        (view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32)
+            .clamp(0.0, 1.0),
+    )
+}
+
+unsafe fn paint_dual_event_marks(
+    rt: &ID2D1HwndRenderTarget,
+    cell: &crate::calendar::Cell,
+    view: &PaintView<'_>,
+    cx: f32,
+    cy: f32,
+    on_accent: bool,
+    palette: &Palette,
+) -> Result<()> {
+    let kinds = dual_mark_kinds(&cell.events);
+    if kinds.is_empty() {
+        return Ok(());
+    }
+    let t = dual_anim_t(cell, view);
+    let gap = 16.0;
+    let start_x = cx - gap * 0.5 * (kinds.len().saturating_sub(1) as f32);
+    for (i, kind) in kinds.iter().enumerate() {
+        let alpha = match t {
+            Some(t) => {
+                // First icon fades out while second fades in — mid frames show a shift.
+                if i == 0 {
+                    (1.0 - t).clamp(0.35, 1.0)
+                } else if i == 1 {
+                    t.clamp(0.35, 1.0)
+                } else {
+                    1.0
+                }
+            }
+            None => 1.0,
+        };
+        let (r, g, b) = kind_rgb(*kind, on_accent, palette);
+        let brush = rt.CreateSolidColorBrush(&color(r, g, b, alpha), None)?;
+        draw_event_kind_icon(rt, *kind, start_x + i as f32 * gap, cy, 9.0, &brush)?;
+    }
+    Ok(())
+}
+
+fn dual_mark_kinds(events: &[crate::calendar::DayEvent]) -> Vec<DayEventKind> {
+    let mut out = Vec::new();
+    for ev in events {
+        if !out.contains(&ev.kind) {
+            out.push(ev.kind);
+        }
+        if out.len() == 2 {
+            break;
+        }
+    }
+    if out.len() < 2 && events.len() >= 2 {
+        // Same kind twice — still show two marks so dual is visible.
+        out = vec![events[0].kind, events[1].kind];
+    }
+    out
+}
+
+fn kind_rgb(kind: DayEventKind, on_accent: bool, palette: &Palette) -> (f32, f32, f32) {
+    if on_accent {
+        return (
+            palette.on_accent.r,
+            palette.on_accent.g,
+            palette.on_accent.b,
+        );
+    }
+    match kind {
+        DayEventKind::Memorial => (0.75, 0.22, 0.18),
+        DayEventKind::JieQi => (palette.jieqi.r, palette.jieqi.g, palette.jieqi.b),
+        DayEventKind::Festival | DayEventKind::Other => {
+            (palette.accent.r, palette.accent.g, palette.accent.b)
+        }
+    }
+}
+
+unsafe fn draw_event_kind_icon(
+    rt: &ID2D1HwndRenderTarget,
+    kind: DayEventKind,
+    cx: f32,
+    cy: f32,
+    size: f32,
+    brush: &ID2D1SolidColorBrush,
+) -> Result<()> {
+    let half = size * 0.5;
+    match kind {
+        DayEventKind::Festival | DayEventKind::Other => {
+            // Four-point diamond / star mark.
+            let pts = [
+                Vector2 {
+                    X: cx,
+                    Y: cy - half,
+                },
+                Vector2 {
+                    X: cx + half * 0.7,
+                    Y: cy,
+                },
+                Vector2 {
+                    X: cx,
+                    Y: cy + half,
+                },
+                Vector2 {
+                    X: cx - half * 0.7,
+                    Y: cy,
+                },
+                Vector2 {
+                    X: cx,
+                    Y: cy - half,
+                },
+            ];
+            for w in pts.windows(2) {
+                rt.DrawLine(w[0], w[1], brush, 1.4, None);
+            }
+            fill_circle(rt, cx, cy, half * 0.35, brush);
+        }
+        DayEventKind::Memorial => {
+            // Ribbon / memorial flag: vertical stem + filled head.
+            fill_circle(rt, cx, cy - half * 0.35, half * 0.7, brush);
+            rt.DrawLine(
+                Vector2 {
+                    X: cx,
+                    Y: cy - half * 0.1,
+                },
+                Vector2 {
+                    X: cx,
+                    Y: cy + half,
+                },
+                brush,
+                1.5,
+                None,
+            );
+            rt.DrawLine(
+                Vector2 {
+                    X: cx,
+                    Y: cy + half * 0.15,
+                },
+                Vector2 {
+                    X: cx + half * 0.85,
+                    Y: cy + half * 0.45,
+                },
+                brush,
+                1.3,
+                None,
+            );
+        }
+        DayEventKind::JieQi => {
+            // Leaf-like ellipse.
+            let el = D2D1_ELLIPSE {
+                point: Vector2 { X: cx, Y: cy },
+                radiusX: half * 0.55,
+                radiusY: half,
+            };
+            rt.FillEllipse(&el, brush);
+        }
+    }
+    Ok(())
 }
 
 unsafe fn paint_footer(
@@ -833,12 +1058,39 @@ unsafe fn paint_footer(
     if view.footer_festival {
         if detail.festivals.is_empty() {
             draw_text(rt, dwrite, "当前无节假日", yi_fmt, brush_sec, x, y, w, 20.0)?;
+            y += 22.0;
         } else {
-            let line = detail.festivals.join(" · ");
-            draw_text(rt, dwrite, &line, fest_fmt, brush_accent, x, y, w, 20.0)?;
+            for item in &detail.festivals {
+                let icon_brush = match item.kind {
+                    DayEventKind::Memorial => {
+                        rt.CreateSolidColorBrush(&color(0.75, 0.22, 0.18, 1.0), None)?
+                    }
+                    DayEventKind::JieQi => {
+                        rt.CreateSolidColorBrush(&color(0.180, 0.490, 0.196, 1.0), None)?
+                    }
+                    DayEventKind::Festival | DayEventKind::Other => brush_accent.clone(),
+                };
+                draw_event_kind_icon(rt, item.kind, x + 7.0, y + 9.0, 8.0, &icon_brush)?;
+                let name_brush: &ID2D1SolidColorBrush = match item.kind {
+                    DayEventKind::Memorial => &icon_brush,
+                    _ => brush_accent,
+                };
+                draw_text(
+                    rt,
+                    dwrite,
+                    &item.name,
+                    fest_fmt,
+                    name_brush,
+                    x + 20.0,
+                    y,
+                    w - 20.0,
+                    18.0,
+                )?;
+                y += 20.0;
+            }
         }
-        y += 24.0;
         if view.footer_yiji || view.footer_countdown {
+            y += 2.0;
             rt.DrawLine(
                 Vector2 { X: x, Y: y },
                 Vector2 { X: x + w, Y: y },
@@ -846,28 +1098,23 @@ unsafe fn paint_footer(
                 1.0,
                 None,
             );
-            y += 10.0;
+            y += 8.0;
         }
     }
     if view.footer_yiji {
-        fill_circle(rt, x + 9.0, y + 10.0, 9.0, brush_yi_bg);
+        let text_w = (w - 26.0).max(40.0);
+        let (yi_lines, yi_h) = wrap_term_lines(dwrite, yi_fmt, &detail.yi, text_w)?;
+        fill_circle(rt, x + 9.0, y + 9.0, 9.0, brush_yi_bg);
         draw_text(rt, dwrite, "宜", badge_fmt, brush_yi, x, y + 1.0, 18.0, 18.0)?;
-        let yi = if detail.yi.is_empty() {
-            "—".to_string()
-        } else {
-            detail.yi.join(" · ")
-        };
-        draw_text(rt, dwrite, &yi, yi_fmt, brush_text, x + 26.0, y, w - 26.0, 20.0)?;
-        y += 24.0;
-        fill_circle(rt, x + 9.0, y + 10.0, 9.0, brush_ji_bg);
+        draw_indented_lines(rt, dwrite, &yi_lines, yi_fmt, brush_text, x + 26.0, y, text_w)?;
+        y += yi_h + 6.0;
+
+        let (ji_lines, ji_h) = wrap_term_lines(dwrite, yi_fmt, &detail.ji, text_w)?;
+        fill_circle(rt, x + 9.0, y + 9.0, 9.0, brush_ji_bg);
         draw_text(rt, dwrite, "忌", badge_fmt, brush_ji, x, y + 1.0, 18.0, 18.0)?;
-        let ji = if detail.ji.is_empty() {
-            "—".to_string()
-        } else {
-            detail.ji.join(" · ")
-        };
-        draw_text(rt, dwrite, &ji, yi_fmt, brush_text, x + 26.0, y, w - 26.0, 20.0)?;
-        y += 26.0;
+        draw_indented_lines(rt, dwrite, &ji_lines, yi_fmt, brush_text, x + 26.0, y, text_w)?;
+        y += ji_h + 6.0;
+
         if view.footer_countdown {
             rt.DrawLine(
                 Vector2 { X: x, Y: y },
@@ -876,7 +1123,7 @@ unsafe fn paint_footer(
                 1.0,
                 None,
             );
-            y += 10.0;
+            y += 8.0;
         }
     }
     if view.footer_countdown {
@@ -894,6 +1141,86 @@ unsafe fn paint_footer(
         }
     }
     Ok(())
+}
+
+/// Whole-term wrap for 宜/忌 — never split a term across lines.
+unsafe fn wrap_term_lines(
+    dwrite: &IDWriteFactory,
+    format: &IDWriteTextFormat,
+    terms: &[String],
+    max_w: f32,
+) -> Result<(Vec<String>, f32)> {
+    if terms.is_empty() {
+        return Ok((vec!["—".to_string()], 18.0));
+    }
+    let sep = " · ";
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for term in terms {
+        let candidate = if cur.is_empty() {
+            term.clone()
+        } else {
+            format!("{cur}{sep}{term}")
+        };
+        let width = measure_text_width(dwrite, format, &candidate)?;
+        if width <= max_w || cur.is_empty() {
+            cur = candidate;
+        } else {
+            lines.push(std::mem::take(&mut cur));
+            cur = term.clone();
+        }
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    let mut h = 0.0_f32;
+    for line in &lines {
+        h += measure_text_height(dwrite, format, line, max_w)?.max(16.0);
+    }
+    Ok((lines, h.max(18.0)))
+}
+
+unsafe fn draw_indented_lines(
+    rt: &ID2D1HwndRenderTarget,
+    dwrite: &IDWriteFactory,
+    lines: &[String],
+    format: &IDWriteTextFormat,
+    brush: &ID2D1SolidColorBrush,
+    x: f32,
+    mut y: f32,
+    w: f32,
+) -> Result<()> {
+    for line in lines {
+        let h = measure_text_height(dwrite, format, line, w)?.max(16.0);
+        draw_text(rt, dwrite, line, format, brush, x, y, w, h)?;
+        y += h;
+    }
+    Ok(())
+}
+
+unsafe fn measure_text_width(
+    dwrite: &IDWriteFactory,
+    format: &IDWriteTextFormat,
+    text: &str,
+) -> Result<f32> {
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    let layout = dwrite.CreateTextLayout(&wide, format, 10000.0, 64.0)?;
+    let mut metrics = DWRITE_TEXT_METRICS::default();
+    layout.GetMetrics(&mut metrics)?;
+    Ok(metrics.width)
+}
+
+unsafe fn measure_text_height(
+    dwrite: &IDWriteFactory,
+    format: &IDWriteTextFormat,
+    text: &str,
+    max_w: f32,
+) -> Result<f32> {
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    let layout = dwrite.CreateTextLayout(&wide, format, max_w.max(1.0), 400.0)?;
+    let mut metrics = DWRITE_TEXT_METRICS::default();
+    layout.GetMetrics(&mut metrics)?;
+    Ok(metrics.height.max(14.0))
 }
 
 unsafe fn make_format(

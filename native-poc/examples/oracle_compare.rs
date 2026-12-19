@@ -108,8 +108,8 @@ fn main() -> ExitCode {
         let got_fest_jieqi: Vec<String> = detail
             .festivals
             .iter()
-            .filter(|f| !f.contains("长津湖"))
-            .cloned()
+            .filter(|f| f.kind != li_calendar_native::calendar::DayEventKind::Memorial)
+            .map(|f| f.name.clone())
             .collect();
         // Rebuild festivals without jieqi for comparison with oracle.festivals.
         let solar = {
