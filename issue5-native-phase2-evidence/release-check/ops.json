@@ -1,9 +1,9 @@
 ﻿{
     "cores":  16,
-    "sha256":  "320A71FDBEE469CA857C3B21A281EFA73EBBEDFD4A9191BB18884AC4880D70B6",
-    "pid":  27712,
-    "host_ms":  97,
-    "start":  "2026-12-19T10:57:08.0869942+08:00",
+    "sha256":  "D73A621877C9099D1A5FC0127F6E5876B694D4B84E0D0D4BCDC9FC8BFA85FC7B",
+    "pid":  30660,
+    "host_ms":  85,
+    "start":  "2026-12-19T11:29:12.5098839+08:00",
     "weather":  false,
     "desktop":  false,
     "before":  {
@@ -26,10 +26,10 @@
                   "right":  2531,
                   "bottom":  1587
               },
-    "open_hwnd":  2426084,
+    "open_hwnd":  5703702,
     "second_exit":  0,
     "instances":  1,
-    "after_second":  2426084,
+    "after_second":  5703702,
     "host_visible":  false,
     "after_click_close":  0,
     "disabled":  {
@@ -56,15 +56,15 @@
                        "sLongDate":  "yyyy年M月d日"
                    },
     "log":  [
-                "10:57:08.136 host_created tray_ready (no popup/desktop GPU yet)",
-                "10:57:08.165 taskbar_enabled=true",
-                "10:57:09.415 popup_created",
-                "10:57:09.627 popup_shown",
-                "10:57:09.692 popup_activated_existing",
-                "10:57:10.058 popup_destroyed_on_hide",
-                "10:57:10.060 taskbar_enabled=false",
-                "10:57:10.766 taskbar_enabled=true",
-                "10:57:11.768 gui_exit_requested",
-                "10:57:11.774 taskbar_restored_and_exit"
+                "11:29:12.552 host_created tray_ready (no popup/desktop GPU yet)",
+                "11:29:12.575 taskbar_enabled=true",
+                "11:29:13.822 popup_created",
+                "11:29:14.068 popup_shown",
+                "11:29:14.136 popup_activated_existing",
+                "11:29:14.492 popup_destroyed_on_hide",
+                "11:29:14.503 taskbar_enabled=false",
+                "11:29:15.210 taskbar_enabled=true",
+                "11:29:16.234 gui_exit_requested",
+                "11:29:16.240 taskbar_restored_and_exit"
             ]
 }

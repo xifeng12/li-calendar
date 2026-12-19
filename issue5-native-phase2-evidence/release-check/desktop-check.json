@@ -1,21 +1,21 @@
 ﻿{
     "cores":  16,
-    "sha256":  "320A71FDBEE469CA857C3B21A281EFA73EBBEDFD4A9191BB18884AC4880D70B6",
-    "pid":  22104,
-    "host_ms":  81,
-    "start":  "2026-12-19T10:47:57.1222683+08:00",
+    "sha256":  "D73A621877C9099D1A5FC0127F6E5876B694D4B84E0D0D4BCDC9FC8BFA85FC7B",
+    "pid":  2028,
+    "host_ms":  157,
+    "start":  "2026-12-19T11:20:01.7692271+08:00",
     "weather":  true,
     "desktop":  true,
     "dpi":  144,
     "exit":  0,
     "remaining":  0,
     "log":  [
-                "10:47:57.167 host_created tray_ready (no popup/desktop GPU yet)",
-                "10:47:57.343 desktop_created_and_pinned",
-                "10:47:57.370 desktop_shown",
-                "10:47:58.457 weather_forecast_applied days=16 temps=16",
-                "10:48:01.223 gui_exit_requested",
-                "10:48:01.294 desktop_destroyed_on_exit",
-                "10:48:01.294 taskbar_restored_and_exit"
+                "11:20:01.888 host_created tray_ready (no popup/desktop GPU yet)",
+                "11:20:02.048 desktop_created_and_pinned",
+                "11:20:02.076 desktop_shown",
+                "11:20:03.581 weather_forecast_applied days=16 temps=16",
+                "11:20:05.927 gui_exit_requested",
+                "11:20:05.950 desktop_destroyed_on_exit",
+                "11:20:05.951 taskbar_restored_and_exit"
             ]
 }
