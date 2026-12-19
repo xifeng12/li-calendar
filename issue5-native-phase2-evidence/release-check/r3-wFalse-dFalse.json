@@ -1,0 +1,80 @@
+﻿{
+    "cores":  16,
+    "sha256":  "D73A621877C9099D1A5FC0127F6E5876B694D4B84E0D0D4BCDC9FC8BFA85FC7B",
+    "pid":  29360,
+    "host_ms":  39,
+    "start":  "2026-12-19T11:27:37.4266688+08:00",
+    "weather":  false,
+    "desktop":  false,
+    "desktop_visible":  false,
+    "samples":  [
+                    {
+                        "time":  "2026-12-19T11:27:43.2002137+08:00",
+                        "pb":  3133440,
+                        "pws":  2203648,
+                        "cpu_ms":  31.25,
+                        "handles":  162,
+                        "peak_ws":  13254656,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:27:45.1790753+08:00",
+                        "pb":  3133440,
+                        "pws":  2203648,
+                        "cpu_ms":  31.25,
+                        "handles":  162,
+                        "peak_ws":  13254656,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:27:47.1946157+08:00",
+                        "pb":  3133440,
+                        "pws":  2203648,
+                        "cpu_ms":  31.25,
+                        "handles":  162,
+                        "peak_ws":  13254656,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:27:49.2187538+08:00",
+                        "pb":  3133440,
+                        "pws":  2203648,
+                        "cpu_ms":  31.25,
+                        "handles":  162,
+                        "peak_ws":  13254656,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:27:51.2406780+08:00",
+                        "pb":  3133440,
+                        "pws":  2203648,
+                        "cpu_ms":  31.25,
+                        "handles":  162,
+                        "peak_ws":  13254656,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:27:53.2299917+08:00",
+                        "pb":  3133440,
+                        "pws":  2203648,
+                        "cpu_ms":  31.25,
+                        "handles":  162,
+                        "peak_ws":  13254656,
+                        "popup":  0,
+                        "children":  0
+                    }
+                ],
+    "sample_start":  "2026-12-19T11:27:42.4727923+08:00",
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "11:27:37.468 host_created tray_ready (no popup/desktop GPU yet)",
+                "11:27:53.587 gui_exit_requested",
+                "11:27:53.588 taskbar_restored_and_exit"
+            ]
+}

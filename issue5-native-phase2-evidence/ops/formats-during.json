@@ -1,0 +1,7 @@
+{
+  "sShortTime": "'NATIVE' HH:mm",
+  "sTimeFormat": "'NATIVE' HH:mm",
+  "sLongTime": "'NATIVE' HH:mm",
+  "sShortDate": "yyyy-MM-dd",
+  "sLongDate": "yyyy-MM-dd"
+}
