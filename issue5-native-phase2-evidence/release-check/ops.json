@@ -1,0 +1,70 @@
+﻿{
+    "cores":  16,
+    "sha256":  "D79C7BFB8092480EE3A53A875F708066EF7FE5A501D2AF9B4E55C54E31CA34D7",
+    "pid":  12452,
+    "host_ms":  76,
+    "start":  "2026-12-19T10:02:29.3725564+08:00",
+    "weather":  false,
+    "desktop":  false,
+    "before":  {
+                   "sShortTime":  "HH:mm",
+                   "sTimeFormat":  "HH:mm:ss",
+                   "sLongTime":  "HH:mm:ss",
+                   "sShortDate":  "yyyy/M/d",
+                   "sLongDate":  "yyyy年M月d日"
+               },
+    "during":  {
+                   "sShortTime":  "HH:mm",
+                   "sTimeFormat":  "HH:mm",
+                   "sLongTime":  "HH:mm",
+                   "sShortDate":  "ddd yyyy-M-d",
+                   "sLongDate":  "ddd yyyy-M-d"
+               },
+    "clock":  {
+                  "left":  2425,
+                  "top":  1528,
+                  "right":  2542,
+                  "bottom":  1600
+              },
+    "open_hwnd":  1967684,
+    "second_exit":  0,
+    "instances":  1,
+    "after_second":  1967684,
+    "host_visible":  false,
+    "after_click_close":  0,
+    "disabled":  {
+                     "sShortTime":  "HH:mm",
+                     "sTimeFormat":  "HH:mm:ss",
+                     "sLongTime":  "HH:mm:ss",
+                     "sShortDate":  "yyyy/M/d",
+                     "sLongDate":  "yyyy年M月d日"
+                 },
+    "reenabled":  {
+                      "sShortTime":  "HH:mm",
+                      "sTimeFormat":  "HH:mm",
+                      "sLongTime":  "HH:mm",
+                      "sShortDate":  "ddd yyyy-M-d",
+                      "sLongDate":  "ddd yyyy-M-d"
+                  },
+    "exit":  0,
+    "remaining":  0,
+    "after_exit":  {
+                       "sShortTime":  "HH:mm",
+                       "sTimeFormat":  "HH:mm:ss",
+                       "sLongTime":  "HH:mm:ss",
+                       "sShortDate":  "yyyy/M/d",
+                       "sLongDate":  "yyyy年M月d日"
+                   },
+    "log":  [
+                "10:02:29.412 host_created tray_ready (no popup/desktop GPU yet)",
+                "10:02:29.434 taskbar_enabled=true",
+                "10:02:30.688 popup_created",
+                "10:02:30.885 popup_shown",
+                "10:02:30.939 popup_activated_existing",
+                "10:02:31.294 popup_destroyed_on_hide",
+                "10:02:31.300 taskbar_enabled=false",
+                "10:02:32.016 taskbar_enabled=true",
+                "10:02:33.024 gui_exit_requested",
+                "10:02:33.029 taskbar_restored_and_exit"
+            ]
+}

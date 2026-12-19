@@ -1,26 +1,166 @@
 {
-  "generatedAt": "2026-12-19T09:15:00+08:00",
-  "exe_sha256": "AB89393215447368FED5A7D1FB2BE1686CE374A9BD39CF41C7B5C9096759FC20",
-  "baseline_tray": { "pb": 285.43, "pws": 210.31 },
-  "baseline_desktop": { "pb": 290.02, "pws": 202.08 },
-  "rounds": {
-    "weather_off_tray_mean": { "pb": 2.84, "pws": 1.97 },
-    "weather_off_desktop_mean": { "pb": 62.28, "pws": 45.71 },
-    "weather_on_tray_mean": { "pb": 3.11, "pws": 2.23 },
-    "weather_on_desktop_mean": { "pb": 64.32, "pws": 47.57 }
+  "exe_sha256": "D79C7BFB8092480EE3A53A875F708066EF7FE5A501D2AF9B4E55C54E31CA34D7",
+  "units": "MiB",
+  "scenarios": {
+    "tray_weather_False": {
+      "baseline": {
+        "pb": 285.43,
+        "pws": 210.31
+      },
+      "runs": [
+        {
+          "file": "r1-wFalse-dFalse",
+          "pid": 11884,
+          "cpu_pct": 0.0,
+          "pb": 2.5938,
+          "pws": 2.0078
+        },
+        {
+          "file": "r2-wFalse-dFalse",
+          "pid": 12216,
+          "cpu_pct": 0.0,
+          "pb": 2.6562,
+          "pws": 2.0547
+        },
+        {
+          "file": "r3-wFalse-dFalse",
+          "pid": 2292,
+          "cpu_pct": 0.0,
+          "pb": 2.6445,
+          "pws": 2.043
+        }
+      ],
+      "mean": {
+        "pb": 2.63,
+        "pws": 2.04
+      },
+      "reduction_pct": {
+        "pb": 99.08,
+        "pws": 99.03
+      },
+      "cpu_pct": 0.0
+    },
+    "tray_weather_True": {
+      "baseline": {
+        "pb": 285.43,
+        "pws": 210.31
+      },
+      "runs": [
+        {
+          "file": "r1-wTrue-dFalse",
+          "pid": 23660,
+          "cpu_pct": 0.0,
+          "pb": 2.7266,
+          "pws": 1.9414
+        },
+        {
+          "file": "r2-wTrue-dFalse",
+          "pid": 20520,
+          "cpu_pct": 0.0,
+          "pb": 3.0195,
+          "pws": 2.293
+        },
+        {
+          "file": "r3-wTrue-dFalse",
+          "pid": 8004,
+          "cpu_pct": 0.0,
+          "pb": 3.5508,
+          "pws": 2.4258
+        }
+      ],
+      "mean": {
+        "pb": 3.1,
+        "pws": 2.22
+      },
+      "reduction_pct": {
+        "pb": 98.91,
+        "pws": 98.94
+      },
+      "cpu_pct": 0.0
+    },
+    "desk_weather_False": {
+      "baseline": {
+        "pb": 290.02,
+        "pws": 202.08
+      },
+      "runs": [
+        {
+          "file": "r1-wFalse-dTrue",
+          "pid": 27640,
+          "cpu_pct": 0.0,
+          "pb": 39.4883,
+          "pws": 24.375
+        },
+        {
+          "file": "r2-wFalse-dTrue",
+          "pid": 23504,
+          "cpu_pct": 0.0,
+          "pb": 39.5312,
+          "pws": 24.5547
+        },
+        {
+          "file": "r3-wFalse-dTrue",
+          "pid": 26412,
+          "cpu_pct": 0.0,
+          "pb": 39.4766,
+          "pws": 24.4883
+        }
+      ],
+      "mean": {
+        "pb": 39.5,
+        "pws": 24.47
+      },
+      "reduction_pct": {
+        "pb": 86.38,
+        "pws": 87.89
+      },
+      "cpu_pct": 0.0
+    },
+    "desk_weather_True": {
+      "baseline": {
+        "pb": 290.02,
+        "pws": 202.08
+      },
+      "runs": [
+        {
+          "file": "r1-wTrue-dTrue",
+          "pid": 10908,
+          "cpu_pct": 0.0,
+          "pb": 41.0586,
+          "pws": 25.8047
+        },
+        {
+          "file": "r2-wTrue-dTrue",
+          "pid": 29572,
+          "cpu_pct": 0.0,
+          "pb": 41.0234,
+          "pws": 25.7852
+        },
+        {
+          "file": "r3-wTrue-dTrue",
+          "pid": 30256,
+          "cpu_pct": 0.0,
+          "pb": 41.1602,
+          "pws": 25.8789
+        }
+      ],
+      "mean": {
+        "pb": 41.08,
+        "pws": 25.82
+      },
+      "reduction_pct": {
+        "pb": 85.84,
+        "pws": 87.22
+      },
+      "cpu_pct": 0.0
+    }
   },
-  "drops_weather_off": {
-    "tray_pb_drop": 99.01,
-    "tray_pws_drop": 99.06,
-    "desk_pb_drop": 78.53,
-    "desk_pws_drop": 77.38
+  "network_observed_max": {
+    "pb": 3.39,
+    "pws": 2.32
   },
-  "drops_weather_on": {
-    "tray_pb_drop": 98.91,
-    "tray_pws_drop": 98.94,
-    "desk_pb_drop": 77.82,
-    "desk_pws_drop": 76.46
-  },
-  "source": "final/ROUNDS-SUMMARY-final.json",
-  "note": "tray = tray-idle; desktop = desktop surface painted; weather-on used Beijing coords with applied forecast"
+  "animation_observed_max": {
+    "pb": 62.82,
+    "pws": 45.43
+  }
 }

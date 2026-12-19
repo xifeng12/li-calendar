@@ -1,0 +1,21 @@
+﻿{
+    "cores":  16,
+    "sha256":  "D79C7BFB8092480EE3A53A875F708066EF7FE5A501D2AF9B4E55C54E31CA34D7",
+    "pid":  21344,
+    "host_ms":  83,
+    "start":  "2026-12-19T09:53:45.0816860+08:00",
+    "weather":  true,
+    "desktop":  true,
+    "dpi":  144,
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "09:53:45.122 host_created tray_ready (no popup/desktop GPU yet)",
+                "09:53:45.288 desktop_created_and_pinned",
+                "09:53:45.314 desktop_shown",
+                "09:53:46.268 weather_forecast_applied days=16 temps=16",
+                "09:53:49.191 gui_exit_requested",
+                "09:53:49.222 desktop_destroyed_on_exit",
+                "09:53:49.222 taskbar_restored_and_exit"
+            ]
+}
