@@ -28,7 +28,7 @@ pub fn nid(hwnd: HWND) -> NOTIFYICONDATAW {
 
 pub unsafe fn add_tray_icon(hwnd: HWND) -> Result<()> {
     let mut data = nid(hwnd);
-    data.hIcon = LoadIconW(None, IDI_APPLICATION)?;
+    data.hIcon = crate::ui::app_icon()?;
     let tip = "松鼠日历 Native";
     let tip_wide: Vec<u16> = tip.encode_utf16().chain(std::iter::once(0)).collect();
     let len = tip_wide.len().min(data.szTip.len());
@@ -68,7 +68,7 @@ unsafe fn show_menu(hwnd: HWND) {
     let menu = CreatePopupMenu().expect("menu");
     let _ = AppendMenuW(menu, MF_STRING, ID_OPEN as usize, w!("打开月历"));
     let _ = AppendMenuW(menu, MF_STRING, ID_DESKTOP as usize, w!("显示/隐藏桌面日历"));
-    let _ = AppendMenuW(menu, MF_STRING, ID_TASKBAR as usize, w!("启用/禁用任务栏时钟"));
+    let _ = AppendMenuW(menu, MF_STRING, ID_TASKBAR as usize, if crate::taskbar::is_enabled() { w!("恢复系统日历") } else { w!("接管任务栏时钟点击") });
     let _ = AppendMenuW(menu, MF_STRING, ID_SETTINGS as usize, w!("设置"));
     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
     let _ = AppendMenuW(menu, MF_STRING, ID_EXIT as usize, w!("退出"));

@@ -36,9 +36,10 @@ pub fn refresh_area_cache() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
-    let rect = get_clock_rect_via_uia().or_else(get_clock_rect_via_tray_notify);
+    let rect = get_clock_rect_via_uia();
+    let rect = rect.filter(|r| r.right > r.left && r.bottom > r.top);
+    *CLOCK_RECT.write() = rect;
     if let Some(r) = rect {
-        *CLOCK_RECT.write() = Some(r);
         let _ = dump_clock_rect(r);
     }
 }
@@ -64,7 +65,7 @@ pub fn anchor_rect() -> Option<(i32, i32, i32, i32)> {
 pub fn point_in_clock(x: i32, y: i32) -> bool {
     let g = CLOCK_RECT.read();
     let Some(r) = *g else { return false };
-    x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2
+    x >= r.left && x < r.right && y >= r.top && y < r.bottom
 }
 
 fn get_clock_rect_via_uia() -> Option<RECT> {
@@ -73,51 +74,44 @@ fn get_clock_rect_via_uia() -> Option<RECT> {
             CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
         let hwnd_tray = FindWindowW(w!("Shell_TrayWnd"), None).ok()?;
         let tray_element = automation.ElementFromHandle(hwnd_tray).ok()?;
-        if let Ok(cond) =
-            automation.CreatePropertyCondition(UIA_AutomationIdPropertyId, &VARIANT::from("ClockButton"))
-        {
-            if let Ok(el) = tray_element.FindFirst(TreeScope_Descendants, &cond) {
-                if let Ok(rect) = el.CurrentBoundingRectangle() {
-                    return Some(rect);
-                }
-            }
-        }
-        for class_name in ["ClockButton", "TrayClockWClass", "SystemTray.OmniButton"] {
-            let Ok(cond) =
-                automation.CreatePropertyCondition(UIA_ClassNamePropertyId, &VARIANT::from(class_name))
-            else {
+        // Windows 11 groups the clock and notification bell into one OmniButton.
+        // Only the raw text children are safe to intercept. Never guess a tray width.
+        for (property, value) in [
+            (UIA_ClassNamePropertyId, "SystemTray.OmniButton"),
+            (UIA_AutomationIdPropertyId, "ClockButton"),
+            (UIA_ClassNamePropertyId, "ClockButton"),
+            (UIA_ClassNamePropertyId, "TrayClockWClass"),
+        ] {
+            let Ok(cond) = automation.CreatePropertyCondition(property, &VARIANT::from(value)) else {
                 continue;
             };
-            if let Ok(el) = tray_element.FindFirst(TreeScope_Descendants, &cond) {
-                if let Ok(rect) = el.CurrentBoundingRectangle() {
-                    return Some(rect);
-                }
+            let Ok(el) = tray_element.FindFirst(TreeScope_Descendants, &cond) else { continue };
+            if el.CurrentClassName().ok()?.to_string() != "SystemTray.OmniButton" {
+                return el.CurrentBoundingRectangle().ok();
             }
+            let walker = automation.RawViewWalker().ok()?;
+            let mut child = walker.GetFirstChildElement(&el);
+            let mut bounds: Option<RECT> = None;
+            while let Ok(node) = child {
+                let id = node.CurrentAutomationId().unwrap_or_default().to_string();
+                if matches!(id.as_str(), "TimeInnerTextBlock" | "DateInnerTextBlock") {
+                    if let Ok(r) = node.CurrentBoundingRectangle() {
+                        if r.right > r.left && r.bottom > r.top {
+                            bounds = Some(match bounds {
+                                None => r,
+                                Some(prev) => RECT {
+                                    left: prev.left.min(r.left), top: prev.top.min(r.top),
+                                    right: prev.right.max(r.right), bottom: prev.bottom.max(r.bottom),
+                                },
+                            });
+                        }
+                    }
+                }
+                child = walker.GetNextSiblingElement(&node);
+            }
+            return bounds;
         }
         None
-    }
-}
-
-fn get_clock_rect_via_tray_notify() -> Option<RECT> {
-    unsafe {
-        let tray = FindWindowW(w!("Shell_TrayWnd"), None).ok()?;
-        let notify = FindWindowExW(Some(tray), None, w!("TrayNotifyWnd"), None).ok()?;
-        if notify.0.is_null() {
-            return None;
-        }
-        let mut r = RECT::default();
-        GetWindowRect(notify, &mut r).ok()?;
-        if r.right <= r.left || r.bottom <= r.top {
-            return None;
-        }
-        // Rightmost ~120px of the notify cluster is typically the clock / date.
-        let width = (r.right - r.left).min(120);
-        Some(RECT {
-            left: r.right - width,
-            top: r.top,
-            right: r.right,
-            bottom: r.bottom,
-        })
     }
 }
 
@@ -150,10 +144,13 @@ pub fn apply_custom_clock_text(time_format: &str, date_format: &str) -> Result<(
 }
 
 pub fn restore_system_clock() -> Result<()> {
-    let Some(snap) = SAVED_FORMATS.write().take() else {
+    let mut saved = SAVED_FORMATS.write();
+    let Some(snap) = saved.as_ref() else {
         return Ok(());
     };
-    write_snapshot(&snap)?;
+    write_snapshot(snap)?;
+    *saved = None;
+    drop(saved);
     invalidate_clock();
     Ok(())
 }

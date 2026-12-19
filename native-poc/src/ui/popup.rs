@@ -35,6 +35,7 @@ impl PopupWindow {
             let hinst = GetModuleHandleW(None)?;
             let bg = CreateSolidBrush(windows::Win32::Foundation::COLORREF(0x00F9F9FA));
             let wc = WNDCLASSW {
+                hIcon: crate::ui::app_icon()?,
                 style: CS_HREDRAW | CS_VREDRAW | CS_DROPSHADOW,
                 lpfnWndProc: Some(popup_proc),
                 hInstance: hinst.into(),
@@ -121,8 +122,23 @@ impl PopupWindow {
             apply_dpi_size(hwnd);
             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             let _ = UpdateWindow(hwnd);
-            let _ = SetForegroundWindow(hwnd);
+            Self::present(hwnd);
             update_anim_timer(hwnd);
+        }
+    }
+
+    pub fn present(hwnd: HWND) {
+        unsafe {
+            let _ = SetForegroundWindow(hwnd);
+            // A consumed clock click does not always grant foreground activation.
+            // Raise above ordinary windows without leaving an unpinned popup topmost.
+            if GetForegroundWindow() != hwnd
+                && GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as i32 == 0
+            {
+                let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+                let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
+                let _ = SetWindowPos(hwnd, Some(HWND_NOTOPMOST), 0, 0, 0, 0, flags);
+            }
         }
     }
 
@@ -416,6 +432,7 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                     Hit::Next => Host::post_command(host, HostCommand::NextMonth),
                     Hit::Theme => Host::post_command(host, HostCommand::ToggleTheme),
                     Hit::Pin => Host::post_command(host, HostCommand::TogglePin),
+                    Hit::Notifications => Host::post_command(host, HostCommand::OpenNotifications),
                     Hit::Settings => Host::post_command(host, HostCommand::OpenSettings),
                     Hit::Close => Host::post_command(host, HostCommand::HidePopup),
                     Hit::Cell(idx) => {

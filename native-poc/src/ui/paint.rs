@@ -24,7 +24,8 @@ const WEEK_H: f32 = 28.0;
 /// Reserved footer band — tall enough for per-item festival rows + wrapped 宜/忌.
 const FOOTER_H: f32 = 200.0;
 const BTN: f32 = 28.0;
-const BTN_GAP: f32 = 8.0;
+const TOOL_BTN: f32 = 26.0;
+const TOOL_STEP: f32 = 30.0;
 const CELL_CIRCLE: f32 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +33,7 @@ pub enum Hover {
     None,
     Theme,
     Pin,
+    Notifications,
     Settings,
     Close,
     Today,
@@ -45,6 +47,7 @@ pub enum Hit {
     None,
     Theme,
     Pin,
+    Notifications,
     Settings,
     Close,
     Today,
@@ -107,15 +110,17 @@ impl ChromeLayout {
         }
     }
 
-    fn toolbar_centers(&self, width: f32) -> [(Hover, f32, f32); 4] {
+    fn toolbar_centers(&self, width: f32) -> [(Hover, f32, f32); 5] {
         let cy = self.header_top + self.header_h * 0.5;
-        let close_cx = width - self.pad - BTN * 0.5;
-        let settings_cx = close_cx - BTN - BTN_GAP;
-        let pin_cx = settings_cx - BTN - BTN_GAP;
-        let theme_cx = pin_cx - BTN - BTN_GAP;
+        let close_cx = width - self.pad - TOOL_BTN * 0.5;
+        let settings_cx = close_cx - TOOL_STEP;
+        let bell_cx = settings_cx - TOOL_STEP;
+        let pin_cx = bell_cx - TOOL_STEP;
+        let theme_cx = pin_cx - TOOL_STEP;
         [
             (Hover::Theme, theme_cx, cy),
             (Hover::Pin, pin_cx, cy),
+            (Hover::Notifications, bell_cx, cy),
             (Hover::Settings, settings_cx, cy),
             (Hover::Close, close_cx, cy),
         ]
@@ -270,7 +275,7 @@ pub unsafe fn paint_month(
     )?;
 
     let toolbar_reserve = if view.interactive {
-        BTN * 4.0 + BTN_GAP * 3.0 + 8.0
+        TOOL_BTN + TOOL_STEP * 4.0 + 6.0
     } else {
         0.0
     };
@@ -300,7 +305,8 @@ pub unsafe fn paint_month(
     if view.interactive {
         for (kind, cx, cy) in layout.toolbar_centers(width) {
             let hovered = view.hover == kind;
-            fill_circle(rt, cx, cy, BTN * 0.5, if hovered { &brush_hover } else { &brush_btn });
+            let button_bg = if hovered { &brush_hover } else { &brush_btn };
+            fill_circle(rt, cx, cy, TOOL_BTN * 0.5, button_bg);
             let icon_brush = if kind == Hover::Pin && view.pinned {
                 &brush_accent
             } else {
@@ -315,7 +321,20 @@ pub unsafe fn paint_month(
                     }
                 }
                 Hover::Pin => draw_pin(rt, cx, cy, icon_brush, view.pinned)?,
-                Hover::Settings => draw_gear(rt, cx, cy, icon_brush)?,
+                Hover::Notifications => {
+                    draw_bell(rt, cx, cy, &brush_text);
+                    if hovered {
+                        draw_text(rt, &ctx.dwrite, "通知中心", &today_fmt, &brush_text,
+                            cx - 34.0, cy + 15.0, 68.0, 20.0)?;
+                    }
+                }
+                Hover::Settings => {
+                    draw_gear(rt, cx, cy, &brush_text);
+                    if hovered {
+                        draw_text(rt, &ctx.dwrite, "设置", &today_fmt, &brush_text,
+                            cx - 20.0, cy + 15.0, 40.0, 20.0)?;
+                    }
+                }
                 Hover::Close => draw_chevron_down(rt, cx, cy, icon_brush),
                 _ => {}
             }
@@ -1344,35 +1363,39 @@ unsafe fn draw_pin(
     Ok(())
 }
 
+unsafe fn draw_bell(rt: &ID2D1HwndRenderTarget, cx: f32, cy: f32, brush: &ID2D1SolidColorBrush) {
+    fill_circle(rt, cx, cy - 6.2, 1.5, brush);
+    fill_circle(rt, cx, cy - 1.3, 5.0, brush);
+    rt.FillRectangle(&D2D_RECT_F {
+        left: cx - 5.0, top: cy - 1.3, right: cx + 5.0, bottom: cy + 3.2,
+    }, brush);
+    rt.DrawLine(Vector2 { X: cx - 6.4, Y: cy + 3.5 },
+        Vector2 { X: cx + 6.4, Y: cy + 3.5 }, brush, 2.0, None);
+    fill_circle(rt, cx, cy + 6.6, 1.6, brush);
+}
+
 unsafe fn draw_gear(
     rt: &ID2D1HwndRenderTarget,
     cx: f32,
     cy: f32,
     brush: &ID2D1SolidColorBrush,
-) -> Result<()> {
-    let el = D2D1_ELLIPSE {
+) {
+    let rim = D2D1_ELLIPSE {
         point: Vector2 { X: cx, Y: cy },
-        radiusX: 3.2,
-        radiusY: 3.2,
+        radiusX: 4.9,
+        radiusY: 4.9,
     };
-    rt.DrawEllipse(&el, brush, 1.4, None);
-    for i in 0..6 {
-        let a = (i as f32) * std::f32::consts::FRAC_PI_3;
+    rt.DrawEllipse(&rim, brush, 3.6, None);
+    for i in 0..8 {
+        let (dy, dx) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
         rt.DrawLine(
-            Vector2 {
-                X: cx + a.cos() * 4.4,
-                Y: cy + a.sin() * 4.4,
-            },
-            Vector2 {
-                X: cx + a.cos() * 6.6,
-                Y: cy + a.sin() * 6.6,
-            },
+            Vector2 { X: cx + dx * 5.2, Y: cy + dy * 5.2 },
+            Vector2 { X: cx + dx * 8.7, Y: cy + dy * 8.7 },
             brush,
-            1.6,
+            3.3,
             None,
         );
     }
-    Ok(())
 }
 
 unsafe fn draw_chevron_down(rt: &ID2D1HwndRenderTarget, cx: f32, cy: f32, brush: &ID2D1SolidColorBrush) {
@@ -1450,10 +1473,11 @@ pub fn hit_test(
     let layout = ChromeLayout::compute(width, height, footer_visible && interactive, interactive);
     if interactive {
         for (kind, cx, cy) in layout.toolbar_centers(width) {
-            if in_circle(x, y, cx, cy, BTN * 0.5 + 1.0) {
+            if in_circle(x, y, cx, cy, TOOL_BTN * 0.5 + 1.0) {
                 return match kind {
                     Hover::Theme => Hit::Theme,
                     Hover::Pin => Hit::Pin,
+                    Hover::Notifications => Hit::Notifications,
                     Hover::Settings => Hit::Settings,
                     Hover::Close => Hit::Close,
                     _ => Hit::None,
@@ -1487,6 +1511,7 @@ pub fn hover_from_hit(hit: Hit) -> Hover {
         Hit::None => Hover::None,
         Hit::Theme => Hover::Theme,
         Hit::Pin => Hover::Pin,
+        Hit::Notifications => Hover::Notifications,
         Hit::Settings => Hover::Settings,
         Hit::Close => Hover::Close,
         Hit::Today => Hover::Today,

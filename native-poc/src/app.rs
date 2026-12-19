@@ -189,9 +189,9 @@ impl App {
             Self::show_desktop(&host, &state)?;
         }
         if want_taskbar {
-            match taskbar::enable(&host, state.clone(), clock_formats) {
+            match taskbar::enable(host.hwnd(), state.clone(), clock_formats) {
                 Ok(()) => state.lock().log("taskbar_clock_enabled"),
-                Err(e) => state.lock().log(format!("taskbar_enable_failed: {e}")),
+                Err(e) => Self::taskbar_failed(&state, e),
             }
         }
         Self::refresh_weather_async(&state);
@@ -252,10 +252,16 @@ impl App {
                     (v, f)
                 };
                 if enabled {
-                    taskbar::enable(host, state.clone(), formats)?;
+                    if let Err(e) = taskbar::enable(host.hwnd(), state.clone(), formats) {
+                        Self::taskbar_failed(state, e);
+                    }
                 } else {
                     taskbar::disable();
                 }
+            }
+            HostCommand::OpenNotifications => {
+                Self::hide_popup(state)?;
+                taskbar::open_notifications();
             }
             HostCommand::OpenSettings => Self::open_settings(host, state)?,
             HostCommand::ApplySettings => Self::apply_settings(host, state)?,
@@ -351,6 +357,21 @@ impl App {
         Ok(())
     }
 
+    fn taskbar_failed(state: &Arc<Mutex<SharedState>>, error: windows::core::Error) {
+        taskbar::disable();
+        {
+            let mut s = state.lock();
+            s.config.taskbar_enabled = false;
+            save_config_file(&s.config);
+            s.log(format!("taskbar_enable_failed: {error}"));
+        }
+        unsafe {
+            use windows::Win32::UI::WindowsAndMessaging::*;
+            let message = windows::core::HSTRING::from(format!("无法接管任务栏时钟，已关闭接管。\n{error}"));
+            let _ = MessageBoxW(None, &message, windows::core::w!("松鼠日历"), MB_OK | MB_ICONWARNING);
+        }
+    }
+
     fn apply_settings(host: &Host, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
         let (desktop_on, taskbar_on, formats, autostart_on) = {
             let s = state.lock();
@@ -368,7 +389,9 @@ impl App {
             Self::hide_desktop(state)?;
         }
         if taskbar_on {
-            let _ = taskbar::enable(host, state.clone(), formats);
+            if let Err(e) = taskbar::enable(host.hwnd(), state.clone(), formats) {
+                Self::taskbar_failed(state, e);
+            }
         } else {
             taskbar::disable();
         }
@@ -547,14 +570,9 @@ impl App {
 
     /// Second-instance / relaunch: show or foreground the existing popup. Never hide it.
     fn activate_popup(host: &Host, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
-        let visible = state.lock().popup.as_ref().map(|p| p.is_visible()).unwrap_or(false);
-        if visible {
-            if let Some(hwnd) = state.lock().popup.as_ref().map(|p| p.hwnd()) {
-                unsafe {
-                    let _ = ShowWindow(hwnd, SW_SHOW);
-                    let _ = SetForegroundWindow(hwnd);
-                }
-            }
+        let visible = state.lock().popup.as_ref().filter(|p| p.is_visible()).map(|p| p.hwnd());
+        if let Some(hwnd) = visible {
+            PopupWindow::present(hwnd);
             state.lock().log("popup_activated_existing");
             Ok(())
         } else {
@@ -694,7 +712,7 @@ impl App {
 }
 
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetForegroundWindow, ShowWindow, SW_SHOW};
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetForegroundWindow};
 
 pub fn clock_formats_from(cfg: &Config) -> Option<(String, String)> {
     if cfg.custom_tray_clock {

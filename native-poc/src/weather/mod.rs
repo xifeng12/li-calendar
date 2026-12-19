@@ -54,6 +54,7 @@ pub struct GeocodeResult {
     pub latitude: f64,
     pub longitude: f64,
     pub country: Option<String>,
+    pub admin1: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -123,6 +124,8 @@ pub fn clamp_forecast_span(from: NaiveDate, to: NaiveDate) -> Option<(NaiveDate,
     }
 }
 
+pub mod locations;
+
 pub fn geocode(name: &str) -> Result<Vec<GeocodeResult>, WeatherError> {
     if name.trim().is_empty() {
         return Err(WeatherError::NotFound);
@@ -150,6 +153,7 @@ pub fn geocode(name: &str) -> Result<Vec<GeocodeResult>, WeatherError> {
             latitude: r.latitude,
             longitude: r.longitude,
             country: r.country,
+            admin1: r.admin1,
         })
         .collect())
 }
@@ -284,6 +288,7 @@ struct GeocodeHit {
     latitude: f64,
     longitude: f64,
     country: Option<String>,
+    admin1: Option<String>,
 }
 
 #[derive(Deserialize)]

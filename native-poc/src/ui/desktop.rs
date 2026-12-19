@@ -29,6 +29,7 @@ impl DesktopWindow {
         unsafe {
             let hinst = GetModuleHandleW(None)?;
             let wc = WNDCLASSW {
+                hIcon: crate::ui::app_icon()?,
                 style: CS_HREDRAW | CS_VREDRAW,
                 lpfnWndProc: Some(desktop_proc),
                 hInstance: hinst.into(),
