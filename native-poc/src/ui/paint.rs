@@ -379,9 +379,23 @@ pub unsafe fn paint_month(
         let col = (idx % 7) as f32;
         let slot_x = layout.pad + col * layout.cell_w;
         let slot_y = layout.grid_top + row * layout.cell_h;
-        let cx = slot_x + layout.cell_w * 0.5;
-        let cy = slot_y + layout.cell_h * 0.5;
-        let radius = (CELL_CIRCLE * 0.5).min(layout.cell_w * 0.5 - 1.0).min(layout.cell_h * 0.5 - 1.0);
+        let weather = view.weather.and_then(|map| map.get(&cell.date));
+        let mut cx = slot_x + layout.cell_w * 0.5;
+        let mut cy = slot_y + layout.cell_h * 0.5;
+        let mut radius = (CELL_CIRCLE * 0.5).min(layout.cell_w * 0.5 - 1.0).min(layout.cell_h * 0.5 - 1.0);
+        if let Some(icon) = weather {
+            // Reserve the slot corner, leaving room at right for the badge and below for marks.
+            let dual = cell.events.len() > 1;
+            let size = 16.0_f32.min(layout.cell_h / 3.0);
+            let inset = size * 0.5;
+            cx += 3.0;
+            cy += if dual { 2.0 } else { 4.0 };
+            let bottom_gap = if dual { 5.5 } else { 1.0 };
+            radius = radius.min(slot_x + layout.cell_w - cx - 2.0)
+                .min(slot_y + layout.cell_h - cy - bottom_gap)
+                .min((cx - slot_x - inset).hypot(cy - slot_y - inset) - inset - 1.5);
+            draw_weather_icon(rt, *icon, slot_x + inset, slot_y + inset, size, view.dark)?;
+        }
 
         let hovered = view.hover == Hover::Cell(idx);
         if cell.is_today {
@@ -494,20 +508,6 @@ pub unsafe fn paint_month(
             )?;
         }
 
-        if let Some(map) = view.weather {
-            if let Some(icon) = map.get(&cell.date) {
-                // Top-left corner, outside the day-number core — ≥16 DIP readable glyphs.
-                let wsize = 18.0_f32;
-                draw_weather_icon(
-                    rt,
-                    *icon,
-                    cx - radius + wsize * 0.42,
-                    cy - radius + wsize * 0.42,
-                    wsize,
-                    view.dark,
-                )?;
-            }
-        }
     }
 
     if footer_draw {
