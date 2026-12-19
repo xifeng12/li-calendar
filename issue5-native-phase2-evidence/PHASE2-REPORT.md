@@ -1,97 +1,80 @@
-# Issue #5 Phase 2 — Native full migration report (UI/ops remediation)
+# Issue #5 Phase 2 — Final close-out report
 
-**Verdict: remediations self-verified at 150% DPI; awaiting review — do not merge or publish.**  
-Previous FAIL items (product UI baseline, fullscreen taskbar evidence, single-instance activate) addressed in this build.
+**Verdict: final close-out EXE ready for user confirmation — not declaring PASS; do not merge or publish.**  
+P0 UI/ops items remain locked from `ff2e3a0` review. This build closes weather / 12–24 / resource+lifecycle gaps on one Release EXE.
 
 Date: 2026-12-19  
 Frozen Phase1 SHA: `639efd409a25d158615dc857a97c062c7fa3aefa`  
 Original baseline: `c74250194903a878e5afa66fe16e5fdcd4dfb088`  
 Branch: `codex/issue5-native-calendar-phase2`  
 Draft PR: https://github.com/xifeng12/li-calendar/pull/6  
-Work dir: `F:\github\rili\issue5-native-phase2-evidence\`  
-User test: `issue5-native-phase2-evidence/USER-TEST.md`
+Work dir: `F:\github\rili\issue5-native-phase2-evidence\`
 
-## Environment
+## Build
 
 | Item | Value |
 |---|---|
-| OS | Windows 10 Pro 24H2, build 26100.6899 |
-| Scale | 150% (`GetDpiForMonitor=144`) |
-| Physical screen | 2560×1600 |
+| OS | Windows 10 Pro 24H2, 2560×1600 @ **150% DPI** |
 | Release EXE | `F:\github\rili\issue5-native-phase2-evidence\builds\li-calendar-native.exe` |
-| SHA256 | `39F06532079324648FC462053F2E673A1780FA68122F5BC6CEB4786CA561360A` |
+| SHA256 | `AB89393215447368FED5A7D1FB2BE1686CE374A9BD39CF41C7B5C9096759FC20` |
 
-## This round: review blockers fixed
+## Close-out changes (this EXE)
 
-### 1. Product UI closer to original Windows baseline
+1. **Multi-event cell mark** restored (bottom-center dot), clear of weather (TL) and 休/班 (TR).
+2. **12/24 dual events**: cell keeps compact caption; footer shows `平安夜 · 长津湖战役胜利纪念日`; finite 240ms fade when motion on; reduce_motion keeps compact cell + full footer.
+3. **Weather**: Open-Meteo icons + **real** max/min °C in footer; async geocode (no UI-thread block); save rejects weather-on without geocoded coords; TTL cache refresh while surfaces stay open.
+4. **Resource/lifecycle** re-run on this EXE (see below).
 
-D2D chrome now matches original hierarchy:
+## Evidence
 
-- Header: `YYYY年M月D日 星期X` + lunar subtitle
-- Toolbar: theme / pin / settings / collapse
-- Month nav: title + `今` / ▲ / ▼
-- Compact centered circular cells; today fill; selected ring; hover; 休/班 badges
-- Sectioned footer: festivals · 宜/忌 badges · countdown
-
-Evidence:
-
-- `screens/popup-original-like.png` (PrintWindow client)
-- `screens/popup-original-like-screen.png` (screen crop)
-- `screens/side-by-side-original-vs-candidate.png` (README original vs candidate)
-- `screens/fullscreen-popup-open.png` (full desktop + taskbar)
-
-### 2. Single-instance activate path
-
-Second launch no longer `ShowWindow`s the hidden host or `TogglePopup`-closes a visible popup. It posts `ActivatePopup` (show/foreground only).
-
-Recorded:
-
-| Check | Result |
+| Path | What |
 |---|---|
-| Process after second EXE | still 1 (`Id` unchanged) |
-| Host visible | false |
-| Popup | same HWND, still visible |
-| Tray tip count (UIA name) | 1 |
+| `final/dual-1224-settled.png` | Dec 24 selected; dual footer; multi-event mark |
+| `final/dual-1224-anim-on.png` | Motion path (same day) |
+| `final/dual-1224-reduce-motion.png` | reduce_motion on; compact cell; full footer |
+| `final/weather-on-1224.png` | Weather on (北京); icons + `气温 …° / …°` |
+| `final/*-sanitized-fullscreen.png` | Clean-background composites (taskbar band + window; no personal desktop) |
+| `final/settings-window.png` | Native settings |
+| `final/desktop-window.png` | Desktop calendar surface |
+| `final/ROUNDS-SUMMARY-final.json` | 3-round matrix + lifecycle |
+| `final/geocode-smoke.json` | Open-Meteo geocode response for 北京 |
+| `final/weather-lifecycle-tail.txt` | `weather_forecast_applied days=16 temps=16` |
 
-Evidence: `ops/01-second-launch-fullscreen.png`
+P0 ops evidence from prior pass remains under `ops/` (accepted in review 7857956914). Prefer sanitized finals for any re-share.
 
-### 3. Fullscreen taskbar takeover + format restore
+## Resource matrix (this EXE)
 
-Real mouse clicks at clock center (`clock_rect.json` 2425,1528–2542,1600):
+Baseline unchanged (original tray/desktop). Tray = tray-idle; desktop = desktop enabled + calendar painted.
 
-| Step | Result | Evidence |
-|---|---|---|
-| Clock click open | native popup visible; taskbar in frame | `ops/04-clock-click-open-fullscreen.png` |
-| Clock click close | popup gone; no system flyout | `ops/05-clock-click-close-fullscreen.png` |
-| Tray left-click open | popup visible; tray count 1 | `ops/12-tray-open-fullscreen.png` |
-| Disable taskbar → clock click | system calendar flyout returns | `ops/08-system-calendar-after-disable-fullscreen.png` |
-| Exit → clock click | system calendar flyout returns | `ops/14-system-calendar-after-exit-fullscreen.png` |
+| Scenario | PB MB | PWS MB | PB drop % | PWS drop % |
+|---|---:|---:|---:|---:|
+| weather off / tray | 2.84 | 1.97 | 99.01 | 99.06 |
+| weather on / tray | 3.11 | 2.23 | 98.91 | 98.94 |
+| weather off / desktop | 62.28 | 45.71 | 78.53 | 77.38 |
+| weather on / desktop | 64.32 | 47.57 | 77.82 | 76.46 |
 
-International format five-value record (`custom_tray_clock=true` probe):
+All ≥50% gate. Weather-on runs used valid 北京 coordinates with forecast applied.
 
-| Stage | sShortTime | sTimeFormat | sLongTime | sShortDate | sLongDate |
-|---|---|---|---|---|---|
-| Before | `HH:mm` | `HH:mm:ss` | `HH:mm:ss` | `yyyy/M/d` | `yyyy年M月d日` |
-| During takeover | `'NATIVE' HH:mm` | `'NATIVE' HH:mm` | `'NATIVE' HH:mm` | `yyyy-MM-dd` | `yyyy-MM-dd` |
-| After disable | restored | restored | restored | restored | restored |
-| After exit | restored | restored | restored | restored | restored |
+### Lifecycle (same EXE)
 
-JSON: `ops/formats-before.json`, `ops/formats-during.json`, `ops/formats-after-disable.json`, `ops/formats-after-exit.json`
+| Metric | Result |
+|---|---|
+| Cold start | ~2004 ms to process up |
+| Hot show | ~501 ms |
+| 20× open/close | ~2417 ms total |
+| Hide ~30s sample | PB 11.67 / PWS 10.21 MB |
+| CPU (Process.CPU) | ~0.53 s |
+| After exit | process count 0 |
+| 5 min hide | abbreviated (30s sample + note); not a full 5 min wall-clock wait |
 
-## Previously accepted (not re-opened)
+## DPI 100% / 125%
 
-- Month-nav mutex deadlock fix
-- Oracle 6/6 cell checksum 0 diff + festivals / festivalsWithJieQi / countdown — this EXE re-run: `oracle-compare-out.txt`
-- Weather D2D icons + async cache (feature retained; config weather off in this ops pass)
-- Finite 240ms dual-event fade
-- Resource ≥50% PB/PWS prior 3-round matrix (not re-sampled)
+This host is a single 150% monitor. Layout uses Per-Monitor V2 DIPs; 100%/125% not reconfigured here.
 
-## Self-verify notes
+## Oracle
 
-- Priority scale 150% completed on this machine.
-- 100%/125% not reconfigured on this host (single 150% monitor); layout uses Per-Monitor V2 DIPs.
-- Config reset after format probe: `custom_tray_clock=false`, `taskbar_enabled=false`.
+Prior 6/6 zero-diff retained; not regressed by paint/weather-only changes (`oracle-compare-out.txt`).
 
 ## Stop
 
-Remediation EXE + evidence delivered for review. **Do not merge Draft PR #6 or publish.**
+Final close-out delivered for user confirmation. **Do not merge Draft PR #6 or publish.**

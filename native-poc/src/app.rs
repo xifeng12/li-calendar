@@ -107,7 +107,10 @@ pub struct SharedState {
     pub desktop: Option<DesktopWindow>,
     pub settings: Option<SettingsWindow>,
     pub weather_by_date: HashMap<NaiveDate, WeatherIcon>,
+    /// Selected-day temperatures from the same Open-Meteo payload (max, min °C). Absent if API omitted.
+    pub weather_temps: HashMap<NaiveDate, (f64, f64)>,
     pub weather_generation: u64,
+    pub weather_tick_counter: u32,
     pub dual_anim: DualEventAnim,
     pub lifecycle_log: Vec<String>,
 }
@@ -118,6 +121,7 @@ static PENDING_WEATHER: Lazy<Mutex<Option<PendingWeather>>> = Lazy::new(|| Mutex
 struct PendingWeather {
     generation: u64,
     map: HashMap<NaiveDate, WeatherIcon>,
+    temps: HashMap<NaiveDate, (f64, f64)>,
     ok: bool,
     message: String,
 }
@@ -164,7 +168,9 @@ impl App {
             desktop: None,
             settings: None,
             weather_by_date: HashMap::new(),
+            weather_temps: HashMap::new(),
             weather_generation: 0,
+            weather_tick_counter: 0,
             dual_anim: DualEventAnim::default(),
             lifecycle_log: Vec::new(),
         }));
@@ -305,7 +311,7 @@ impl App {
             }
             HostCommand::Tick => {
                 let today = Local::now().date_naive();
-                {
+                let refresh_weather = {
                     let mut s = state.lock();
                     let stamped_today = s.month.cells.iter().find(|c| c.is_today).map(|c| c.date);
                     if stamped_today != Some(today) {
@@ -314,6 +320,15 @@ impl App {
                         Self::repaint_all(&s);
                         s.log("calendar_day_rolled");
                     }
+                    // While calendar surfaces stay open, re-hit the TTL cache (~every 15 min).
+                    s.weather_tick_counter = s.weather_tick_counter.wrapping_add(1);
+                    let visible = s.popup.is_some() || s.desktop.is_some();
+                    s.config.weather_enabled
+                        && visible
+                        && (s.weather_by_date.is_empty() || s.weather_tick_counter % 30 == 0)
+                };
+                if refresh_weather {
+                    Self::refresh_weather_async(state);
                 }
                 let (taskbar_on, custom_clock, formats) = {
                     let s = state.lock();
@@ -360,6 +375,7 @@ impl App {
             let mut s = state.lock();
             // City/coords change must drop stale forecast from previous city.
             s.weather_by_date.clear();
+            s.weather_temps.clear();
             weather::clear_cache();
             if let Some(p) = s.popup.as_ref() {
                 let _ = PopupWindow::apply_pin_style(p.hwnd(), s.config.calendar_pinned);
@@ -427,8 +443,13 @@ impl App {
             return;
         }
         if pending.ok {
+            let n_icons = pending.map.len();
+            let n_temps = pending.temps.len();
             s.weather_by_date = pending.map;
-            s.log("weather_forecast_applied");
+            s.weather_temps = pending.temps;
+            s.log(format!(
+                "weather_forecast_applied days={n_icons} temps={n_temps}"
+            ));
             Self::repaint_all(&s);
         } else {
             s.log(pending.message);
@@ -445,8 +466,9 @@ impl App {
             let mut s = state.lock();
             if !s.config.weather_enabled || (s.config.weather_lat == 0.0 && s.config.weather_lon == 0.0)
             {
-                if !s.weather_by_date.is_empty() {
+                if !s.weather_by_date.is_empty() || !s.weather_temps.is_empty() {
                     s.weather_by_date.clear();
+                    s.weather_temps.clear();
                     Self::repaint_all(&s);
                 }
                 s.weather_generation = s.weather_generation.wrapping_add(1);
@@ -470,20 +492,22 @@ impl App {
         let host_raw = host.map(|h| h.0 as isize).unwrap_or(0);
         // Prefer host from OpenSettings/Apply path when available; else resolve via FindWindow.
         thread::spawn(move || {
-            let result = weather::fetch_icon_map(lat, lon, from, to);
+            let result = weather::fetch_forecast_bundle(lat, lon, from, to);
             if WEATHER_JOB.load(Ordering::SeqCst) != job {
                 return;
             }
             let pending = match result {
-                Ok(map) => PendingWeather {
+                Ok(bundle) => PendingWeather {
                     generation: gen,
-                    map,
+                    map: bundle.icons,
+                    temps: bundle.temps,
                     ok: true,
                     message: String::new(),
                 },
                 Err(e) => PendingWeather {
                     generation: gen,
                     map: HashMap::new(),
+                    temps: HashMap::new(),
                     ok: false,
                     message: format!("weather_fetch_failed_keep_cache: {e}"),
                 },

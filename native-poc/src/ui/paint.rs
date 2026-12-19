@@ -21,7 +21,7 @@ const HEADER_GAP: f32 = 16.0;
 const NAV_H: f32 = 28.0;
 const NAV_GAP: f32 = 8.0;
 const WEEK_H: f32 = 28.0;
-const FOOTER_H: f32 = 156.0;
+const FOOTER_H: f32 = 168.0;
 const BTN: f32 = 28.0;
 const BTN_GAP: f32 = 8.0;
 const CELL_CIRCLE: f32 = 40.0;
@@ -146,6 +146,8 @@ pub struct PaintView<'a> {
     pub now_ms: u64,
     pub dual_anim: DualEventAnim,
     pub weather: Option<&'a HashMap<NaiveDate, WeatherIcon>>,
+    /// Real Open-Meteo max/min for the selected day; None when weather off or no data.
+    pub selected_temp: Option<(f64, f64)>,
 }
 
 pub unsafe fn paint_month(
@@ -475,8 +477,19 @@ pub unsafe fn paint_month(
             )?;
         }
 
+        // Multi-event mark: bottom-center, clear of badge (TR) and weather (TL).
+        if cell.events.len() > 1 {
+            let mark_brush = if cell.is_today {
+                &brush_on_accent
+            } else {
+                &brush_accent
+            };
+            fill_circle(rt, cx, cy + radius - 5.0, 2.2, mark_brush);
+        }
+
         if let Some(map) = view.weather {
             if let Some(icon) = map.get(&cell.date) {
+                // Top-left of the circle — keep clear of day number / badge / dual-event mark.
                 draw_weather_icon(rt, *icon, cx - radius + 7.0, cy - radius + 7.0, 8.0, view.dark)?;
             }
         }
@@ -763,13 +776,9 @@ fn cell_caption(
     _model: &MonthModel,
 ) -> String {
     if cell.is_selected && cell.events.len() >= 2 {
+        // Cell stays compact (display_text / short fade). Full dual names live in the footer.
         if view.reduce_motion {
-            return cell
-                .events
-                .iter()
-                .map(|e| e.name.as_str())
-                .collect::<Vec<_>>()
-                .join("·");
+            return cell.display_text.clone();
         }
         let names: Vec<&str> = cell.events.iter().map(|e| e.name.as_str()).collect();
         if view.dual_anim.active && !view.dual_anim.finished(view.now_ms) {
@@ -875,6 +884,13 @@ unsafe fn paint_footer(
             draw_clock_icon(rt, x + 8.0, y + 10.0, brush_sec);
             let line = format!("距离 {} {} 还有 {} 天", cd.date, cd.name, cd.days);
             draw_text(rt, dwrite, &line, yi_fmt, brush_sec, x + 22.0, y, w - 22.0, 20.0)?;
+            y += 22.0;
+        }
+    }
+    if let Some((tmax, tmin)) = view.selected_temp {
+        if tmax.is_finite() && tmin.is_finite() {
+            let line = format!("气温 {tmax:.0}° / {tmin:.0}°");
+            draw_text(rt, dwrite, &line, yi_fmt, brush_sec, x, y, w, 18.0)?;
         }
     }
     Ok(())

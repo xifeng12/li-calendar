@@ -203,6 +203,7 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
                     now_ms: 0,
                     dual_anim: Default::default(),
                     weather: Some(&snap.2),
+                    selected_temp: None,
                 };
                 let _ = paint::paint_month(&ctx.d2d, &snap.0, dip_w, dip_h, &view);
             }

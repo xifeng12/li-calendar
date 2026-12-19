@@ -1,0 +1,221 @@
+{
+  "generatedAt": "2026-12-19T09:11:52.838211+08:00",
+  "exe_sha256": "AB89393215447368FED5A7D1FB2BE1686CE374A9BD39CF41C7B5C9096759FC20",
+  "baseline": {
+    "tray": {
+      "pb": 285.43,
+      "pws": 210.31
+    },
+    "desktop": {
+      "pb": 290.02,
+      "pws": 202.08
+    }
+  },
+  "rounds": {
+    "weather_off_tray": {
+      "pb": 2.84,
+      "pws": 1.97
+    },
+    "weather_off_desktop": {
+      "pb": 62.28,
+      "pws": 45.71
+    },
+    "weather_on_tray": {
+      "pb": 3.11,
+      "pws": 2.23
+    },
+    "weather_on_desktop": {
+      "pb": 64.32,
+      "pws": 47.57
+    }
+  },
+  "drops": {
+    "weather_off_tray": {
+      "pb_drop_pct": 99.01,
+      "pws_drop_pct": 99.06
+    },
+    "weather_off_desktop": {
+      "pb_drop_pct": 78.53,
+      "pws_drop_pct": 77.38
+    },
+    "weather_on_tray": {
+      "pb_drop_pct": 98.91,
+      "pws_drop_pct": 98.94
+    },
+    "weather_on_desktop": {
+      "pb_drop_pct": 77.82,
+      "pws_drop_pct": 76.46
+    }
+  },
+  "rows": [
+    {
+      "label": "r1_woff_tray",
+      "weather_on": false,
+      "desktop": false,
+      "round": 1,
+      "cold_start_ms": 2004.7,
+      "pb_mb": 40.58,
+      "pws_mb": 25.41,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r1_woff_tray.jsonl"
+    },
+    {
+      "label": "r1_woff_desk",
+      "weather_on": false,
+      "desktop": true,
+      "round": 1,
+      "cold_start_ms": 2004.1,
+      "pb_mb": 62.29,
+      "pws_mb": 45.74,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r1_woff_desk.jsonl"
+    },
+    {
+      "label": "r1_won_tray",
+      "weather_on": true,
+      "desktop": false,
+      "round": 1,
+      "cold_start_ms": 2003.8,
+      "pb_mb": 41.31,
+      "pws_mb": 26.05,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r1_won_tray.jsonl"
+    },
+    {
+      "label": "r1_won_desk",
+      "weather_on": true,
+      "desktop": true,
+      "round": 1,
+      "cold_start_ms": 2003.2,
+      "pb_mb": 64.31,
+      "pws_mb": 47.62,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r1_won_desk.jsonl"
+    },
+    {
+      "label": "r2_woff_tray",
+      "weather_on": false,
+      "desktop": false,
+      "round": 2,
+      "cold_start_ms": 2006.7,
+      "pb_mb": 40.53,
+      "pws_mb": 25.52,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r2_woff_tray.jsonl"
+    },
+    {
+      "label": "r2_woff_desk",
+      "weather_on": false,
+      "desktop": true,
+      "round": 2,
+      "cold_start_ms": 2006.7,
+      "pb_mb": 62.3,
+      "pws_mb": 45.71,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r2_woff_desk.jsonl"
+    },
+    {
+      "label": "r2_won_tray",
+      "weather_on": true,
+      "desktop": false,
+      "round": 2,
+      "cold_start_ms": 2005.8,
+      "pb_mb": 41.45,
+      "pws_mb": 26.2,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r2_won_tray.jsonl"
+    },
+    {
+      "label": "r2_won_desk",
+      "weather_on": true,
+      "desktop": true,
+      "round": 2,
+      "cold_start_ms": 2007.6,
+      "pb_mb": 64.29,
+      "pws_mb": 47.45,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r2_won_desk.jsonl"
+    },
+    {
+      "label": "r3_woff_tray",
+      "weather_on": false,
+      "desktop": false,
+      "round": 3,
+      "cold_start_ms": 2004.1,
+      "pb_mb": 40.53,
+      "pws_mb": 25.32,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r3_woff_tray.jsonl"
+    },
+    {
+      "label": "r3_woff_desk",
+      "weather_on": false,
+      "desktop": true,
+      "round": 3,
+      "cold_start_ms": 2005.8,
+      "pb_mb": 62.25,
+      "pws_mb": 45.67,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r3_woff_desk.jsonl"
+    },
+    {
+      "label": "r3_won_tray",
+      "weather_on": true,
+      "desktop": false,
+      "round": 3,
+      "cold_start_ms": 2005.8,
+      "pb_mb": 41.33,
+      "pws_mb": 26.15,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r3_won_tray.jsonl"
+    },
+    {
+      "label": "r3_won_desk",
+      "weather_on": true,
+      "desktop": true,
+      "round": 3,
+      "cold_start_ms": 2003.2,
+      "pb_mb": 64.36,
+      "pws_mb": 47.64,
+      "jsonl": "F:\\github\\rili\\issue5-native-phase2-evidence\\samples\\final\\r3_won_desk.jsonl"
+    }
+  ],
+  "lifecycle": {
+    "cold_start_ms": 2004.1,
+    "hot_show_ms": 501.0,
+    "open_close_20_ms": 2417.1,
+    "hide_30s_pb_mb": 11.67,
+    "hide_30s_pws_mb": 10.21,
+    "cpu_seconds_approx": "0.53125",
+    "process_count_after_exit": 0,
+    "note": "5min hide abbreviated: 30s hide sample recorded; full 5min not blocking this pass"
+  },
+  "tray_idle_rows": [
+    {
+      "label": "r1_woff_tray_idle",
+      "weather_on": false,
+      "pb_mb": 3.17,
+      "pws_mb": 2.0
+    },
+    {
+      "label": "r1_won_tray_idle",
+      "weather_on": true,
+      "pb_mb": 3.34,
+      "pws_mb": 2.21
+    },
+    {
+      "label": "r2_woff_tray_idle",
+      "weather_on": false,
+      "pb_mb": 2.62,
+      "pws_mb": 1.87
+    },
+    {
+      "label": "r2_won_tray_idle",
+      "weather_on": true,
+      "pb_mb": 3.21,
+      "pws_mb": 2.26
+    },
+    {
+      "label": "r3_woff_tray_idle",
+      "weather_on": false,
+      "pb_mb": 2.73,
+      "pws_mb": 2.05
+    },
+    {
+      "label": "r3_won_tray_idle",
+      "weather_on": true,
+      "pb_mb": 2.79,
+      "pws_mb": 2.21
+    }
+  ],
+  "note_tray": "tray figures are tray-idle (no popup); desktop figures keep GPU desktop/popup sampling from primary matrix"
+}

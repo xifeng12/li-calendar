@@ -14,6 +14,14 @@ struct CachedRange {
     fetched: Instant,
     city_key: String,
     map: HashMap<NaiveDate, WeatherIcon>,
+    temps: HashMap<NaiveDate, (f64, f64)>,
+}
+
+/// Icon map plus optional daily max/min °C from the same Open-Meteo response.
+#[derive(Debug, Clone, Default)]
+pub struct ForecastBundle {
+    pub icons: HashMap<NaiveDate, WeatherIcon>,
+    pub temps: HashMap<NaiveDate, (f64, f64)>,
 }
 
 const CACHE_TTL: StdDuration = StdDuration::from_secs(45 * 60);
@@ -153,6 +161,16 @@ pub fn fetch_icon_map(
     from: NaiveDate,
     to: NaiveDate,
 ) -> Result<HashMap<NaiveDate, WeatherIcon>, WeatherError> {
+    Ok(fetch_forecast_bundle(lat, lon, from, to)?.icons)
+}
+
+/// Icons + real max/min temperatures for an inclusive span (TTL cache shared with icons).
+pub fn fetch_forecast_bundle(
+    lat: f64,
+    lon: f64,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<ForecastBundle, WeatherError> {
     if lat == 0.0 && lon == 0.0 {
         return Err(WeatherError::NotFound);
     }
@@ -170,7 +188,10 @@ pub fn fetch_icon_map(
         let guard = FORECAST_CACHE.lock();
         if let Some(entry) = guard.get(&cache_key) {
             if entry.fetched.elapsed() < CACHE_TTL && entry.city_key == city_key {
-                return Ok(entry.map.clone());
+                return Ok(ForecastBundle {
+                    icons: entry.map.clone(),
+                    temps: entry.temps.clone(),
+                });
             }
         }
     }
@@ -192,8 +213,11 @@ pub fn fetch_icon_map(
     let parsed: RangeForecastResponse =
         serde_json::from_str(&body).map_err(|e| WeatherError::Parse(e.to_string()))?;
     let times = parsed.daily.time.unwrap_or_default();
-    let codes = parsed.daily.weather_code;
+    let codes = parsed.daily.weather_code.unwrap_or_default();
+    let tmax = parsed.daily.temperature_2m_max.unwrap_or_default();
+    let tmin = parsed.daily.temperature_2m_min.unwrap_or_default();
     let mut map = HashMap::new();
+    let mut temps = HashMap::new();
     for (i, t) in times.iter().enumerate() {
         let Ok(date) = NaiveDate::parse_from_str(t, "%Y-%m-%d") else {
             continue;
@@ -203,6 +227,9 @@ pub fn fetch_icon_map(
         }
         let code = codes.get(i).copied().unwrap_or(255);
         map.insert(date, weather_code_to_icon(code));
+        if let (Some(mx), Some(mn)) = (tmax.get(i).copied(), tmin.get(i).copied()) {
+            temps.insert(date, (mx, mn));
+        }
     }
     FORECAST_CACHE.lock().insert(
         cache_key,
@@ -210,21 +237,26 @@ pub fn fetch_icon_map(
             fetched: Instant::now(),
             city_key,
             map: map.clone(),
+            temps: temps.clone(),
         },
     );
-    Ok(map)
+    Ok(ForecastBundle {
+        icons: map,
+        temps,
+    })
 }
 
 /// Single-day forecast helper (uses shared range cache when possible).
 pub fn fetch_forecast(lat: f64, lon: f64, for_date: NaiveDate) -> Result<ForecastDay, WeatherError> {
-    let map = fetch_icon_map(lat, lon, for_date, for_date)?;
-    let icon = *map.get(&for_date).ok_or(WeatherError::OutOfRange)?;
+    let bundle = fetch_forecast_bundle(lat, lon, for_date, for_date)?;
+    let icon = *bundle.icons.get(&for_date).ok_or(WeatherError::OutOfRange)?;
+    let (tmax, tmin) = bundle.temps.get(&for_date).copied().unwrap_or((f64::NAN, f64::NAN));
     Ok(ForecastDay {
         date: for_date,
         weather_code: 0,
         icon,
-        temperature_max_c: 0.0,
-        temperature_min_c: 0.0,
+        temperature_max_c: tmax,
+        temperature_min_c: tmin,
     })
 }
 
@@ -262,7 +294,9 @@ struct RangeForecastResponse {
 #[derive(Deserialize)]
 struct RangeDaily {
     time: Option<Vec<String>>,
-    weather_code: Vec<u16>,
+    weather_code: Option<Vec<u16>>,
+    temperature_2m_max: Option<Vec<f64>>,
+    temperature_2m_min: Option<Vec<f64>>,
 }
 
 #[cfg(test)]

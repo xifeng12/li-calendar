@@ -1,25 +1,26 @@
 {
-  "generatedAt": "2026-12-18T23:03:30+08:00",
+  "generatedAt": "2026-12-19T09:15:00+08:00",
+  "exe_sha256": "AB89393215447368FED5A7D1FB2BE1686CE374A9BD39CF41C7B5C9096759FC20",
   "baseline_tray": { "pb": 285.43, "pws": 210.31 },
   "baseline_desktop": { "pb": 290.02, "pws": 202.08 },
   "rounds": {
-    "weather_off_tray_mean": { "pb": 2.78, "pws": 2.16 },
-    "weather_off_desktop_mean": { "pb": 38.03, "pws": 23.02 },
-    "weather_on_tray_mean": { "pb": 2.85, "pws": 2.21 },
-    "weather_on_desktop_mean": { "pb": 38.4, "pws": 23.36 }
+    "weather_off_tray_mean": { "pb": 2.84, "pws": 1.97 },
+    "weather_off_desktop_mean": { "pb": 62.28, "pws": 45.71 },
+    "weather_on_tray_mean": { "pb": 3.11, "pws": 2.23 },
+    "weather_on_desktop_mean": { "pb": 64.32, "pws": 47.57 }
   },
   "drops_weather_off": {
-    "tray_pb_drop": 99.03,
-    "tray_pws_drop": 98.97,
-    "desk_pb_drop": 86.89,
-    "desk_pws_drop": 88.61
+    "tray_pb_drop": 99.01,
+    "tray_pws_drop": 99.06,
+    "desk_pb_drop": 78.53,
+    "desk_pws_drop": 77.38
   },
   "drops_weather_on": {
-    "tray_pb_drop": 99.0,
-    "tray_pws_drop": 98.95,
-    "desk_pb_drop": 86.76,
-    "desk_pws_drop": 88.44
+    "tray_pb_drop": 98.91,
+    "tray_pws_drop": 98.94,
+    "desk_pb_drop": 77.82,
+    "desk_pws_drop": 76.46
   },
-  "source": "F:/github/rili/issue5-native-phase2-evidence/samples/ROUNDS-SUMMARY.json",
-  "nav_smoke": "samples/nav-smoke-fix2.txt (month_next/prev x6 + go_today, process stayed responsive)"
+  "source": "final/ROUNDS-SUMMARY-final.json",
+  "note": "tray = tray-idle; desktop = desktop surface painted; weather-on used Beijing coords with applied forecast"
 }

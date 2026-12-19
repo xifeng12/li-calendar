@@ -5,11 +5,15 @@ use crate::host::{Host, HostCommand};
 use crate::weather;
 use parking_lot::Mutex;
 use std::sync::Arc;
+use std::thread;
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::HBRUSH;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
+
+/// Posted after async geocode finishes (WPARAM=1 success / 0 fail, LPARAM=*mut String message).
+const WM_GEOCODE_DONE: u32 = WM_APP + 55;
 
 const CLASS: PCWSTR = w!("LiCalendarNativeSettings");
 
@@ -127,6 +131,16 @@ struct SettingsCtx {
     state: Arc<Mutex<SharedState>>,
     host: HWND,
 }
+
+struct PendingGeocode {
+    city: String,
+    lat: f64,
+    lon: f64,
+    message: String,
+}
+
+static PENDING_GEOCODE: once_cell::sync::Lazy<Mutex<Option<PendingGeocode>>> =
+    once_cell::sync::Lazy::new(|| Mutex::new(None));
 
 unsafe fn menu_id(id: i32) -> HMENU {
     HMENU(id as usize as *mut std::ffi::c_void)
@@ -364,24 +378,55 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                 IDC_GEOCODE => {
                     if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_CITY) {
                         let name = get_edit_text(edit);
-                        match weather::geocode(&name) {
-                            Ok(list) if !list.is_empty() => {
-                                let hit = &list[0];
-                                let mut s = ctx.state.lock();
-                                s.config.weather_city = hit.name.clone();
-                                s.config.weather_lat = hit.latitude;
-                                s.config.weather_lon = hit.longitude;
-                                s.weather_by_date.clear();
-                                weather::clear_cache();
-                                save_config_file(&s.config);
-                                let msg = format!(
-                                    "已定位: {} ({:.2}, {:.2})",
-                                    hit.name, hit.latitude, hit.longitude
-                                );
-                                show_info(hwnd, &msg);
+                        if name.trim().is_empty() {
+                            show_info(hwnd, "请输入城市名");
+                        } else {
+                            // Keep UI responsive — geocode off the settings thread.
+                            if let Ok(btn) = GetDlgItem(Some(hwnd), IDC_GEOCODE) {
+                                set_edit_text(btn, "定位中…");
                             }
-                            Ok(_) => show_info(hwnd, "未找到城市"),
-                            Err(e) => show_info(hwnd, &format!("Geocode 失败: {e}")),
+                            let hwnd_raw = hwnd.0 as isize;
+                            thread::spawn(move || {
+                                let (ok, msg, hit) = match weather::geocode(&name) {
+                                    Ok(list) if !list.is_empty() => {
+                                        let h = &list[0];
+                                        (
+                                            true,
+                                            format!(
+                                                "已定位: {} ({:.2}, {:.2})",
+                                                h.name, h.latitude, h.longitude
+                                            ),
+                                            Some((h.name.clone(), h.latitude, h.longitude)),
+                                        )
+                                    }
+                                    Ok(_) => (false, "未找到城市".into(), None),
+                                    Err(e) => (false, format!("Geocode 失败: {e}"), None),
+                                };
+                                if let Some((city, lat, lon)) = hit {
+                                    // Persist via host state looked up by settings HWND user data
+                                    // is unavailable on this thread — stash in a pending slot.
+                                    *PENDING_GEOCODE.lock() = Some(PendingGeocode {
+                                        city,
+                                        lat,
+                                        lon,
+                                        message: msg.clone(),
+                                    });
+                                } else {
+                                    *PENDING_GEOCODE.lock() = Some(PendingGeocode {
+                                        city: String::new(),
+                                        lat: 0.0,
+                                        lon: 0.0,
+                                        message: msg.clone(),
+                                    });
+                                }
+                                let target = HWND(hwnd_raw as *mut _);
+                                let _ = PostMessageW(
+                                    Some(target),
+                                    WM_GEOCODE_DONE,
+                                    WPARAM(if ok { 1 } else { 0 }),
+                                    LPARAM(0),
+                                );
+                            });
                         }
                     }
                 }
@@ -404,8 +449,27 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                     cfg.weather_enabled = chk(hwnd, IDC_WEATHER);
                     cfg.reduce_motion = chk(hwnd, IDC_REDUCE_MOTION);
                     cfg.autostart = chk(hwnd, IDC_AUTOSTART);
-                    if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_CITY) {
-                        cfg.weather_city = get_edit_text(edit);
+                    let edit_city = if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_CITY) {
+                        get_edit_text(edit)
+                    } else {
+                        cfg.weather_city.clone()
+                    };
+                    // Name/coords must stay consistent: typed name without a matching geocode
+                    // clears stale coordinates instead of keeping the previous city lat/lon.
+                    if edit_city.trim() != cfg.weather_city.trim() {
+                        cfg.weather_city = edit_city.trim().to_string();
+                        cfg.weather_lat = 0.0;
+                        cfg.weather_lon = 0.0;
+                    } else {
+                        cfg.weather_city = edit_city.trim().to_string();
+                    }
+                    if cfg.weather_enabled
+                        && !cfg.weather_city.is_empty()
+                        && cfg.weather_lat == 0.0
+                        && cfg.weather_lon == 0.0
+                    {
+                        show_info(hwnd, "天气已开启但城市未定位，请先点「解析坐标」再保存");
+                        return LRESULT(0);
                     }
                     if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_TIME_FMT) {
                         let t = get_edit_text(edit);
@@ -432,6 +496,7 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                             || s.config.weather_city != cfg.weather_city;
                         if city_changed || !cfg.weather_enabled {
                             s.weather_by_date.clear();
+                            s.weather_temps.clear();
                             weather::clear_cache();
                         }
                         s.config = cfg.clone();
@@ -445,6 +510,30 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                     let _ = DestroyWindow(hwnd);
                 }
                 _ => {}
+            }
+            LRESULT(0)
+        }
+        WM_GEOCODE_DONE => {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut SettingsCtx;
+            if let Ok(btn) = GetDlgItem(Some(hwnd), IDC_GEOCODE) {
+                set_edit_text(btn, "解析坐标");
+            }
+            let pending = PENDING_GEOCODE.lock().take();
+            if let Some(p) = pending {
+                if wp.0 != 0 && !p.city.is_empty() && !ptr.is_null() {
+                    let mut s = (*ptr).state.lock();
+                    s.config.weather_city = p.city.clone();
+                    s.config.weather_lat = p.lat;
+                    s.config.weather_lon = p.lon;
+                    s.weather_by_date.clear();
+                    s.weather_temps.clear();
+                    weather::clear_cache();
+                    save_config_file(&s.config);
+                    if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_CITY) {
+                        set_edit_text(edit, &p.city);
+                    }
+                }
+                show_info(hwnd, &p.message);
             }
             LRESULT(0)
         }

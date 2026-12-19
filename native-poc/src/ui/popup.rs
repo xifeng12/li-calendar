@@ -334,9 +334,12 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                         s.weather_by_date.clone(),
                         s.dual_anim,
                         s.config.calendar_pinned,
+                        s.selected,
+                        s.weather_temps.clone(),
                     )
                 };
                 let (dip_w, dip_h) = ctx.d2d.dip_size(pw as f32, ph as f32);
+                let selected_temp = snap.11.get(&snap.10).copied();
                 let view = PaintView {
                     dark: snap.1,
                     interactive: true,
@@ -350,6 +353,7 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                     now_ms: GetTickCount64(),
                     dual_anim: snap.8,
                     weather: Some(&snap.7),
+                    selected_temp,
                 };
                 if let Err(e) = paint::paint_month(&ctx.d2d, &snap.0, dip_w, dip_h, &view) {
                     eprintln!("popup paint_month failed: {e:?} dip={dip_w}x{dip_h} px={pw}x{ph}");
