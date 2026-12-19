@@ -383,6 +383,8 @@ pub unsafe fn paint_month(
         let mut cx = slot_x + layout.cell_w * 0.5;
         let mut cy = slot_y + layout.cell_h * 0.5;
         let mut radius = (CELL_CIRCLE * 0.5).min(layout.cell_w * 0.5 - 1.0).min(layout.cell_h * 0.5 - 1.0);
+        // Keep the original text measure even when the compact desktop ring shrinks.
+        let text_radius = radius;
         if let Some(icon) = weather {
             // Reserve the slot corner, leaving room at right for the badge and below for marks.
             let dual = cell.events.len() > 1;
@@ -426,9 +428,9 @@ pub unsafe fn paint_month(
             &cell.day.to_string(),
             &day_fmt,
             day_brush,
-            cx - radius,
+            cx - text_radius,
             cy - 14.0,
-            radius * 2.0,
+            text_radius * 2.0,
             16.0,
         )?;
 
@@ -457,9 +459,9 @@ pub unsafe fn paint_month(
                 &cap_text,
                 fmt,
                 &cap_brush,
-                cx - radius,
+                cx - text_radius,
                 cap_y,
-                radius * 2.0,
+                text_radius * 2.0,
                 14.0,
             )?;
         }
