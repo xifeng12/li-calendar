@@ -2,7 +2,7 @@
 name = "li-calendar-native"
 version = "0.1.0"
 edition = "2021"
-description = "Issue #3 phase-1 native Windows PoC (Win32 host + Direct2D calendar)"
+description = "Windows native calendar (Win32 host + Direct2D)"
 publish = false
 
 [lib]

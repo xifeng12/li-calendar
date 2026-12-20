@@ -21,7 +21,7 @@ const FORMAT_KEY_NAMES: [PCWSTR; 5] = [
     w!("sLongDate"),
 ];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
 struct FormatSnapshot {
     /// Parallel to FORMAT_KEY_NAMES; None means the value was missing before we wrote.
     values: [Option<String>; 5],
@@ -130,11 +130,46 @@ fn find_clock_hwnd() -> Option<HWND> {
 }
 
 /// Snapshot + write custom clock format strings (Windows intl tokens, not live time).
+fn recovery_path() -> Result<std::path::PathBuf> {
+    let base = std::env::var_os("LOCALAPPDATA").ok_or_else(|| win32_err("LOCALAPPDATA missing"))?;
+    Ok(std::path::PathBuf::from(base).join("li-calendar-native").join("clock-original.json"))
+}
+
+fn persist_original(snap: &FormatSnapshot) -> Result<()> {
+    use std::io::Write;
+    let path = recovery_path()?;
+    std::fs::create_dir_all(path.parent().unwrap())?;
+    let bytes = serde_json::to_vec(snap).map_err(|_| win32_err("invalid clock snapshot"))?;
+    // Never overwrite a pending recovery, and never change HKCU before the flush.
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
+    if let Err(error) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
+        drop(file);
+        let _ = std::fs::remove_file(path);
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+pub fn recover_on_startup() -> Result<()> {
+    let path = recovery_path()?;
+    if !path.try_exists()? {
+        return Ok(());
+    }
+    let snap: FormatSnapshot = serde_json::from_slice(&std::fs::read(path)?)
+        .map_err(|_| win32_err("invalid clock recovery file"))?;
+    if !snap.key_opened || snap.values.iter().all(Option::is_none) {
+        return Err(win32_err("empty clock recovery file"));
+    }
+    *SAVED_FORMATS.write() = Some(snap);
+    restore_system_clock()
+}
+
 pub fn apply_custom_clock_text(time_format: &str, date_format: &str) -> Result<()> {
     {
         let mut saved = SAVED_FORMATS.write();
         if saved.is_none() {
             let snap = try_read_all_formats()?;
+            persist_original(&snap)?;
             *saved = Some(snap);
         }
     }
@@ -149,6 +184,10 @@ pub fn restore_system_clock() -> Result<()> {
         return Ok(());
     };
     write_snapshot(snap)?;
+    if try_read_all_formats()? != *snap {
+        return Err(win32_err("clock restore verification failed"));
+    }
+    std::fs::remove_file(recovery_path()?)?;
     *saved = None;
     drop(saved);
     invalidate_clock();
@@ -184,14 +223,10 @@ fn try_read_all_formats() -> Result<FormatSnapshot> {
                 "RegOpenKeyExW International failed; refusing to modify clock registry",
             ));
         }
-        let values = [
-            read_sz_opt(key, FORMAT_KEY_NAMES[0]),
-            read_sz_opt(key, FORMAT_KEY_NAMES[1]),
-            read_sz_opt(key, FORMAT_KEY_NAMES[2]),
-            read_sz_opt(key, FORMAT_KEY_NAMES[3]),
-            read_sz_opt(key, FORMAT_KEY_NAMES[4]),
-        ];
+        let values = FORMAT_KEY_NAMES.map(|name| read_sz_opt(key, name));
         let _ = RegCloseKey(key);
+        let [a,b,c,d,e] = values;
+        let values = [a?, b?, c?, d?, e?];
         // At least one format key should exist on a normal Windows install.
         if values.iter().all(|v| v.is_none()) {
             return Err(win32_err(
@@ -202,6 +237,14 @@ fn try_read_all_formats() -> Result<FormatSnapshot> {
             values,
             key_opened: true,
         })
+    }
+}
+
+struct ClockKey(HKEY);
+
+impl Drop for ClockKey {
+    fn drop(&mut self) {
+        unsafe { let _ = RegCloseKey(self.0); }
     }
 }
 
@@ -219,6 +262,7 @@ fn write_custom_formats(time_format: &str, date_format: &str) -> Result<()> {
         {
             return Err(win32_err("RegOpenKeyExW International KEY_ALL_ACCESS failed"));
         }
+        let _guard = ClockKey(key);
         let tw = HSTRING::from(time_format);
         set_sz(key, FORMAT_KEY_NAMES[0], &tw)?;
         set_sz(key, FORMAT_KEY_NAMES[1], &tw)?;
@@ -227,10 +271,8 @@ fn write_custom_formats(time_format: &str, date_format: &str) -> Result<()> {
         set_sz(key, FORMAT_KEY_NAMES[3], &dw)?;
         set_sz(key, FORMAT_KEY_NAMES[4], &dw)?;
         if RegFlushKey(key).is_err() {
-            let _ = RegCloseKey(key);
             return Err(win32_err("RegFlushKey failed after custom clock write"));
         }
-        let _ = RegCloseKey(key);
         Ok(())
     }
 }
@@ -254,6 +296,7 @@ fn write_snapshot(snap: &FormatSnapshot) -> Result<()> {
         {
             return Err(win32_err("RegOpenKeyExW failed during clock restore"));
         }
+        let _guard = ClockKey(key);
         for (i, name) in FORMAT_KEY_NAMES.iter().enumerate() {
             match &snap.values[i] {
                 Some(v) => {
@@ -262,28 +305,35 @@ fn write_snapshot(snap: &FormatSnapshot) -> Result<()> {
                 }
                 None => {
                     // Missing before → delete if present; ignore NOT_FOUND.
-                    let _ = RegDeleteValueW(key, *name);
+                    let status = RegDeleteValueW(key, *name);
+                    if status != ERROR_FILE_NOT_FOUND {
+                        status.ok()?;
+                    }
                 }
             }
         }
         if RegFlushKey(key).is_err() {
-            let _ = RegCloseKey(key);
             return Err(win32_err("RegFlushKey failed during clock restore"));
         }
-        let _ = RegCloseKey(key);
         Ok(())
     }
 }
 
-unsafe fn read_sz_opt(key: HKEY, name: PCWSTR) -> Option<String> {
+unsafe fn read_sz_opt(key: HKEY, name: PCWSTR) -> Result<Option<String>> {
     let mut data = [0u16; 256];
     let mut len = (data.len() * 2) as u32;
-    if RegQueryValueExW(key, name, None, None, Some(data.as_mut_ptr() as *mut u8), Some(&mut len)).is_ok() {
-        let n = (len as usize / 2).saturating_sub(1);
-        Some(String::from_utf16_lossy(&data[..n]))
-    } else {
-        None
+    let mut kind = REG_VALUE_TYPE::default();
+    let status = RegQueryValueExW(key, name, None, Some(&mut kind), Some(data.as_mut_ptr().cast()), Some(&mut len));
+    if status == ERROR_FILE_NOT_FOUND {
+        return Ok(None);
     }
+    status.ok()?;
+    if kind != REG_SZ || len % 2 != 0 {
+        return Err(win32_err("invalid clock format type"));
+    }
+    let units = &data[..len as usize / 2];
+    Ok(Some(String::from_utf16(units.strip_suffix(&[0]).unwrap_or(units))
+        .map_err(|_| win32_err("invalid clock format text"))?))
 }
 
 unsafe fn set_sz(key: HKEY, name: PCWSTR, value: &HSTRING) -> Result<()> {

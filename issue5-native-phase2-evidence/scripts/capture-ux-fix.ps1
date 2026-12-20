@@ -6,6 +6,8 @@
 #>
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$env:APPDATA = Join-Path $root 'builds\ux-test-config'
+$env:LI_CALENDAR_TEST_MODE = '1'
 $exe = Join-Path $root 'builds\li-calendar-native.exe'
 $outDir = Join-Path $root 'final'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
@@ -115,9 +117,11 @@ function Write-Config([hashtable]$extra) {
   [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding $false))
 }
 
-function Kill-Native {
-  Get-Process -Name 'li-calendar-native' -ErrorAction SilentlyContinue | Stop-Process -Force
-  Start-Sleep -Milliseconds 400
+function Stop-TestCalendar {
+  if (!$st.Proc.HasExited) {
+    [CapUx]::Cmd($st.Host, 8, 0)
+    if (!$st.Proc.WaitForExit(6000)) { throw 'Test instance did not exit' }
+  }
 }
 
 function Start-Native {
@@ -126,7 +130,6 @@ function Start-Native {
   for ($i = 0; $i -lt 40; $i++) {
     Start-Sleep -Milliseconds 150
     $hostHwnd = [CapUx]::FindByClass([uint32]$p.Id, 'LiCalendarNativeHost')
-    if ($hostHwnd -eq [IntPtr]::Zero) { $hostHwnd = [CapUx]::FindHost() }
     if ($hostHwnd -ne [IntPtr]::Zero) { break }
     if ($p.HasExited) { throw "native exited early code=$($p.ExitCode)" }
   }
@@ -157,7 +160,7 @@ function Select-Day($hostHwnd, [datetime]$d) {
 $hashes = @{}
 
 # --- dual anim frames ---
-Kill-Native
+if (Get-Process li-calendar-native -ErrorAction SilentlyContinue) {throw 'Existing calendar instance'}
 Write-Config @{ reduce_motion = $false; weather_enabled = $false }
 $st = Start-Native
 $popup = Ensure-Popup $st.Host $st.Proc.Id
@@ -182,7 +185,7 @@ Start-Sleep -Milliseconds 250
 Start-Sleep -Milliseconds 200
 $settled = Join-Path $outDir 'dual-1224-settled.png'
 [CapUx]::Capture($popup, $settled)
-Kill-Native
+Stop-TestCalendar
 
 # --- reduce motion ---
 Write-Config @{ reduce_motion = $true; weather_enabled = $false }
@@ -192,7 +195,7 @@ Select-Day $st.Host ([datetime]'2026-12-24')
 Start-Sleep -Milliseconds 200
 $rm = Join-Path $outDir 'dual-1224-reduce-motion.png'
 [CapUx]::Capture($popup, $rm)
-Kill-Native
+Stop-TestCalendar
 
 # --- weather ---
 Write-Config @{
@@ -209,7 +212,7 @@ Select-Day $st.Host ([datetime]'2026-12-24')
 Start-Sleep -Seconds 3.5
 $wx = Join-Path $outDir 'weather-on-1224.png'
 [CapUx]::Capture($popup, $wx)
-Kill-Native
+Stop-TestCalendar
 
 foreach ($p in (@($framePaths) + @($settled, $rm, $wx))) {
   if (Test-Path $p) {

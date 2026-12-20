@@ -155,8 +155,14 @@ pub struct App;
 
 impl App {
     pub fn run() -> windows::core::Result<()> {
+        if let Err(error) = taskbar::recover_on_startup() {
+            taskbar::report_restore_failure(&error);
+            return Err(error);
+        }
         let config = load_config();
-        autostart::sync_autostart(config.autostart);
+        if !std::env::args_os().any(|arg| arg == "--autostart") || !config.autostart {
+            autostart::sync_autostart(config.autostart);
+        }
         let today = Local::now().date_naive();
         let panel = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap();
         let month = MonthModel::build(panel.year(), panel.month(), today, today);
@@ -183,7 +189,7 @@ impl App {
         };
         {
             let mut s = state.lock();
-            s.log("host_created tray_ready (no popup/desktop GPU yet)");
+            s.log("host_created");
         }
         if want_desktop {
             Self::show_desktop(&host, &state)?;
@@ -191,11 +197,13 @@ impl App {
         if want_taskbar {
             match taskbar::enable(host.hwnd(), state.clone(), clock_formats) {
                 Ok(()) => state.lock().log("taskbar_clock_enabled"),
-                Err(e) => Self::taskbar_failed(&state, e),
+                Err(e) => state.lock().log(format!("taskbar_pending: {e}")),
             }
         }
         Self::refresh_weather_async(&state);
-
+        for line in &state.lock().lifecycle_log {
+            crate::startup_log(line);
+        }
         host.run_message_loop()?;
 
         let (popup, desktop, settings, cfg) = {
@@ -214,9 +222,12 @@ impl App {
             st.close();
         }
         save_config(&cfg);
-        taskbar::disable();
-        state.lock().log("taskbar_restored_and_exit");
+        let restored = taskbar::disable();
+        state.lock().log(if restored { "taskbar_restored_and_exit" } else { "taskbar_restore_failed_on_exit" });
         let _ = write_lifecycle_dump(&state.lock().lifecycle_log);
+        if !restored {
+            return Err(windows::core::Error::new(windows::Win32::Foundation::E_FAIL, "clock restore failed"));
+        }
         Ok(())
     }
 
@@ -345,7 +356,12 @@ impl App {
                         clock_formats_from(&s.config),
                     )
                 };
-                if taskbar_on {
+                if taskbar_on && !taskbar::is_enabled() {
+                    match taskbar::enable(host.hwnd(), state.clone(), formats) {
+                        Ok(()) => state.lock().log("taskbar_clock_enabled_after_retry"),
+                        Err(e) => state.lock().log(format!("taskbar_pending: {e}")),
+                    }
+                } else if taskbar_on {
                     // Keep clock hit-test rect fresh (taskbar may move / DPI change).
                     taskbar::refresh_clock_area();
                     if custom_clock {

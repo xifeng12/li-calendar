@@ -656,7 +656,6 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                         s.config = cfg.clone();
                         save_config_file(&s.config);
                     }
-                    crate::host::autostart::sync_autostart(cfg.autostart);
                     Host::post_command(ctx.host, HostCommand::ApplySettings);
                     let _ = DestroyWindow(hwnd);
                 }

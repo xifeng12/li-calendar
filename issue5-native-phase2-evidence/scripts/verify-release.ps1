@@ -1,9 +1,15 @@
-param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst")][string]$Mode)
+param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst")][string]$Mode,
+      [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$CandidateHash)
 $ErrorActionPreference="Stop"
 $root=(Resolve-Path "$PSScriptRoot/../../../issue5-native-phase2-evidence").Path
 $exe="$root/builds/li-calendar-native.exe"
 $outDir=[IO.Path]::GetFullPath("$PSScriptRoot/../release-check")
+if ($CandidateHash) {
+  $exe="$PSScriptRoot/../builds/li-calendar-native.exe"
+  $outDir="$root/samples/$CandidateHash"
+}
 $env:APPDATA="$root/samples/check-config"
+$env:LI_CALENDAR_TEST_MODE="1"
 New-Item -ItemType Directory -Force $outDir | Out-Null
 Add-Type @"
 using System;
@@ -97,7 +103,12 @@ function Write-Config([hashtable]$extra) {
 }
 
 $sha=(Get-FileHash $exe).Hash
-if ($sha -ne (Get-Content "$PSScriptRoot/../EXE-SHA256.txt" -Raw).Trim()) {throw "unexpected release hash"}
+$expected=if ($CandidateHash) {$CandidateHash} else {(Get-Content "$PSScriptRoot/../EXE-SHA256.txt" -Raw).Trim()}
+if ($sha -ne $expected) {throw "unexpected release hash"}
+$legacy=$sha -eq 'D73A621877C9099D1A5FC0127F6E5876B694D4B84E0D0D4BCDC9FC8BFA85FC7B'
+if ($legacy -and (Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').GetValueNames() -contains 'LiCalendarNative') {
+  throw 'Frozen release cannot isolate autostart. Use -CandidateHash with the updated build.'
+}
 function Wait-Popup($visible) {
   $timer=[Diagnostics.Stopwatch]::StartNew()
   do {
@@ -131,8 +142,6 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action) {
       $rec.remaining=@(Get-Process li-calendar-native -ErrorAction SilentlyContinue).Count
       if ($Mode -eq 'ops') {$rec.after_exit=Read-Formats}
       $logFile = $env:LI_CALENDAR_LIFECYCLE_LOG
-      # The original, frozen trial EXE predates the configurable log path.
-      if (!(Test-Path -LiteralPath $logFile)) { $logFile = "$root/../issue3-native-poc-evidence/lifecycle-last-run.log" }
       $rec.log=[IO.File]::ReadAllLines($logFile)
       $rec | ConvertTo-Json -Depth 8 | Set-Content "$outDir/$label.json" -Encoding UTF8
       "$label $($rec.log -match 'weather')"

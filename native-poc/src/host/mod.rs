@@ -20,6 +20,9 @@ pub const WM_APP_COMMAND: u32 = WM_APP + 40;
 pub const WM_APP_TICK: u32 = WM_APP + 41;
 pub const WM_APP_WEATHER: u32 = WM_APP + 42;
 pub const TIMER_TICK: usize = 1;
+const TIMER_TRAY_RETRY: usize = 2;
+static TASKBAR_CREATED: once_cell::sync::Lazy<u32> =
+    once_cell::sync::Lazy::new(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) });
 
 #[derive(Debug, Clone, Copy)]
 pub enum HostCommand {
@@ -82,7 +85,14 @@ impl Host {
             let boxed = Box::new(state.clone());
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(boxed) as isize);
 
-            tray::add_tray_icon(hwnd)?;
+            if let Err(error) = tray::add_tray_icon(hwnd) {
+                state.lock().log(format!("tray_pending: {error}"));
+                if SetTimer(Some(hwnd), TIMER_TRAY_RETRY, 2000, None) == 0 {
+                    return Err(error);
+                }
+            } else {
+                state.lock().log("tray_ready");
+            }
             SetTimer(Some(hwnd), TIMER_TICK, 30_000, None);
 
             Ok(Self { hwnd, state })
@@ -180,6 +190,20 @@ fn decode_command(wp: usize, lp: isize) -> Option<HostCommand> {
 
 unsafe extern "system" fn host_wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
+        id if id >= 0xc000 && id == *TASKBAR_CREATED => {
+            if tray::add_tray_icon(hwnd).is_err() {
+                SetTimer(Some(hwnd), TIMER_TRAY_RETRY, 2000, None);
+            } else {
+                let _ = KillTimer(Some(hwnd), TIMER_TRAY_RETRY);
+            }
+            LRESULT(0)
+        }
+        WM_TIMER if wp.0 == TIMER_TRAY_RETRY => {
+            if tray::add_tray_icon(hwnd).is_ok() {
+                let _ = KillTimer(Some(hwnd), TIMER_TRAY_RETRY);
+            }
+            LRESULT(0)
+        }
         WM_TRAYICON => {
             tray::on_tray_message(hwnd, wp, lp);
             LRESULT(0)

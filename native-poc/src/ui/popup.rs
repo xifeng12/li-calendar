@@ -290,6 +290,24 @@ unsafe fn stop_anim_timer(hwnd: HWND) {
 
 unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
+        WM_CLOSE => {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
+            if let Some(ctx) = ptr.as_ref() {
+                Host::post_command(ctx.host, HostCommand::HidePopup);
+            }
+            LRESULT(0)
+        }
+        WM_NCDESTROY => {
+            let ptr = SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) as *mut PopupCtx;
+            if !ptr.is_null() {
+                let ctx = Box::from_raw(ptr);
+                let mut state = ctx.state.lock();
+                if state.popup.as_ref().is_some_and(|p| p.hwnd() == hwnd) {
+                    state.popup = None;
+                }
+            }
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
         WM_DPICHANGED => {
             apply_dpi_size(hwnd);
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
