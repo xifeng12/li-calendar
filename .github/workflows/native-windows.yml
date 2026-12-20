@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Compile, test and verify install and uninstall
+      - name: Build and check installation, Start menu target and uninstall
         shell: pwsh
         env:
           LI_CALENDAR_RUNNER: ${{ runner.environment }}

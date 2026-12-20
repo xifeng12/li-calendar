@@ -59,7 +59,12 @@ Section
   File "..\..\assets\locations-LICENSE.txt"
   File "NOTICE.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateDirectory "$SMPROGRAMS"
+  ClearErrors
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
+  ${If} ${Errors}
+    Abort "无法创建开始菜单快捷方式。"
+  ${EndIf}
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\${EXE}"

@@ -49,9 +49,21 @@ try {
         $p = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru -Wait
         if ($p.ExitCode -ne 0 -or (Get-ItemProperty $key).DisplayVersion -ne $version) { throw 'Install failed.' }
         if ((Get-FileHash "$dir\$exe").Hash -ne (Get-FileHash "$payload\$exe").Hash) { throw 'Wrong installed binary.' }
-        $shell = New-Object -ComObject WScript.Shell
-        $link = Join-Path ([Environment]::GetFolderPath('Programs')) ((Get-ItemProperty $key).DisplayName + '.lnk')
-        if (!(Test-Path $link) -or $shell.CreateShortcut($link).TargetPath -ne "$dir\$exe") { throw 'Bad shortcut.' }
+        $programs = [Environment]::GetFolderPath('Programs')
+        $linkName = (Get-ItemProperty $key).DisplayName + '.lnk'
+        $link = Join-Path $programs $linkName
+        if (!(Test-Path -LiteralPath $link -PathType Leaf)) {
+            Get-ChildItem -LiteralPath $programs -Filter '*.lnk' | Select-Object -ExpandProperty Name
+            throw "Missing Start menu entry: $link"
+        }
+        # Use the Unicode shell namespace to resolve a Chinese filename on an English runner.
+        $shell = New-Object -ComObject Shell.Application
+        $entry = $shell.NameSpace($programs).ParseName($linkName)
+        $destination = $entry.GetLink.Path
+        Write-Host "Installed shortcut: $link -> $destination"
+        if (!$destination -or (Get-Item -LiteralPath $destination).FullName -ne (Get-Item -LiteralPath "$dir\$exe").FullName) {
+            throw "Shortcut target mismatch: expected $dir\$exe, found $destination"
+        }
         $p = Start-Process -FilePath "$dir\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait
         if ($p.ExitCode -ne 0 -or (Test-Path $key) -or (Test-Path "$dir\$exe") -or (Test-Path $link)) {
             throw 'Uninstall failed.'
