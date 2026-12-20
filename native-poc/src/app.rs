@@ -873,8 +873,9 @@ fn save_config(cfg: &Config) {
 }
 
 fn write_lifecycle_dump(lines: &[String]) -> std::io::Result<()> {
-    let dir = PathBuf::from(r"F:\github\rili\issue3-native-poc-evidence");
-    let _ = std::fs::create_dir_all(&dir);
-    let path = dir.join("lifecycle-last-run.log");
+    // Only the acceptance harness requests a dump. Never write to a developer drive.
+    let Some(path) = std::env::var_os("LI_CALENDAR_LIFECYCLE_LOG") else {
+        return Ok(());
+    };
     std::fs::write(path, lines.join("\n"))
 }

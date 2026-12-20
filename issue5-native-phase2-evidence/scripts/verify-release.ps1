@@ -107,10 +107,12 @@ function Wait-Popup($visible) {
   } while ($timer.Elapsed.TotalSeconds -lt 5)
   throw "popup timeout $visible"
 }
+$env:LI_CALENDAR_LIFECYCLE_LOG = Join-Path $outDir "lifecycle-last-run.log"
 function Invoke-Case($label,$wx,$desk,[scriptblock]$action) {
   if ([CapUx]::FindHost().ToInt64()) {throw 'existing instance'}
   Write-Config @{weather_enabled=$wx;weather_city='Beijing';weather_lat=39.9042;weather_lon=116.4074;desktop_enabled=$desk}
   $t=[Diagnostics.Stopwatch]::StartNew()
+  Remove-Item -LiteralPath $env:LI_CALENDAR_LIFECYCLE_LOG -ErrorAction SilentlyContinue
   $p=Start-Process $exe -PassThru
   $hw=[IntPtr]::Zero
   try {
@@ -128,7 +130,10 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action) {
       $rec.exit=$p.ExitCode
       $rec.remaining=@(Get-Process li-calendar-native -ErrorAction SilentlyContinue).Count
       if ($Mode -eq 'ops') {$rec.after_exit=Read-Formats}
-      $rec.log=[IO.File]::ReadAllLines("$root/../issue3-native-poc-evidence/lifecycle-last-run.log")
+      $logFile = $env:LI_CALENDAR_LIFECYCLE_LOG
+      # The original, frozen trial EXE predates the configurable log path.
+      if (!(Test-Path -LiteralPath $logFile)) { $logFile = "$root/../issue3-native-poc-evidence/lifecycle-last-run.log" }
+      $rec.log=[IO.File]::ReadAllLines($logFile)
       $rec | ConvertTo-Json -Depth 8 | Set-Content "$outDir/$label.json" -Encoding UTF8
       "$label $($rec.log -match 'weather')"
     }

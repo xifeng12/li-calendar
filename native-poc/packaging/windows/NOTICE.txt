@@ -1,0 +1,10 @@
+松鼠日历 Native / Li Calendar Native
+https://github.com/xifeng12/li-calendar
+Based on https://github.com/CrankZ/li-calendar
+
+Weather data by Open-Meteo (https://open-meteo.com/), CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Weather codes are shown as icons and temperatures are rounded.
+Free API service for non-commercial use: https://open-meteo.com/en/terms
+
+AreaCity city and county data: see locations-LICENSE.txt.
