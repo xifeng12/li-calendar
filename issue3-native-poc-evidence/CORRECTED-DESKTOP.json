@@ -1,0 +1,5 @@
+{
+  "note": "Superseded by SUMMARY.json aggregate after review revalidation; kept for history.",
+  "priorForcePaint": { "pb": 32.85, "pws": 18.04, "logDesktop": 0, "meaning": "external InvalidateRect; show_desktop log not hit" },
+  "remeasureConfigShow": { "pb": 37.13, "pws": 22.21, "authoritative": true }
+}

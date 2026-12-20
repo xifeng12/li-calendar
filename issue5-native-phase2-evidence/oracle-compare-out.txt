@@ -1,0 +1,10 @@
+
+oracle=F:\github\rili\issue1-final-acceptance\candidate\issue1-evidence\bench\production-oracle.json
+PASS mid-month cells=42 festivals=0 countdown=Some("元旦节")
+PASS month-start cells=42 festivals=0 countdown=Some("元旦节")
+PASS cross-year-panel cells=42 festivals=1 countdown=Some("元旦节")
+PASS leap-feb cells=42 festivals=0 countdown=Some("清明节")
+PASS other-month-cell cells=42 festivals=0 countdown=Some("元旦节")
+PASS spring-festival-week cells=42 festivals=1 countdown=Some("春节")
+summary scenarios_failed=0/6 cell_diffs=0
+

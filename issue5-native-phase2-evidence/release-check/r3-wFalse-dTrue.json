@@ -1,0 +1,83 @@
+﻿{
+    "cores":  16,
+    "sha256":  "D73A621877C9099D1A5FC0127F6E5876B694D4B84E0D0D4BCDC9FC8BFA85FC7B",
+    "pid":  4152,
+    "host_ms":  53,
+    "start":  "2026-12-19T11:27:53.6089339+08:00",
+    "weather":  false,
+    "desktop":  true,
+    "desktop_visible":  true,
+    "samples":  [
+                    {
+                        "time":  "2026-12-19T11:27:59.4004648+08:00",
+                        "pb":  41574400,
+                        "pws":  25784320,
+                        "cpu_ms":  203.125,
+                        "handles":  256,
+                        "peak_ws":  50642944,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:28:01.3504141+08:00",
+                        "pb":  41574400,
+                        "pws":  25784320,
+                        "cpu_ms":  203.125,
+                        "handles":  256,
+                        "peak_ws":  50642944,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:28:03.3451793+08:00",
+                        "pb":  41574400,
+                        "pws":  25784320,
+                        "cpu_ms":  203.125,
+                        "handles":  256,
+                        "peak_ws":  50642944,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:28:05.3608152+08:00",
+                        "pb":  41574400,
+                        "pws":  25784320,
+                        "cpu_ms":  203.125,
+                        "handles":  256,
+                        "peak_ws":  50642944,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:28:07.3460059+08:00",
+                        "pb":  41574400,
+                        "pws":  25784320,
+                        "cpu_ms":  203.125,
+                        "handles":  256,
+                        "peak_ws":  50642944,
+                        "popup":  0,
+                        "children":  0
+                    },
+                    {
+                        "time":  "2026-12-19T11:28:09.3127328+08:00",
+                        "pb":  41574400,
+                        "pws":  25784320,
+                        "cpu_ms":  203.125,
+                        "handles":  256,
+                        "peak_ws":  50642944,
+                        "popup":  0,
+                        "children":  0
+                    }
+                ],
+    "sample_start":  "2026-12-19T11:27:58.6569596+08:00",
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "11:27:53.656 host_created tray_ready (no popup/desktop GPU yet)",
+                "11:27:53.797 desktop_created_and_pinned",
+                "11:27:53.821 desktop_shown",
+                "11:28:09.642 gui_exit_requested",
+                "11:28:09.653 desktop_destroyed_on_exit",
+                "11:28:09.653 taskbar_restored_and_exit"
+            ]
+}

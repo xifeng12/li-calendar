@@ -1,0 +1,86 @@
+[
+  {
+    "round": 1,
+    "scene": "tray",
+    "weather": "off",
+    "pb": 2.76,
+    "pws": 2.2
+  },
+  {
+    "round": 1,
+    "scene": "desktop",
+    "weather": "off",
+    "pb": 38.02,
+    "pws": 22.98
+  },
+  {
+    "round": 1,
+    "scene": "tray",
+    "weather": "on",
+    "pb": 2.79,
+    "pws": 2.16
+  },
+  {
+    "round": 1,
+    "scene": "desktop",
+    "weather": "on",
+    "pb": 38.35,
+    "pws": 23.3
+  },
+  {
+    "round": 2,
+    "scene": "tray",
+    "weather": "off",
+    "pb": 2.77,
+    "pws": 2.11
+  },
+  {
+    "round": 2,
+    "scene": "desktop",
+    "weather": "off",
+    "pb": 38.07,
+    "pws": 23.07
+  },
+  {
+    "round": 2,
+    "scene": "tray",
+    "weather": "on",
+    "pb": 2.93,
+    "pws": 2.22
+  },
+  {
+    "round": 2,
+    "scene": "desktop",
+    "weather": "on",
+    "pb": 38.52,
+    "pws": 23.42
+  },
+  {
+    "round": 3,
+    "scene": "tray",
+    "weather": "off",
+    "pb": 2.8,
+    "pws": 2.16
+  },
+  {
+    "round": 3,
+    "scene": "desktop",
+    "weather": "off",
+    "pb": 38.01,
+    "pws": 23.01
+  },
+  {
+    "round": 3,
+    "scene": "tray",
+    "weather": "on",
+    "pb": 2.82,
+    "pws": 2.25
+  },
+  {
+    "round": 3,
+    "scene": "desktop",
+    "weather": "on",
+    "pb": 38.34,
+    "pws": 23.36
+  }
+]

@@ -1,0 +1,23 @@
+﻿{
+    "cores":  16,
+    "sha256":  "D73A621877C9099D1A5FC0127F6E5876B694D4B84E0D0D4BCDC9FC8BFA85FC7B",
+    "pid":  27632,
+    "host_ms":  65,
+    "start":  "2026-12-19T11:29:43.2260571+08:00",
+    "weather":  false,
+    "desktop":  false,
+    "dpi":  144,
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "11:29:43.283 host_created tray_ready (no popup/desktop GPU yet)",
+                "11:29:43.289 popup_created",
+                "11:29:43.586 popup_shown",
+                "11:29:43.597 select 2026-12-19",
+                "11:29:43.960 select 2026-12-24",
+                "11:29:44.583 select 2027-01-01",
+                "11:29:45.196 gui_exit_requested",
+                "11:29:45.213 popup_destroyed_on_exit",
+                "11:29:45.213 taskbar_restored_and_exit"
+            ]
+}

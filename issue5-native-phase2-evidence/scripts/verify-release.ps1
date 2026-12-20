@@ -1,0 +1,355 @@
+param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst")][string]$Mode)
+$ErrorActionPreference="Stop"
+$root=(Resolve-Path "$PSScriptRoot/../../../issue5-native-phase2-evidence").Path
+$exe="$root/builds/li-calendar-native.exe"
+$outDir=[IO.Path]::GetFullPath("$PSScriptRoot/../release-check")
+$env:APPDATA="$root/samples/check-config"
+New-Item -ItemType Directory -Force $outDir | Out-Null
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Collections.Generic;
+public static class CapUx {
+  public const uint WM_APP = 0x8000;
+  public const uint WM_APP_COMMAND = WM_APP + 40;
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h); static CapUx() { SetProcessDPIAware(); }
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc lp, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, StringBuilder sb, int n);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, UIntPtr w, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left, top, right, bottom; }
+  public static IntPtr FindByClass(uint pid, string className) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p != pid) return true;
+      var sb = new StringBuilder(256);
+      GetClassNameW(h, sb, 256);
+      if (sb.ToString() == className) { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static IntPtr FindHost() {
+    return FindWindowW("LiCalendarNativeHost", "li-calendar-native-host");
+  }
+  public static IntPtr FindPopup(uint pid) {
+    return FindByClass(pid, "LiCalendarNativePopup");
+  }
+  public static void Cmd(IntPtr host, ulong wp, long lp) {
+    PostMessageW(host, WM_APP_COMMAND, new UIntPtr(wp), new IntPtr(lp));
+  }
+  public static void Capture(IntPtr hwnd, string path) {
+    RECT r; GetWindowRect(hwnd, out r);
+    int w = Math.Max(1, r.right - r.left);
+    int h = Math.Max(1, r.bottom - r.top);
+    using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb))
+    using (var g = Graphics.FromImage(bmp)) {
+      IntPtr hdc = g.GetHdc();
+      bool ok = PrintWindow(hwnd, hdc, 2);
+      g.ReleaseHdc(hdc);
+      if (!ok) throw new Exception("PrintWindow failed");
+      bmp.Save(path, ImageFormat.Png);
+    }
+  }
+}
+"@ -ReferencedAssemblies System.Drawing
+
+function Write-Config([hashtable]$extra) {
+  $dir = Join-Path $env:APPDATA 'li-calendar-native'
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $path = Join-Path $dir 'config.json'
+  $obj = [ordered]@{
+    desktop_enabled = $false
+    taskbar_enabled = $false
+    desktop_x = 80
+    desktop_y = 80
+    theme = 'light'
+    calendar_pinned = $true
+    footer_visible = $true
+    footer_festival = $true
+    footer_yiji = $true
+    footer_countdown = $true
+    custom_tray_clock = ($Mode -eq 'ops')
+    time_format = 'HH:mm'
+    date_format = 'ddd yyyy-M-d'
+    weather_enabled = $false
+    weather_city = ''
+    weather_lat = 0.0
+    weather_lon = 0.0
+    reduce_motion = $false
+    autostart = $false
+    window_effect = 'acrylic'
+    window_effect_enabled = $false
+  }
+  foreach ($k in $extra.Keys) { $obj[$k] = $extra[$k] }
+  $json = ($obj | ConvertTo-Json -Compress)
+  [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding $false))
+}
+
+$sha=(Get-FileHash $exe).Hash
+if ($sha -ne (Get-Content "$PSScriptRoot/../EXE-SHA256.txt" -Raw).Trim()) {throw "unexpected release hash"}
+function Wait-Popup($visible) {
+  $timer=[Diagnostics.Stopwatch]::StartNew()
+  do {
+    $h=[CapUx]::FindPopup($p.Id)
+    if (($visible -and [CapUx]::IsWindowVisible($h)) -or (!$visible -and !$h.ToInt64())) {return $h}
+    Start-Sleep -Milliseconds 10
+  } while ($timer.Elapsed.TotalSeconds -lt 5)
+  throw "popup timeout $visible"
+}
+function Invoke-Case($label,$wx,$desk,[scriptblock]$action) {
+  if ([CapUx]::FindHost().ToInt64()) {throw 'existing instance'}
+  Write-Config @{weather_enabled=$wx;weather_city='Beijing';weather_lat=39.9042;weather_lon=116.4074;desktop_enabled=$desk}
+  $t=[Diagnostics.Stopwatch]::StartNew()
+  $p=Start-Process $exe -PassThru
+  $hw=[IntPtr]::Zero
+  try {
+    do {
+      $hw=[CapUx]::FindByClass($p.Id,'LiCalendarNativeHost')
+      if ($t.Elapsed.TotalSeconds -gt 5 -or $p.HasExited) {throw 'host unavailable'}
+      if (!$hw.ToInt64()) {Start-Sleep -Milliseconds 10}
+    } until ($hw.ToInt64())
+    $rec=[ordered]@{cores=[Environment]::ProcessorCount;sha256=$sha;pid=$p.Id;host_ms=$t.ElapsedMilliseconds;start=$p.StartTime.ToString('o');weather=$wx;desktop=$desk}
+    & $action
+  } finally {
+    if ($hw.ToInt64()) {
+      [CapUx]::Cmd($hw,8,0)
+      if (!$p.WaitForExit(6000)) {throw 'exit timeout'}
+      $rec.exit=$p.ExitCode
+      $rec.remaining=@(Get-Process li-calendar-native -ErrorAction SilentlyContinue).Count
+      if ($Mode -eq 'ops') {$rec.after_exit=Read-Formats}
+      $rec.log=[IO.File]::ReadAllLines("$root/../issue3-native-poc-evidence/lifecycle-last-run.log")
+      $rec | ConvertTo-Json -Depth 8 | Set-Content "$outDir/$label.json" -Encoding UTF8
+      "$label $($rec.log -match 'weather')"
+    }
+  }
+}
+if ($Mode -eq 'ui') {
+  foreach ($wx in $true,$false) {
+    Invoke-Case "ui-$wx" $wx $false {
+      [CapUx]::Cmd($hw,17,0)
+      $popup=Wait-Popup $true
+      $rec.dpi=[CapUx]::GetDpiForWindow($popup)
+      if ($wx) {Start-Sleep -Seconds 4}
+      foreach ($day in 20261219,20261224,20270101) {
+        [CapUx]::Cmd($hw,10,$day)
+        Start-Sleep -Milliseconds 600
+        [CapUx]::Capture($popup,"$outDir/$wx-$day.png")
+      }
+    }
+  }
+}
+function Read-Memory {
+  $p.Refresh()
+  $perf=Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$($p.Id)"
+  if (!$perf.WorkingSetPrivate -or $p.HasExited) {throw 'missing PWS'}
+  [ordered]@{time=[datetime]::Now.ToString('o');pb=[long]$p.PrivateMemorySize64;pws=[long]$perf.WorkingSetPrivate;cpu_ms=[double]$p.TotalProcessorTime.TotalMilliseconds;handles=[int]$p.HandleCount;peak_ws=[long]$p.PeakWorkingSet64;popup=[CapUx]::FindPopup($p.Id).ToInt64()}
+}
+if ($Mode -eq 'life') {
+  Invoke-Case 'desktop-check' $true $true {
+    Start-Sleep -Seconds 4
+    $desktop=[CapUx]::FindByClass($p.Id,'LiCalendarNativeDesktop')
+    if (![CapUx]::IsWindowVisible($desktop)) {throw 'missing desktop'}
+    $rec.dpi=[CapUx]::GetDpiForWindow($desktop)
+    [CapUx]::Capture($desktop,"$outDir/desktop-check.png")
+  }
+  Invoke-Case 'life' $true $false {
+    Start-Sleep -Seconds 4
+    $rec.cycles=@()
+    for ($i=1;$i -le 20;$i++) {
+      $timer=[Diagnostics.Stopwatch]::StartNew()
+      [CapUx]::Cmd($hw,17,0)
+      $popup=Wait-Popup $true
+      $open=$timer.ElapsedMilliseconds
+      Start-Sleep -Milliseconds 350
+      if ($i -in 1,10,20) {$rec["open$i"]=Read-Memory}
+      $timer.Restart()
+      [CapUx]::Cmd($hw,3,0)
+      $null=Wait-Popup $false
+      $rec.cycles+=@{open_ms=$open;destroy_ms=$timer.ElapsedMilliseconds}
+      Start-Sleep -Milliseconds 100
+    }
+    $watch=[Diagnostics.Stopwatch]::StartNew()
+    $rec.hidden=@()
+    foreach ($sec in 0,30,60,90,120,150,180,210,240,270,300) {
+      while ($watch.Elapsed.TotalSeconds -lt $sec) {Start-Sleep -Milliseconds 100}
+      $row=Read-Memory
+      $row.elapsed_ms=$watch.ElapsedMilliseconds
+      if ($row.popup) {throw 'popup while hidden'}
+      $rec.hidden+=$row
+      $row | ConvertTo-Json -Compress
+    }
+    [CapUx]::Cmd($hw,17,0)
+    $null=Wait-Popup $true
+    $rec.reopened_ms=$watch.ElapsedMilliseconds-$row.elapsed_ms
+  }
+}
+if ($Mode -eq 'matrix') {
+  foreach ($round in 1..3) {
+    foreach ($wx in $false,$true) {
+      foreach ($desk in $false,$true) {
+        Invoke-Case "r$round-w$wx-d$desk" $wx $desk {
+          Start-Sleep -Seconds 5
+          $desktop=[CapUx]::FindByClass($p.Id,'LiCalendarNativeDesktop')
+          $rec.desktop_visible=[CapUx]::IsWindowVisible($desktop)
+          if ($rec.desktop_visible -ne $desk) {throw 'unexpected desktop state'}
+          $rec.samples=@()
+          $rec.sample_start=[datetime]::Now.ToString("o")
+          foreach ($i in 1..6) {
+            $row=Read-Memory
+            if ($row.popup) {throw 'popup in idle sample'}
+            $children=@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)")
+            $row.children=$children.Count
+            if ($children.Count) {throw 'child process needs tree measurement'}
+            $rec.samples+=$row
+            if ($i -lt 6) {Start-Sleep -Milliseconds 900}
+          }
+          if ($desk -and $round -eq 1) {[CapUx]::Capture($desktop,"$outDir/desktop-$wx.png")}
+        }
+      }
+    }
+  }
+}
+
+function Read-Formats {
+  $k=Get-Item 'HKCU:\Control Panel\International'
+  $values=[ordered]@{}
+  foreach ($name in 'sShortTime','sTimeFormat','sLongTime','sShortDate','sLongDate') {
+    $values[$name]=$k.GetValue($name)
+  }
+  return $values
+}
+if ($Mode -eq 'ops' -or $Mode -eq 'burst') {
+  Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class Probe {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,UIntPtr e);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr h,uint m,IntPtr w,IntPtr l,uint flags,uint ms,out IntPtr result);
+  [DllImport("psapi.dll")] static extern bool GetProcessMemoryInfo(IntPtr h,[In,Out] long[] data,int cb);
+  [DllImport("ntdll.dll")] static extern int NtQuerySystemInformation(int kind,IntPtr data,int len,out int used);
+  // x64 SYSTEM_PROCESS_INFORMATION: WorkingSetPrivateSize at 8, UniqueProcessId at 80.
+  static readonly int capacity=16*1024*1024;
+  static readonly IntPtr buffer=Marshal.AllocHGlobal(capacity);
+  public static long[] Mem(IntPtr h,int pid) {
+    long[] data=new long[10];
+    data[0]=80;
+    if (!GetProcessMemoryInfo(h,data,80)) throw new Exception("GetProcessMemoryInfo");
+    int used;
+    if (IntPtr.Size!=8 || NtQuerySystemInformation(5,buffer,capacity,out used)!=0)
+      throw new Exception("SystemProcessInformation unavailable");
+    for (int offset=0;offset+88<=used;) {
+      IntPtr item=IntPtr.Add(buffer,offset);
+      if (Marshal.ReadInt64(item,80)==pid) {
+        long pws=Marshal.ReadInt64(item,8);
+        if (pws<=0) throw new Exception("empty private working set");
+        return new long[]{data[9],pws};
+      }
+      int next=Marshal.ReadInt32(item);
+      if (next<=0) break;
+      offset+=next;
+    }
+    throw new Exception("target pid missing");
+  }
+  public static void Release() {Marshal.FreeHGlobal(buffer);}
+  public static void Ping(IntPtr hwnd) {
+    IntPtr result;
+    if (SendMessageTimeoutW(hwnd,0,IntPtr.Zero,IntPtr.Zero,2,2000,out result)==IntPtr.Zero) throw new Exception("No WM_NULL response");
+  }
+}
+"@
+}
+if ($Mode -eq 'ops') {
+  Add-Type -AssemblyName System.Windows.Forms
+  function Invoke-ClockClick {
+    $r=Get-Content "$env:APPDATA/li-calendar-native/clock_rect.json" -Raw | ConvertFrom-Json
+    $pos=[Windows.Forms.Cursor]::Position
+    try {
+      if ($r.right -le $r.left -or $r.bottom -le $r.top) {throw 'clock bounds'}
+      if (![Probe]::SetCursorPos(($r.left+$r.right)/2,($r.top+$r.bottom)/2)) {throw 'cursor'}
+      [Probe]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+      [Probe]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+    } finally {[Windows.Forms.Cursor]::Position=$pos}
+    return $r
+  }
+  Invoke-Case 'ops' $false $false {
+    $rec.before=Read-Formats
+    if (Get-Process liCalendar -ErrorAction SilentlyContinue) {throw "original calendar running"}
+    [CapUx]::Cmd($hw,5,0)
+    Start-Sleep -Milliseconds 1200
+    $rec.during=Read-Formats
+    if ($rec.during.sShortDate -ne 'ddd yyyy-M-d') {throw 'clock not ready'}
+    $rec.clock=Invoke-ClockClick
+    $popup=Wait-Popup $true
+    [Probe]::Ping($popup)
+    $rec.open_hwnd=$popup.ToInt64()
+    [CapUx]::Capture($popup,"$outDir/clock-open.png")
+    $second=Start-Process $exe -PassThru
+    if (!$second.WaitForExit(5000)) {throw 'second instance'}
+    Start-Sleep -Milliseconds 300
+    $rec.second_exit=$second.ExitCode
+    $rec.instances=@(Get-Process li-calendar-native).Count
+    $rec.after_second=(Wait-Popup $true).ToInt64()
+    $rec.host_visible=[CapUx]::IsWindowVisible($hw)
+    $null=Invoke-ClockClick
+    $rec.after_click_close=(Wait-Popup $false).ToInt64()
+    [CapUx]::Cmd($hw,5,0)
+    Start-Sleep -Milliseconds 700
+    $rec.disabled=Read-Formats
+    [CapUx]::Cmd($hw,5,0)
+    Start-Sleep -Milliseconds 1000
+    $rec.reenabled=Read-Formats
+  }
+}
+if ($Mode -eq 'burst') {
+  try { Invoke-Case 'burst' $true $false {
+    [Probe]::Ping($hw)
+    $rec.host_respond_ms=$t.ElapsedMilliseconds
+    $rec.network=@()
+    $rec.animation=@()
+    $rec.opens=@()
+    $handle=$p.Handle
+    function Measure-Burst($ms) {
+      $sw=[Diagnostics.Stopwatch]::StartNew()
+      do {
+        $mem=[Probe]::Mem($handle,$p.Id)
+        [ordered]@{ms=$sw.ElapsedMilliseconds;pb=$mem[0];pws=$mem[1]}
+        Start-Sleep -Milliseconds 18
+      } while ($sw.ElapsedMilliseconds -lt $ms)
+    }
+    $rec.network_start=[datetime]::Now.ToString('o')
+    $rec.network=@(Measure-Burst 4000)
+    foreach ($i in 1..4) {
+      $sw=[Diagnostics.Stopwatch]::StartNew()
+      [CapUx]::Cmd($hw,17,0)
+      $popup=Wait-Popup $true
+      [Probe]::Ping($popup)
+      $rec.opens+=$sw.ElapsedMilliseconds
+      if ($i -eq 1) {
+        Start-Sleep -Milliseconds 300
+        $rec.animation_start=[datetime]::Now.ToString('o')
+        [CapUx]::Cmd($hw,10,20261224)
+        $rec.animation=@(Measure-Burst 700)
+        $rec.open=Read-Memory
+        $rec.crosscheck=[Probe]::Mem($handle,$p.Id)
+        $gpu=Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction SilentlyContinue | Where-Object {$_.Name -like "pid_$($p.Id)_*"}
+        $rec.gpu=@($gpu | ForEach-Object {if ($_) {@{instance=[string]$_.Name;dedicated=[long]$_.DedicatedUsage;shared=[long]$_.SharedUsage}}})
+      }
+      [CapUx]::Cmd($hw,3,0)
+      $null=Wait-Popup $false
+      Start-Sleep -Milliseconds 300
+    }
+  }
+  } finally { [Probe]::Release() }
+}

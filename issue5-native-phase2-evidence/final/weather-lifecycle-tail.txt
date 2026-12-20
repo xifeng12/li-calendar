@@ -1,0 +1,9 @@
+09:06:26.917 host_created tray_ready (no popup/desktop GPU yet)
+09:06:27.961 weather_forecast_applied days=16 temps=16
+09:06:28.879 popup_created
+09:06:28.950 popup_shown
+09:06:28.950 weather_forecast_applied days=16 temps=16
+09:06:31.398 select 2026-12-24
+09:06:32.302 gui_exit_requested
+09:06:32.312 popup_destroyed_on_exit
+09:06:32.312 taskbar_restored_and_exit
