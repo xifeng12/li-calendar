@@ -24,7 +24,7 @@ pub struct ForecastBundle {
     pub temps: HashMap<NaiveDate, (f64, f64)>,
 }
 
-const CACHE_TTL: StdDuration = StdDuration::from_secs(45 * 60);
+const CACHE_TTL: StdDuration = StdDuration::from_secs(15 * 60);
 /// Open-Meteo free forecast typically covers about 16 days ahead.
 const FORECAST_HORIZON_DAYS: i64 = 15;
 
@@ -201,7 +201,7 @@ pub fn fetch_forecast_bundle(
     }
 
     let url = format!(
-        "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&start_date={from}&end_date={to}",
+        "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=weather_code&hourly=weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&start_date={from}&end_date={to}",
         lat = lat,
         lon = lon,
         from = from.format("%Y-%m-%d"),
@@ -229,8 +229,8 @@ pub fn fetch_forecast_bundle(
         if date < from || date > to {
             continue;
         }
-        let code = codes.get(i).copied().unwrap_or(255);
-        map.insert(date, weather_code_to_icon(code));
+        let code = codes.get(i).copied().flatten().unwrap_or(255);
+        map.insert(date, select_icon(t, code, parsed.current.as_ref(), parsed.hourly.as_ref()));
         if let (Some(mx), Some(mn)) = (tmax.get(i).copied(), tmin.get(i).copied()) {
             temps.insert(date, (mx, mn));
         }
@@ -294,12 +294,66 @@ struct GeocodeHit {
 #[derive(Deserialize)]
 struct RangeForecastResponse {
     daily: RangeDaily,
+    current: Option<Current>,
+    hourly: Option<Hourly>,
+}
+
+#[derive(Deserialize)]
+struct Current {
+    time: String,
+    weather_code: Option<u16>,
+}
+
+#[derive(Deserialize)]
+struct Hourly {
+    time: Vec<String>,
+    weather_code: Vec<Option<u16>>,
+    is_day: Vec<Option<u8>>,
+}
+
+fn select_icon(date: &str, daily: u16, current: Option<&Current>, hourly: Option<&Hourly>) -> WeatherIcon {
+    // All timestamps use the forecast location's timezone.
+    if let Some(now) = current.filter(|now| now.time.get(..10) == Some(date)) {
+        let code = now.weather_code.filter(|&c| weather_code_to_icon(c) != WeatherIcon::Unknown)
+            .or_else(|| {
+                let hours = hourly?;
+                let hour = now.time.get(..13)?;
+                let i = hours.time.iter().position(|t| t.starts_with(hour))?;
+                hours.weather_code.get(i).copied().flatten()
+            });
+        return weather_code_to_icon(code.unwrap_or(daily));
+    }
+
+    // Keep precipitation and storm warnings even when they only occur at night.
+    let fallback = weather_code_to_icon(daily);
+    if !matches!(daily, 0..=3 | 45 | 48 | 255) {
+        return fallback;
+    }
+    let Some(hours) = hourly else { return fallback };
+    let mut counts = [0u8; 4];
+    for (i, time) in hours.time.iter().enumerate() {
+        if !time.starts_with(date) || hours.is_day.get(i) != Some(&Some(1)) {
+            continue;
+        }
+        let bucket = match hours.weather_code.get(i) {
+            Some(Some(0 | 1)) => 0,
+            Some(Some(2)) => 1,
+            Some(Some(3)) => 2,
+            Some(Some(45 | 48)) => 3,
+            _ => continue,
+        };
+        counts[bucket] += 1;
+    }
+    // Clear and mainly clear share one drawing. Prefer the cloudier icon on ties.
+    let icons = [WeatherIcon::Clear, WeatherIcon::PartlyCloudy, WeatherIcon::Overcast, WeatherIcon::Fog];
+    counts.into_iter().zip(icons).filter(|(n, _)| *n > 0)
+        .max_by_key(|(n, _)| *n).map_or(fallback, |(_, icon)| icon)
 }
 
 #[derive(Deserialize)]
 struct RangeDaily {
     time: Option<Vec<String>>,
-    weather_code: Option<Vec<u16>>,
+    weather_code: Option<Vec<Option<u16>>>,
     temperature_2m_max: Option<Vec<f64>>,
     temperature_2m_min: Option<Vec<f64>>,
 }
@@ -307,6 +361,32 @@ struct RangeDaily {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn current_beats_daily_and_missing_current_uses_same_hour() {
+        let date = "2026-12-20";
+        let mut now = Current { time: "2026-12-20T22:15".into(), weather_code: Some(0) };
+        assert_eq!(select_icon(date, 2, Some(&now), None), WeatherIcon::Clear);
+        now.weather_code = None;
+        let hours = Hourly { time: vec!["2026-12-20T22:00".into()], weather_code: vec![Some(3)], is_day: vec![Some(0)] };
+        assert_eq!(select_icon(date, 2, Some(&now), Some(&hours)), WeatherIcon::Overcast);
+    }
+
+    #[test]
+    fn future_uses_daylight_but_keeps_precipitation() {
+        let date = "2026-12-21";
+        let now = Current { time: "2026-12-20T22:00".into(), weather_code: Some(3) };
+        let hours = Hourly {
+            time: [2, 9, 10, 11, 22].map(|h| format!("{date}T{h:02}:00")).to_vec(),
+            weather_code: vec![Some(2), Some(0), Some(1), Some(2), Some(2)],
+            is_day: vec![Some(0), Some(1), Some(1), Some(1), Some(0)],
+        };
+        assert_eq!(select_icon(date, 2, Some(&now), Some(&hours)), WeatherIcon::Clear);
+        for code in [61, 71, 95] {
+            assert_eq!(select_icon(date, code, Some(&now), Some(&hours)), weather_code_to_icon(code));
+        }
+        assert_eq!(select_icon(date, 2, None, None), WeatherIcon::PartlyCloudy);
+    }
 
     #[test]
     fn clamp_drops_past_and_caps_horizon() {

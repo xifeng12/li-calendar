@@ -1,10 +1,12 @@
 //! Direct2D / DirectWrite calendar surfaces (popup + desktop).
 
 mod d2d;
+pub(crate) mod date_jump;
 mod desktop;
 pub mod dpi;
 mod effect;
 mod paint;
+mod surface;
 mod popup;
 mod settings;
 

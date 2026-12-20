@@ -1,5 +1,6 @@
 //! Native Win32 settings surface (modeless).
 
+use super::surface::Surface;
 use crate::app::{save_config_file, SharedState};
 use crate::host::{Host, HostCommand};
 use crate::weather::{self, locations};
@@ -10,7 +11,7 @@ use std::thread;
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{
-    HBRUSH, RedrawWindow, ScreenToClient, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW,
+    RedrawWindow, ScreenToClient, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW,
 };
 use windows::Win32::UI::Controls::SetScrollInfo;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -79,13 +80,13 @@ impl SettingsWindow {
                 hInstance: hinst.into(),
                 lpszClassName: CLASS,
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
-                hbrBackground: HBRUSH(16 as *mut _),
+
                 ..Default::default()
             };
             let _ = RegisterClassW(&wc);
 
 
-            let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE | WS_VSCROLL | WS_CLIPCHILDREN;
+            let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VSCROLL | WS_CLIPCHILDREN;
             let hwnd = match CreateWindowExW(
                 WINDOW_EX_STYLE::default(),
                 CLASS,
@@ -107,8 +108,17 @@ impl SettingsWindow {
                 }
             };
 
+            let dark = state.lock().config.theme == "dark";
+            let surface = Surface::new(hwnd, dark);
+            surface.frame(hwnd);
+            if let Some(work) = super::dpi::work_area_for_hwnd(hwnd) {
+                let width = surface.px(488).min(work.right-work.left);
+                let height = surface.px(774).min(work.bottom-work.top);
+                SetWindowPos(hwnd, None, (work.left+work.right-width)/2,
+                    (work.top+work.bottom-height)/2, width, height, SWP_NOZORDER | SWP_NOACTIVATE)?;
+            }
             let ctx = Box::new(SettingsCtx {
-                state, host: parent, cities: RefCell::new(Vec::new()),
+                surface, state, host: parent, cities: RefCell::new(Vec::new()),
                 selected: RefCell::new(None), search: RefCell::new(None),
             });
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(ctx) as isize);
@@ -138,6 +148,7 @@ impl SettingsWindow {
 }
 
 struct SettingsCtx {
+    surface: Surface,
     state: Arc<Mutex<SharedState>>,
     host: HWND,
     cities: RefCell<Vec<weather::GeocodeResult>>,
@@ -266,180 +277,115 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
     let cfg = (*ptr).state.lock().config.clone();
     let hinst = GetModuleHandleW(None)?;
 
-    let mut y = 12;
-    let add_chk = |id: i32, label: PCWSTR, checked: bool, y: &mut i32| -> Result<()> {
-        let h = CreateWindowExW(
-            WINDOW_EX_STYLE::default(),
-            w!("BUTTON"),
-            label,
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(0x0000_0003),
-            12,
-            *y,
-            420,
-            22,
-            Some(hwnd),
-            Some(menu_id(id)),
-            Some(hinst.into()),
-            None,
-        )?;
-        if checked {
-            let _ = SendMessageW(h, BM_SETCHECK, Some(WPARAM(BST_CHECKED as usize)), Some(LPARAM(0)));
-        }
-        *y += 24;
+    let surface = &(*ptr).surface;
+    let px = |v| surface.px(v);
+    let mut rect = RECT::default();
+    GetClientRect(hwnd, &mut rect)?;
+    let margin = px(18);
+    let gap = px(8);
+    let width = rect.right - margin * 2;
+    let half = (width - gap) / 2;
+    let add = |class: PCWSTR, title: PCWSTR, id, style, x, y, w, height| {
+        CreateWindowExW(WINDOW_EX_STYLE::default(), class, title,
+            WS_CHILD | WS_VISIBLE | style, x, px(y), w, px(height),
+            Some(hwnd), Some(menu_id(id)), Some(hinst.into()), None)
+    };
+    let heading = |title, y| -> Result<()> {
+        let h = add(w!("STATIC"), title, 0, WINDOW_STYLE(0), margin, y, width, 24)?;
+        surface.control(h, true);
         Ok(())
     };
-
-    add_chk(IDC_DESKTOP, w!("桌面日历"), cfg.desktop_enabled, &mut y)?;
-    add_chk(IDC_TASKBAR, w!("接管任务栏时钟点击（勾选试用）"), cfg.taskbar_enabled, &mut y)?;
-    add_chk(
-        IDC_CUSTOM_CLOCK,
-        w!("自定义任务栏时钟格式"),
-        cfg.custom_tray_clock,
-        &mut y,
-    )?;
-    add_chk(IDC_PIN, w!("日历窗口置顶"), cfg.calendar_pinned, &mut y)?;
-    add_chk(IDC_THEME_DARK, w!("深色主题"), cfg.theme == "dark", &mut y)?;
-    add_chk(
-        IDC_WIN_EFFECT,
-        w!("启用窗口半透明/材质效果"),
-        cfg.window_effect_enabled,
-        &mut y,
-    )?;
-    add_chk(IDC_FOOTER, w!("显示底部区域"), cfg.footer_visible, &mut y)?;
-    add_chk(IDC_FOOTER_FEST, w!("  节日"), cfg.footer_festival, &mut y)?;
-    add_chk(IDC_FOOTER_YIJI, w!("  宜忌"), cfg.footer_yiji, &mut y)?;
-    add_chk(IDC_FOOTER_CD, w!("  倒计时"), cfg.footer_countdown, &mut y)?;
-    add_chk(IDC_WEATHER, w!("天气"), cfg.weather_enabled, &mut y)?;
-    add_chk(IDC_REDUCE_MOTION, w!("减少动画"), cfg.reduce_motion, &mut y)?;
-    add_chk(IDC_AUTOSTART, w!("开机自启动"), cfg.autostart, &mut y)?;
-
-    y += 4;
-    label(hwnd, hinst, "时间格式预设/编辑:", 12, y)?;
-    y += 20;
-    edit_or_combo(hwnd, hinst, IDC_TIME_FMT, &cfg.time_format, TIME_PRESETS, 12, y, 420)?;
-    y += 28;
-    label(hwnd, hinst, "日期格式预设/编辑:", 12, y)?;
-    y += 20;
-    edit_or_combo(hwnd, hinst, IDC_DATE_FMT, &cfg.date_format, DATE_PRESETS, 12, y, 420)?;
-    y += 28;
-    label(hwnd, hinst, "窗口效果 (blur/acrylic/mica/...):", 12, y)?;
-    y += 20;
-    edit_or_combo(
-        hwnd,
-        hinst,
-        IDC_EFFECT_KIND,
-        &cfg.window_effect,
-        EFFECT_PRESETS,
-        12,
-        y,
-        420,
-    )?;
-    y += 30;
-
-    label(hwnd, hinst, "天气地点（选择省市后点选区县，或搜索地名）", 12, y)?;
-    y += 20;
-    let city = CreateWindowExW(
-        WINDOW_EX_STYLE::default(),
-        w!("EDIT"),
-        PCWSTR::null(),
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | WINDOW_STYLE(0x0080),
-        12,
-        y,
-        300,
-        24,
-        Some(hwnd),
-        Some(menu_id(IDC_CITY)),
-        Some(hinst.into()),
-        None,
-    )?;
-    set_edit_text(city, &cfg.weather_city);
-    let _ = CreateWindowExW(
-        WINDOW_EX_STYLE::default(),
-        w!("BUTTON"),
-        w!("搜索地点"),
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-        320,
-        y,
-        100,
-        24,
-        Some(hwnd),
-        Some(menu_id(IDC_GEOCODE)),
-        Some(hinst.into()),
-        None,
-    )?;
-    y += 30;
-    for (id, x, width) in [(IDC_PROVINCE, 12, 180), (IDC_PREFECTURE, 200, 232)] {
-        CreateWindowExW(
-            WINDOW_EX_STYLE::default(), w!("COMBOBOX"), PCWSTR::null(),
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | WINDOW_STYLE(0x0003),
-            x, y, width, 270, Some(hwnd), Some(menu_id(id)), Some(hinst.into()), None,
-        )?;
+    let button = |id, title, x, y, w| -> Result<()> {
+        let h = add(w!("BUTTON"), title, id, WS_TABSTOP, x, y, w, 34)?;
+        surface.button(h, id == IDC_SAVE);
+        Ok(())
+    };
+    let toggle = |id, title, checked: bool, x, y, w| -> Result<()> {
+        let h = add(w!("BUTTON"), title, id, WS_TABSTOP | WINDOW_STYLE(BS_AUTOCHECKBOX as u32),
+            x, y, w, 38)?;
+        surface.button(h, false);
+        SendMessageW(h, BM_SETCHECK, Some(WPARAM(checked as usize)), None);
+        Ok(())
+    };
+    let mut y = 12;
+    for (title, rows) in [
+        (w!("常规"), &[
+            (IDC_DESKTOP, w!("桌面日历"), cfg.desktop_enabled),
+            (IDC_PIN, w!("日历窗口置顶"), cfg.calendar_pinned),
+            (IDC_TASKBAR, w!("接管任务栏时钟点击"), cfg.taskbar_enabled),
+            (IDC_AUTOSTART, w!("开机自启动"), cfg.autostart),
+        ][..]),
+        (w!("外观"), &[
+            (IDC_THEME_DARK, w!("深色主题"), cfg.theme == "dark"),
+            (IDC_REDUCE_MOTION, w!("减少动画"), cfg.reduce_motion),
+            (IDC_WIN_EFFECT, w!("窗口半透明效果"), cfg.window_effect_enabled),
+        ][..]),
+        (w!("日历详情"), &[
+            (IDC_FOOTER, w!("显示底部区域"), cfg.footer_visible),
+            (IDC_FOOTER_FEST, w!("节日"), cfg.footer_festival),
+            (IDC_FOOTER_YIJI, w!("宜忌"), cfg.footer_yiji),
+            (IDC_FOOTER_CD, w!("倒计时"), cfg.footer_countdown),
+        ][..]),
+    ] {
+        heading(title, y)?;
+        y += 27;
+        for (i, &(id, label, checked)) in rows.iter().enumerate() {
+            let x = margin + (i % 2) as i32 * (half + gap);
+            toggle(id, label, checked, x, y, half)?;
+            if id == IDC_WIN_EFFECT {
+                edit_or_combo(hwnd, hinst, IDC_EFFECT_KIND, &cfg.window_effect, EFFECT_PRESETS,
+                    margin + half + gap, px(y+5), half, surface)?;
+            }
+            if i % 2 == 1 || i + 1 == rows.len() { y += 44; }
+        }
+        y += 9;
     }
-    y += 32;
-    CreateWindowExW(
-        WINDOW_EX_STYLE::default(), w!("LISTBOX"), PCWSTR::null(),
-        WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WS_TABSTOP | WINDOW_STYLE(0x101),
-        12, y, 420, 100, Some(hwnd), Some(menu_id(IDC_RESULTS)), Some(hinst.into()), None,
-    )?;
+
+    heading(w!("任务栏时钟"), y)?;
+    y += 27;
+    toggle(IDC_CUSTOM_CLOCK, w!("自定义任务栏时钟格式"), cfg.custom_tray_clock, margin, y, width)?;
+    y += 48;
+    for (id, title, value, presets) in [
+        (IDC_TIME_FMT, w!("时间格式"), &cfg.time_format, TIME_PRESETS),
+        (IDC_DATE_FMT, w!("日期格式"), &cfg.date_format, DATE_PRESETS),
+    ] {
+        let h = add(w!("STATIC"), title, 0, WINDOW_STYLE(0), margin, y+3, px(90), 24)?;
+        surface.control(h, false);
+        edit_or_combo(hwnd, hinst, id, value, presets, margin+px(96), px(y), width-px(96), surface)?;
+        y += 36;
+    }
+    y += 8;
+    heading(w!("天气地点"), y)?;
+    y += 27;
+    toggle(IDC_WEATHER, w!("显示天气"), cfg.weather_enabled, margin, y, width)?;
+    y += 47;
+    let city = add(w!("EDIT"), PCWSTR::null(), IDC_CITY, WS_TABSTOP |
+        WINDOW_STYLE(ES_AUTOHSCROLL as u32), margin, y+3, width-px(104), 28)?;
+    surface.input(city, false);
+    set_edit_text(city, &cfg.weather_city);
+    button(IDC_GEOCODE, w!("搜索地点"), margin+width-px(96), y, px(96))?;
+    y += 43;
+    for (id, x) in [(IDC_PROVINCE, margin), (IDC_PREFECTURE, margin+half+gap)] {
+        let h = add(w!("COMBOBOX"), PCWSTR::null(), id,
+            WS_TABSTOP | WS_VSCROLL | WINDOW_STYLE(CBS_DROPDOWNLIST as u32), x, y, half, 270)?;
+        surface.combo(h);
+    }
+    y += 36;
+    let list = add(w!("LISTBOX"), PCWSTR::null(), IDC_RESULTS,
+        WS_VSCROLL | WS_TABSTOP | WINDOW_STYLE(0x101), margin, y, width, 108)?;
+    surface.control(list, false);
     let current = locations::current(&cfg.weather_city);
     set_options(hwnd, IDC_PROVINCE, &locations::provinces(), current.map(|v| v.0));
     update_districts(hwnd, &*ptr, true, current.map(|v| v.1));
-    y += 112;
-    let _ = CreateWindowExW(
-        WINDOW_EX_STYLE::default(),
-        w!("BUTTON"),
-        w!("保存"),
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-        12,
-        y,
-        80,
-        28,
-        Some(hwnd),
-        Some(menu_id(IDC_SAVE)),
-        Some(hinst.into()),
-        None,
-    )?;
-    let _ = CreateWindowExW(
-        WINDOW_EX_STYLE::default(),
-        w!("BUTTON"),
-        w!("取消"),
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-        100,
-        y,
-        80,
-        28,
-        Some(hwnd),
-        Some(menu_id(IDC_CANCEL)),
-        Some(hinst.into()),
-        None,
-    )?;
-    let mut rect = RECT::default();
-    GetClientRect(hwnd, &mut rect)?;
+    y += 124;
+    button(IDC_SAVE, w!("保存"), margin+width-px(200), y, px(96))?;
+    button(IDC_CANCEL, w!("取消"), margin+width-px(96), y, px(96))?;
     let info = SCROLLINFO {
         cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
         fMask: SIF_RANGE | SIF_PAGE,
-        nMax: y + 40 - 1, nPage: rect.bottom as u32, ..Default::default()
+        nMax: px(y + 52) - 1, nPage: rect.bottom as u32, ..Default::default()
     };
     SetScrollInfo(hwnd, SB_VERT, &info, true);
-    Ok(())
-}
-
-unsafe fn label(hwnd: HWND, hinst: windows::Win32::Foundation::HMODULE, text: &str, x: i32, y: i32) -> Result<()> {
-    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-    let _ = CreateWindowExW(
-        WINDOW_EX_STYLE::default(),
-        w!("STATIC"),
-        PCWSTR(wide.as_ptr()),
-        WS_CHILD | WS_VISIBLE,
-        x,
-        y,
-        420,
-        18,
-        Some(hwnd),
-        None,
-        Some(hinst.into()),
-        None,
-    )?;
     Ok(())
 }
 
@@ -452,6 +398,7 @@ unsafe fn edit_or_combo(
     x: i32,
     y: i32,
     w: i32,
+    surface: &Surface,
 ) -> Result<()> {
     // COMBOBOX with CBS_DROPDOWN so user can pick preset or type custom.
     let style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(0x0002 | 0x0040); // CBS_DROPDOWN | CBS_AUTOHSCROLL
@@ -463,12 +410,13 @@ unsafe fn edit_or_combo(
         x,
         y,
         w,
-        180,
+        surface.px(180),
         Some(hwnd),
         Some(menu_id(id)),
         Some(hinst.into()),
         None,
     )?;
+    surface.combo(combo);
     for p in presets {
         let wide: Vec<u16> = p.encode_utf16().chain(std::iter::once(0)).collect();
         SendMessageW(
@@ -503,6 +451,16 @@ unsafe fn chk(hwnd: HWND, id: i32) -> bool {
 }
 
 unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    let data = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const SettingsCtx;
+    if let Some(ctx) = data.as_ref() {
+        if msg == WM_ERASEBKGND {
+            ctx.surface.erase(hwnd, wp);
+            return LRESULT(1);
+        }
+        if let Some(brush) = ctx.surface.colors(msg, wp, false) {
+            return LRESULT(brush);
+        }
+    }
     match msg {
         WM_VSCROLL if lp.0 == 0 => {
             scroll(hwnd, SCROLLBAR_COMMAND(loword(wp.0 as isize) as i32), 0);
@@ -691,7 +649,7 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
             let _ = DestroyWindow(hwnd);
             LRESULT(0)
         }
-        WM_DESTROY => {
+        WM_NCDESTROY => {
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut SettingsCtx;
             if !ptr.is_null() {
                 let state = (*ptr).state.clone();
@@ -709,7 +667,7 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
                 state.lock().settings = None;
             }
-            LRESULT(0)
+            DefWindowProcW(hwnd, msg, wp, lp)
         }
         _ => DefWindowProcW(hwnd, msg, wp, lp),
     }

@@ -278,15 +278,34 @@ impl App {
             HostCommand::ApplySettings => Self::apply_settings(host, state)?,
             HostCommand::ToggleTheme => Self::toggle_theme(state)?,
             HostCommand::TogglePin => Self::toggle_pin(state)?,
-            HostCommand::GoToday => {
-                let today = Local::now().date_naive();
+            HostCommand::GoToday | HostCommand::JumpDate => {
+                let date = if matches!(cmd, HostCommand::JumpDate) {
+                    let (owner, initial, dark) = {
+                        let s = state.lock();
+                        let Some(popup) = &s.popup else { return Ok(()) };
+                        let initial = if s.selected.with_day(1) == Some(s.panel_month) {
+                            s.selected
+                        } else {
+                            s.panel_month
+                        };
+                        (popup.hwnd(), initial, s.config.theme == "dark")
+                    };
+                    let Some(date) = crate::ui::date_jump::show(owner, initial, dark) else { return Ok(()) };
+                    date
+                } else {
+                    Local::now().date_naive()
+                };
                 {
                     let mut s = state.lock();
-                    s.selected = today;
-                    s.panel_month = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap();
+                    s.selected = date;
+                    s.panel_month = date.with_day(1).unwrap();
                     s.rebuild_month();
                     Self::maybe_start_dual_anim(&mut s);
-                    s.log("go_today");
+                    if matches!(cmd, HostCommand::JumpDate) {
+                        s.log(format!("jump_date {date}"));
+                    } else {
+                        s.log("go_today");
+                    }
                     Self::repaint_all(&s);
                 }
                 Self::refresh_weather_async(state);

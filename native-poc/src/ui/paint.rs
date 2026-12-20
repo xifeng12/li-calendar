@@ -31,6 +31,7 @@ const CELL_CIRCLE: f32 = 40.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hover {
     None,
+    JumpDate,
     Theme,
     Pin,
     Notifications,
@@ -45,6 +46,7 @@ pub enum Hover {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hit {
     None,
+    JumpDate,
     Theme,
     Pin,
     Notifications,
@@ -353,6 +355,14 @@ pub unsafe fn paint_month(
         layout.nav_h,
     )?;
     if view.interactive {
+        let arrow_x = layout.pad + if model.month < 10 { 92.0 } else { 101.0 };
+        let highlight = view.hover == Hover::JumpDate;
+        draw_chevron_down(rt, arrow_x, layout.nav_top + layout.nav_h * 0.5,
+            if highlight { &brush_accent } else { &brush_sec });
+        if highlight {
+            draw_text(rt, &ctx.dwrite, "跳转日期", &week_fmt, &brush_accent,
+                arrow_x + 12.0, layout.nav_top, 68.0, layout.nav_h)?;
+        }
         for (kind, cx, cy) in layout.nav_centers(width) {
             if view.hover == kind {
                 fill_circle(rt, cx, cy, BTN * 0.5, &brush_hover);
@@ -574,23 +584,23 @@ pub unsafe fn paint_month(
     Ok(())
 }
 
-struct Palette {
-    bg: D2D1_COLOR_F,
-    text: D2D1_COLOR_F,
-    muted: D2D1_COLOR_F,
+pub(super) struct Palette {
+    pub(super) bg: D2D1_COLOR_F,
+    pub(super) text: D2D1_COLOR_F,
+    pub(super) muted: D2D1_COLOR_F,
     sec: D2D1_COLOR_F,
-    accent: D2D1_COLOR_F,
-    on_accent: D2D1_COLOR_F,
-    other: D2D1_COLOR_F,
-    hover: D2D1_COLOR_F,
-    btn: D2D1_COLOR_F,
+    pub(super) accent: D2D1_COLOR_F,
+    pub(super) on_accent: D2D1_COLOR_F,
+    pub(super) other: D2D1_COLOR_F,
+    pub(super) hover: D2D1_COLOR_F,
+    pub(super) btn: D2D1_COLOR_F,
     jieqi: D2D1_COLOR_F,
     lunar: D2D1_COLOR_F,
     footer_bg: D2D1_COLOR_F,
     line: D2D1_COLOR_F,
     yi: D2D1_COLOR_F,
     yi_bg: D2D1_COLOR_F,
-    ji: D2D1_COLOR_F,
+    pub(super) ji: D2D1_COLOR_F,
     ji_bg: D2D1_COLOR_F,
     rest_bg: D2D1_COLOR_F,
     rest_fg: D2D1_COLOR_F,
@@ -599,7 +609,7 @@ struct Palette {
 }
 
 impl Palette {
-    fn new(dark: bool) -> Self {
+    pub(super) fn new(dark: bool) -> Self {
         if dark {
             Self {
                 bg: color(0.12, 0.12, 0.13, 1.0),
@@ -1496,6 +1506,10 @@ pub fn hit_test(
                 };
             }
         }
+        if (layout.pad..layout.pad + 116.0).contains(&x)
+            && (layout.nav_top..layout.nav_top + layout.nav_h).contains(&y) {
+            return Hit::JumpDate;
+        }
         for (kind, cx, cy) in layout.nav_centers(width) {
             if in_circle(x, y, cx, cy, BTN * 0.5 + 1.0) {
                 return match kind {
@@ -1521,6 +1535,7 @@ pub fn hit_test(
 pub fn hover_from_hit(hit: Hit) -> Hover {
     match hit {
         Hit::None => Hover::None,
+        Hit::JumpDate => Hover::JumpDate,
         Hit::Theme => Hover::Theme,
         Hit::Pin => Hover::Pin,
         Hit::Notifications => Hover::Notifications,
