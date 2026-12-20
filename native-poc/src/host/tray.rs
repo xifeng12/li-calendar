@@ -4,7 +4,7 @@ use super::{Host, HostCommand, HOST_CLASS};
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NOTIFYICONDATAW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE,
+    Shell_NotifyIconW, NOTIFYICONDATAW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_MODIFY,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -34,7 +34,7 @@ pub unsafe fn add_tray_icon(hwnd: HWND) -> Result<()> {
     let len = tip_wide.len().min(data.szTip.len());
     data.szTip[..len].copy_from_slice(&tip_wide[..len]);
     let ok = Shell_NotifyIconW(NIM_ADD, &data).as_bool();
-    if !ok {
+    if !ok && !Shell_NotifyIconW(NIM_MODIFY, &data).as_bool() {
         return Err(Error::from_thread());
     }
     Ok(())

@@ -2,6 +2,7 @@
 
 mod clock;
 mod hook;
+pub use clock::recover_on_startup;
 
 use crate::app::SharedState;
 use windows::Win32::Foundation::HWND;
@@ -35,27 +36,35 @@ pub fn enable(
             Ok(())
         }
         Ok(()) => {
-            hook::stop();
-            let _ = clock::restore_system_clock();
-            ENABLED.store(false, Ordering::SeqCst);
+            disable();
             Err(Error::new(
                 HRESULT(0x80004005u32 as i32),
-                "taskbar hook started but not ready; clock restored",
+                "taskbar hook started but not ready",
             ))
         }
         Err(e) => {
-            hook::stop();
-            let _ = clock::restore_system_clock();
-            ENABLED.store(false, Ordering::SeqCst);
+            disable();
             Err(e)
         }
     }
 }
 
-pub fn disable() {
+pub fn disable() -> bool {
     ENABLED.store(false, Ordering::SeqCst);
     hook::stop();
-    let _ = clock::restore_system_clock();
+    if let Err(error) = clock::restore_system_clock() {
+        report_restore_failure(&error);
+        return false;
+    }
+    true
+}
+
+pub fn report_restore_failure(error: &Error) {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    let message = windows::core::HSTRING::from(format!("系统时钟格式恢复失败，已保留备份。请检查权限后重新启动松鼠日历。\n{error}"));
+    unsafe {
+        let _ = MessageBoxW(None, &message, windows::core::w!("松鼠日历"), MB_OK | MB_ICONWARNING);
+    }
 }
 
 pub fn is_enabled() -> bool {
