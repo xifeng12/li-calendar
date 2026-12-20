@@ -431,6 +431,13 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             }
             LRESULT(0)
         }
+        WM_KEYDOWN if wp.0 == b'G' as usize && (lp.0 & (1 << 30)) == 0
+            && windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState(0x11) < 0 => {
+            if let Ok(host) = GetParent(hwnd) {
+                Host::post_command(host, HostCommand::JumpDate);
+            }
+            LRESULT(0)
+        }
         WM_LBUTTONUP => {
             let dpi = dpi::hwnd_dpi(hwnd);
             let x = dpi::px_to_dip(loword(lp.0) as f32, dpi);
@@ -445,6 +452,7 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                 let host = ctx.host;
                 let footer_visible = ctx.state.lock().config.footer_visible;
                 match paint::hit_test(x, y, dip_w, dip_h, footer_visible, true) {
+                    Hit::JumpDate => Host::post_command(host, HostCommand::JumpDate),
                     Hit::Today => Host::post_command(host, HostCommand::GoToday),
                     Hit::Prev => Host::post_command(host, HostCommand::PrevMonth),
                     Hit::Next => Host::post_command(host, HostCommand::NextMonth),
@@ -470,7 +478,7 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                 let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
                 if !ptr.is_null() {
                     let pinned = (*ptr).state.lock().config.calendar_pinned;
-                    if !pinned {
+                    if !pinned && windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(hwnd).as_bool() {
                         Host::post_command((*ptr).host, HostCommand::HidePopup);
                     }
                 }
