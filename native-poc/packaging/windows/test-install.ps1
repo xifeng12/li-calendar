@@ -107,9 +107,10 @@ function Remove-Installation {
 try {
     Install-Setup $setup $candidate.version
     $regression = "$PSScriptRoot/../../../issue5-native-phase2-evidence/scripts/verify-release.ps1"
-    if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'true') {
+    if ($env:LI_CALENDAR_DESKTOP_DETAILS -in 'dialogs-and-matrix','matrix') {
         $failures = @()
-        foreach ($mode in 'dialogs','matrix') {
+        $modes = if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix') { @('matrix') } else { @('dialogs','matrix') }
+        foreach ($mode in $modes) {
             powershell.exe -NoProfile -File $regression -Mode $mode -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
             if ($LASTEXITCODE) { $failures += $mode }
         }

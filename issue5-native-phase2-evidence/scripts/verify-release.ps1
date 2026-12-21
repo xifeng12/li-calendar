@@ -286,18 +286,20 @@ if ($Mode -eq 'life') {
   }
 }
 if ($Mode -eq 'matrix') {
+  $missingForecast = @()
   foreach ($round in 1..3) {
     foreach ($wx in $false,$true) {
       foreach ($desk in $false,$true) {
-        Invoke-Case "r$round-w$wx-d$desk" $wx $desk {
+        $scenario = "r$round-w$wx-d$desk"
+        $sample = {
           if ($wx) {
             $startupLog="$env:APPDATA/li-calendar-native/startup.log"
-            $weatherDeadline=(Get-Date).AddSeconds(35)
+            $weatherDeadline=(Get-Date).AddSeconds(45)
             do {
               $applied=(Test-Path -LiteralPath $startupLog) -and (Select-String -LiteralPath $startupLog -Pattern "pid=$($p.Id) .*weather_forecast_applied days=[1-9]" -Quiet)
               if (!$applied) { Start-Sleep -Milliseconds 250 }
             } until ($applied -or (Get-Date) -ge $weatherDeadline)
-            if (!$applied) {throw 'No forecast applied for this process; weather-on sample is invalid.'}
+            if (!$applied) {throw [TimeoutException]::new('No forecast applied for this process; weather-on sample is invalid.')}
           } else {
             Start-Sleep -Seconds 5
           }
@@ -317,9 +319,20 @@ if ($Mode -eq 'matrix') {
           }
           if ($desk -and $round -eq 1) {[CapUx]::Capture($desktop,"$outDir/desktop-$wx.png")}
         }
+        try {
+          Invoke-Case $scenario $wx $desk $sample
+        } catch [TimeoutException] {
+          Write-Warning "$scenario had no forecast. Retrying with a fresh process and profile."
+          try {
+            Invoke-Case "$scenario-retry" $wx $desk $sample
+          } catch [TimeoutException] {
+            $missingForecast += $scenario
+          }
+        }
       }
     }
   }
+  if ($missingForecast) {throw "Weather forecast unavailable for: $($missingForecast -join ', ')"}
 }
 
 function Read-Formats {

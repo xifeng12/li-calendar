@@ -7,9 +7,13 @@ on:
         type: string
         required: false
       details:
-        description: Run dialog and resource sampling checks on the existing candidate
-        type: boolean
-        default: false
+        description: Optional checks on the existing candidate
+        type: choice
+        default: none
+        options:
+          - none
+          - dialogs-and-matrix
+          - matrix
 
 permissions:
   contents: read
@@ -25,18 +29,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the frozen candidate and run locked tests
-        if: inputs.candidate_run == '' && !inputs.details
+        if: inputs.candidate_run == '' && inputs.details == 'none'
         shell: pwsh
         run: ./native-poc/packaging/windows/package.ps1
       - name: Save installer, checksum and build identity
-        if: inputs.candidate_run == '' && !inputs.details
+        if: inputs.candidate_run == '' && inputs.details == 'none'
         uses: actions/upload-artifact@v4
         with:
           name: native-windows-${{ github.sha }}
           path: native-poc/target/installer/
           if-no-files-found: error
       - name: Download the existing v0.1.0 upgrade source
-        if: ${{ !inputs.details }}
+        if: inputs.details == 'none'
         continue-on-error: true
         shell: pwsh
         env:
