@@ -719,6 +719,10 @@ impl App {
                 Self::maybe_start_dual_anim(&mut s);
             }
             PopupWindow::show_hwnd(hwnd);
+            let desktop = state.lock().desktop.as_ref().map(|d| d.hwnd());
+            if let Some(desktop) = desktop {
+                PopupWindow::avoid_desktop(hwnd, desktop);
+            }
             if pinned {
                 let settings = state.lock().settings.as_ref().map(|w| w.hwnd());
                 if let Some(settings) = settings {
@@ -758,6 +762,10 @@ impl App {
         let hwnd = state.lock().desktop.as_ref().map(|d| d.hwnd());
         if let Some(hwnd) = hwnd {
             DesktopWindow::show_hwnd(hwnd);
+            let popup = state.lock().popup.as_ref().map(|p| p.hwnd());
+            if let Some(popup) = popup {
+                PopupWindow::avoid_desktop(popup, hwnd);
+            }
             state.lock().log("desktop_shown");
         }
         Ok(())

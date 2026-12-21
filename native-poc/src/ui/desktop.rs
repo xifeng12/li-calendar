@@ -8,9 +8,8 @@ use std::sync::Arc;
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, ClientToScreen, EndPaint, InvalidateRect, UpdateWindow, PAINTSTRUCT,
+    BeginPaint, EndPaint, InvalidateRect, UpdateWindow, PAINTSTRUCT,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -34,7 +33,7 @@ impl DesktopWindow {
                 lpfnWndProc: Some(desktop_proc),
                 hInstance: hinst.into(),
                 lpszClassName: CLASS,
-                hCursor: LoadCursorW(None, IDC_ARROW)?,
+                hCursor: LoadCursorW(None, IDC_SIZEALL)?,
                 ..Default::default()
             };
             let _ = RegisterClassW(&wc);
@@ -76,20 +75,17 @@ impl DesktopWindow {
             let ctx = Box::new(DesktopCtx {
                 state,
                 d2d: D2dCtx::new()?,
-                dragging: false,
-                drag_dx: 0,
-                drag_dy: 0,
             });
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(ctx) as isize);
 
             let _ = SetWindowPos(
                 hwnd,
-                Some(HWND_BOTTOM),
+                None,
                 x,
                 y,
                 rc.right - rc.left,
                 rc.bottom - rc.top,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                SWP_NOACTIVATE | SWP_NOZORDER,
             );
 
             Ok(Self { hwnd })
@@ -106,17 +102,8 @@ impl DesktopWindow {
 
     pub fn show_hwnd(hwnd: HWND) {
         unsafe {
-            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            place_on_desktop(hwnd);
             let _ = UpdateWindow(hwnd);
-            let _ = SetWindowPos(
-                hwnd,
-                Some(HWND_BOTTOM),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
-            );
         }
     }
 
@@ -152,9 +139,39 @@ impl DesktopWindow {
 struct DesktopCtx {
     state: Arc<Mutex<SharedState>>,
     d2d: D2dCtx,
-    dragging: bool,
-    drag_dx: i32,
-    drag_dy: i32,
+}
+
+// Explorer can host the icon view in Progman or a separate WorkerW. In the
+// latter case pushing a popup to HWND_BOTTOM can put it below the icon view.
+unsafe fn icon_host() -> Option<HWND> {
+    let has_icons = |h| {
+        IsWindowVisible(h).as_bool()
+            && FindWindowExW(Some(h), None, w!("SHELLDLL_DefView"), None).is_ok()
+    };
+    if let Ok(h) = FindWindowW(w!("Progman"), None) {
+        if has_icons(h) { return Some(h); }
+    }
+    let mut prev = None;
+    while let Ok(h) = FindWindowExW(None, prev, w!("WorkerW"), None) {
+        if has_icons(h) { return Some(h); }
+        prev = Some(h);
+    }
+    None
+}
+
+unsafe fn place_on_desktop(hwnd: HWND) {
+    let mut flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW;
+    let after = match icon_host().and_then(|h| GetWindow(h, GW_HWNDPREV).ok()) {
+        Some(h) if h == hwnd => {
+            flags |= SWP_NOZORDER;
+            None
+        }
+        Some(h) if GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as i32 == 0 => Some(h),
+        _ => Some(HWND_BOTTOM),
+    };
+    if SetWindowPos(hwnd, after, 0, 0, 0, 0, flags).is_err() {
+        let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    }
 }
 
 unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -212,64 +229,29 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
             EndPaint(hwnd, &ps);
             LRESULT(0)
         }
-        WM_LBUTTONDOWN => {
+        // The whole widget is one native move region. Let Windows own capture,
+        // including fast movement beyond the original rectangle and cancellation.
+        WM_NCHITTEST => LRESULT(HTCAPTION as isize),
+        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_EXITSIZEMOVE => {
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DesktopCtx;
-            if !ptr.is_null() {
-                let ctx = &mut *ptr;
-                let mut pt = POINT {
-                    x: (lp.0 as i32) & 0xffff,
-                    y: ((lp.0 as i32) >> 16) & 0xffff,
-                };
-                // convert to screen for drag delta against window origin
-                let mut wr = RECT::default();
-                let _ = GetWindowRect(hwnd, &mut wr);
-                let _ = ClientToScreen(hwnd, &mut pt);
-                ctx.dragging = true;
-                ctx.drag_dx = pt.x - wr.left;
-                ctx.drag_dy = pt.y - wr.top;
-                let _ = SetCapture(hwnd);
-            }
-            LRESULT(0)
-        }
-        WM_MOUSEMOVE => {
-            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DesktopCtx;
-            if !ptr.is_null() && (*ptr).dragging {
-                let mut pt = POINT::default();
-                let _ = GetCursorPos(&mut pt);
-                let ctx = &*ptr;
-                let _ = SetWindowPos(
-                    hwnd,
-                    Some(HWND_BOTTOM),
-                    pt.x - ctx.drag_dx,
-                    pt.y - ctx.drag_dy,
-                    0,
-                    0,
-                    SWP_NOSIZE | SWP_NOACTIVATE,
+            let mut wr = RECT::default();
+            if !ptr.is_null() && GetWindowRect(hwnd, &mut wr).is_ok() {
+                let state = (*ptr).state.clone();
+                let (mut x, mut y) = dpi::clamp_to_work_area(
+                    wr, wr.right - wr.left, wr.bottom - wr.top, wr.left, wr.top,
                 );
-            }
-            LRESULT(0)
-        }
-        WM_LBUTTONUP => {
-            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DesktopCtx;
-            if !ptr.is_null() {
-                (*ptr).dragging = false;
-                let _ = ReleaseCapture();
-                // persist
-                let mut wr = RECT::default();
-                if GetWindowRect(hwnd, &mut wr).is_ok() {
-                    let state = (*ptr).state.clone();
-                    if !crate::app::App::save_position(&state, wr.left, wr.top) {
-                        let cfg = state.lock().config.clone();
-                        let _ = SetWindowPos(hwnd, None, cfg.desktop_x, cfg.desktop_y, 0, 0,
-                            SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
-                    }
+                if !crate::app::App::save_position(&state, x, y) {
+                    let s = state.lock();
+                    (x, y) = (s.config.desktop_x, s.config.desktop_y);
                 }
+                if (x, y) != (wr.left, wr.top) {
+                    let _ = SetWindowPos(hwnd, None, x, y, 0, 0,
+                        SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+                }
+                place_on_desktop(hwnd);
             }
             LRESULT(0)
-        }
-        WM_NCHITTEST => {
-            // allow dragging from client; still receive mouse messages
-            DefWindowProcW(hwnd, msg, wp, lp)
         }
         _ => DefWindowProcW(hwnd, msg, wp, lp),
     }

@@ -450,7 +450,7 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
             }
             if i % 2 == 1 || i + 1 == rows.len() { y += 44; }
             if id == IDC_PIN {
-                note(0, "桌面日历常驻桌面，也可右键托盘图标隐藏。", y)?;
+                note(0, "桌面日历常驻桌面，按住可拖动，右键托盘可隐藏。", y)?;
                 note(0, "置顶时月历保持在前，关闭后点别处就会收起。", y+22)?;
                 y += 48;
             }

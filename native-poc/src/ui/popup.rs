@@ -178,6 +178,23 @@ impl PopupWindow {
         }
     }
 
+    /// A pinned tray popup can otherwise cover the freshly enabled widget
+    /// before clock takeover has supplied a taskbar anchor.
+    pub fn avoid_desktop(hwnd: HWND, desktop: HWND) {
+        unsafe {
+            let Some(work) = dpi::work_area_for_hwnd(hwnd) else { return };
+            let mut popup = RECT::default();
+            let mut widget = RECT::default();
+            if GetWindowRect(hwnd, &mut popup).is_err() || GetWindowRect(desktop, &mut widget).is_err() {
+                return;
+            }
+            if let Some(x) = beside_widget(work, popup, widget) {
+                let _ = SetWindowPos(hwnd, None, x, popup.top, 0, 0,
+                    SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE);
+            }
+        }
+    }
+
     pub fn invalidate(&self) {
         unsafe {
             let _ = InvalidateRect(Some(self.hwnd), None, false);
@@ -195,6 +212,33 @@ impl PopupWindow {
             let _ = DestroyWindow(self.hwnd);
         }
     }
+}
+
+fn beside_widget(work: RECT, popup: RECT, widget: RECT) -> Option<i32> {
+    if popup.right <= widget.left || popup.left >= widget.right ||
+        popup.bottom <= widget.top || popup.top >= widget.bottom {
+        return None;
+    }
+    let right = work.right - (popup.right - popup.left);
+    if right >= widget.right {
+        Some(right)
+    } else if work.left + (popup.right - popup.left) <= widget.left {
+        Some(work.left)
+    } else {
+        None
+    }
+}
+
+#[test]
+fn tray_popup_leaves_the_desktop_widget_accessible() {
+    let work = RECT { left: 0, top: 0, right: 1024, bottom: 728 };
+    let popup = RECT { right: 370, bottom: 682, ..work };
+    let widget = RECT { left: 80, top: 80, right: 450, bottom: 482 };
+    assert_eq!(beside_widget(work, popup, widget), Some(654));
+    let right = RECT { left: 654, right: 1024, ..popup };
+    assert_eq!(beside_widget(work, right, widget), None);
+    assert_eq!(beside_widget(work, right, right), Some(0));
+    assert_eq!(beside_widget(RECT { right: 720, ..work }, popup, widget), None);
 }
 
 struct PopupCtx {
