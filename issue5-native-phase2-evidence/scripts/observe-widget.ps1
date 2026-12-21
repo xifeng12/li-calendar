@@ -76,6 +76,18 @@ $shell=New-Object -ComObject Shell.Application
 try {
     $shell.MinimizeAll()
     Start-Sleep -Milliseconds 650
+    # A first tray open without a cached clock rectangle used to cover the widget.
+    $takeover=$false
+    Invoke-Case 'widget-pinned' $false $false {
+        [CapUx]::Cmd($hw,17,0)
+        $popup=Wait-Popup $true
+        $rec.popupBefore=Read-WidgetRect $popup
+        [CapUx]::Cmd($hw,4,0)
+        Start-Sleep -Milliseconds 700
+        $rec.popupAfter=Read-WidgetRect $popup
+        $rec.dpi=[CapUx]::GetDpiForWindow((Read-Widget))
+        Test-Drag 'uncovered' 60 24 48 40 8
+    }
     foreach ($takeover in $false,$true) {
         Invoke-Case "widget-$takeover" $false $false {
             [CapUx]::Cmd($hw,4,0)
