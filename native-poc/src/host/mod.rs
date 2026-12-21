@@ -38,7 +38,6 @@ pub enum HostCommand {
     Tick(Option<chrono::NaiveDate>),
     OpenSettings,
     OpenNotifications,
-    ApplySettings,
     GoToday,
     JumpDate,
     WeatherReady,
@@ -108,6 +107,12 @@ impl Host {
         unsafe {
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).into() {
+                if msg.message == WM_KEYDOWN {
+                    let settings = self.state.lock().settings.as_ref().map(|s| s.hwnd());
+                    if settings.is_some_and(|h| crate::ui::SettingsWindow::handle_key(h, &msg)) {
+                        continue;
+                    }
+                }
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -143,7 +148,6 @@ fn encode_command(cmd: HostCommand) -> (usize, isize) {
         HostCommand::Exit => (8, 0),
         HostCommand::Tick(_) => (9, 0),
         HostCommand::OpenSettings => (11, 0),
-        HostCommand::ApplySettings => (12, 0),
         HostCommand::GoToday => (13, 0),
         HostCommand::JumpDate => (19, 0),
         HostCommand::WeatherReady => (14, 0),
@@ -182,7 +186,6 @@ fn decode_command(wp: usize, lp: isize) -> Option<HostCommand> {
             Some(HostCommand::Tick(simulated))
         }
         11 => Some(HostCommand::OpenSettings),
-        12 => Some(HostCommand::ApplySettings),
         13 => Some(HostCommand::GoToday),
         19 => Some(HostCommand::JumpDate),
         14 => Some(HostCommand::WeatherReady),

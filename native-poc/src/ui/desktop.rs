@@ -204,6 +204,7 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
                     now_ms: 0,
                     dual_anim: Default::default(),
                     weather: Some(&snap.2),
+                    weather_status: "",
                     selected_temp: None,
                 };
                 let _ = paint::paint_month(&ctx.d2d, &snap.0, dip_w, dip_h, &view);
@@ -256,9 +257,12 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
                 // persist
                 let mut wr = RECT::default();
                 if GetWindowRect(hwnd, &mut wr).is_ok() {
-                    let mut s = (*ptr).state.lock();
-                    s.config.desktop_x = wr.left;
-                    s.config.desktop_y = wr.top;
+                    let state = (*ptr).state.clone();
+                    if !crate::app::App::save_position(&state, wr.left, wr.top) {
+                        let cfg = state.lock().config.clone();
+                        let _ = SetWindowPos(hwnd, None, cfg.desktop_x, cfg.desktop_y, 0, 0,
+                            SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+                    }
                 }
             }
             LRESULT(0)

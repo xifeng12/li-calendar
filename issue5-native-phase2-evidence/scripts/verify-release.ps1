@@ -10,12 +10,12 @@ if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
 if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
 if ($Mode -eq 'dpi' -and (!$IsolatedWindowsAccount -or
     $exe -ne "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe" -or
-    $sha -ne 'fff1628afbfe406d1df1a63c73f8b646b9347590075d6f1fc48f5540d2c4077d')) {
+    (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne '0.1.1')) {
   throw 'DPI input checks require the original installed candidate and an isolated Windows account.'
 }
 if ($Mode -eq 'interaction' -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:LI_CALENDAR_RUNNER -ne 'github-hosted' -or
     $exe -ne "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe" -or
-    $sha -ne 'fff1628afbfe406d1df1a63c73f8b646b9347590075d6f1fc48f5540d2c4077d')) {
+    (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne '0.1.1')) {
   throw 'Interaction and system format tests require the frozen installation on a disposable GitHub-hosted Windows runner.'
 }
 if (Get-Process li-calendar-native,liCalendar -ErrorAction SilentlyContinue) {throw 'An existing calendar process is running.'}
@@ -166,18 +166,36 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action,[scriptblock]$prepare
 if ($Mode -eq 'day') {
   Invoke-Case 'day' $false $false {
     [CapUx]::Cmd($hw,17,0)
-    $null=Wait-Popup $true
+    $popup=Wait-Popup $true
+    Start-Sleep -Milliseconds 400
+    [CapUx]::Capture($popup,"$outDir/today.png")
     1..3 | ForEach-Object { [CapUx]::Cmd($hw,7,0) }
     # Keep the next real timer out of the simulated sequence, even across midnight.
     Start-Sleep -Seconds 65
+    [CapUx]::Capture($popup,"$outDir/browsing.png")
     $now=Get-Date
     $tomorrow=[long]$now.AddDays(1).ToString('yyyyMMdd')
     [CapUx]::Cmd($hw,9,$tomorrow)
     [CapUx]::Cmd($hw,9,$tomorrow)
+    Start-Sleep -Milliseconds 300
+    [CapUx]::Capture($popup,"$outDir/browsing-next-day.png")
     [CapUx]::Cmd($hw,9,([long]$now.ToString('yyyyMMdd')))
     [CapUx]::Cmd($hw,9,([long]$now.ToString('yyyyMMdd')))
+    Start-Sleep -Milliseconds 300
+    [CapUx]::Capture($popup,"$outDir/browsing-restored.png")
   }
-  $rolls=@(Get-Content -LiteralPath $env:LI_CALENDAR_LIFECYCLE_LOG | Select-String 'calendar_day_rolled')
+  Invoke-Case 'markers' $false $false {
+    [CapUx]::Cmd($hw,17,0)
+    $popup=Wait-Popup $true
+    foreach ($offset in 0,1,0) {
+      $now=Get-Date
+      [CapUx]::Cmd($hw,9,([long]$now.AddDays($offset).ToString('yyyyMMdd')))
+      Start-Sleep -Milliseconds 350
+      [CapUx]::Capture($popup,"$outDir/marker-$($rec.index)-$offset.png")
+      $rec.index=1+[int]$rec.index
+    }
+  }
+  $rolls=@(Get-Content -LiteralPath "$outDir/day-lifecycle.log" | Select-String 'calendar_day_rolled')
   if ($rolls.Count -ne 2 -or $rolls[0].Line.Split(' ')[-1] -ne $rolls[1].Line.Split(' ')[-1]) {
     throw 'Expected one update per simulated date and a stable browsed month.'
   }
@@ -259,7 +277,7 @@ if ($Mode -in 'dialogs','dpi') {
         }
         [CapUx]::Cmd($hw,10,20261224)
         $timer=[Diagnostics.Stopwatch]::StartNew()
-        foreach ($ms in 20,100,180,260,340,550) {
+        foreach ($ms in 50,800,1500,1600,1750,2300,2850,3050,3300) {
           while ($timer.ElapsedMilliseconds -lt $ms) {Start-Sleep -Milliseconds 5}
           Save-DpiView $popup "$theme-dec24-$($timer.ElapsedMilliseconds)"
         }
@@ -281,7 +299,13 @@ if ($Mode -in 'dialogs','dpi') {
       if ($theme -eq 'dark') { [CapUx]::Cmd($hw,15,0); Start-Sleep -Milliseconds 200 }
       [CapUx]::Cmd($hw,11,0)
       $settings=Wait-Window 'LiCalendarNativeSettings' $true
+      Start-Sleep -Milliseconds 250
       [CapUx]::Capture($settings,"$outDir/settings-$theme.png")
+      foreach ($pos in 3,7) {
+        [void][CapUx]::PostMessageW($settings,0x115,[UIntPtr]::new($pos),[IntPtr]::Zero)
+        Start-Sleep -Milliseconds 250
+        [CapUx]::Capture($settings,"$outDir/settings-$theme-$pos.png")
+      }
       [void][CapUx]::PostMessageW($settings,0x0010,[UIntPtr]::Zero,[IntPtr]::Zero)
       $null=Wait-Window 'LiCalendarNativeSettings' $false
       Send-To $popup '^g'

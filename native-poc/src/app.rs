@@ -1,5 +1,7 @@
 //! Application state, persistence, and top-level orchestration.
 
+mod preferences;
+use preferences::Preferences;
 use crate::calendar::MonthModel;
 use crate::host::{autostart, Host, HostCommand};
 use crate::taskbar;
@@ -10,12 +12,11 @@ use once_cell::sync::Lazy;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Config {
     pub desktop_enabled: bool,
@@ -79,8 +80,8 @@ pub struct DualEventAnim {
 }
 
 impl DualEventAnim {
-    /// Long enough for a perceptible crossfade; still short enough to feel snappy.
-    pub const DEFAULT_MS: u64 = 360;
+    /// Hold each label at full contrast, then return to the first and stop.
+    pub const DEFAULT_MS: u64 = 3200;
 
     pub fn start_now(now_ms: u64) -> Self {
         Self {
@@ -100,6 +101,7 @@ impl DualEventAnim {
 }
 
 pub struct SharedState {
+    preferences: Preferences,
     pub config: Config,
     pub panel_month: NaiveDate,
     pub selected: NaiveDate,
@@ -111,6 +113,7 @@ pub struct SharedState {
     pub weather_by_date: HashMap<NaiveDate, WeatherIcon>,
     /// Selected-day temperatures from the same Open-Meteo payload (max, min °C). Absent if API omitted.
     pub weather_temps: HashMap<NaiveDate, (f64, f64)>,
+    pub weather_status: &'static str,
     pub weather_generation: u64,
     pub weather_tick_counter: u32,
     pub dual_anim: DualEventAnim,
@@ -124,6 +127,7 @@ struct PendingWeather {
     generation: u64,
     map: HashMap<NaiveDate, WeatherIcon>,
     temps: HashMap<NaiveDate, (f64, f64)>,
+    status: &'static str,
     ok: bool,
     message: String,
 }
@@ -166,17 +170,23 @@ pub struct App;
 
 impl App {
     pub fn run() -> windows::core::Result<()> {
-        if let Err(error) = taskbar::recover_on_startup() {
+        let (preferences, config) = Preferences::load().map_err(|message| {
+            warn(&message);
+            windows::core::Error::new(windows::Win32::Foundation::E_FAIL, message)
+        })?;
+        if let Err(error) = taskbar::recover_on_startup(clock_formats_from(&config)) {
             taskbar::report_restore_failure(&error);
             return Err(error);
         }
-        let config = load_config();
-        autostart::sync_autostart(config.autostart);
+        if let Err(e) = autostart::sync_autostart(config.autostart) {
+            warn(&format!("无法同步开机自启动。请检查启动文件夹权限。\n{e}"));
+        }
         let today = Local::now().date_naive();
         let panel = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap();
         let month = MonthModel::build(panel.year(), panel.month(), today, today);
         let state = Arc::new(Mutex::new(SharedState {
-            config: config.clone(),
+            preferences,
+            config,
             panel_month: panel,
             selected: today,
             processed_date: today,
@@ -186,6 +196,7 @@ impl App {
             settings: None,
             weather_by_date: HashMap::new(),
             weather_temps: HashMap::new(),
+            weather_status: "",
             weather_generation: 0,
             weather_tick_counter: 0,
             dual_anim: DualEventAnim::default(),
@@ -202,7 +213,7 @@ impl App {
             s.log("host_created");
         }
         if want_desktop {
-            Self::show_desktop(&host, &state)?;
+            Self::show_desktop(host.hwnd(), &state)?;
         }
         if want_taskbar {
             match taskbar::enable(host.hwnd(), state.clone(), clock_formats) {
@@ -216,9 +227,9 @@ impl App {
         }
         host.run_message_loop()?;
 
-        let (popup, desktop, settings, cfg) = {
+        let (popup, desktop, settings) = {
             let mut s = state.lock();
-            (s.popup.take(), s.desktop.take(), s.settings.take(), s.config.clone())
+            (s.popup.take(), s.desktop.take(), s.settings.take())
         };
         if let Some(p) = popup {
             p.destroy();
@@ -231,7 +242,6 @@ impl App {
         if let Some(st) = settings {
             st.close();
         }
-        save_config(&cfg);
         let restored = taskbar::disable();
         state.lock().log(if restored { "taskbar_restored_and_exit" } else { "taskbar_restore_failed_on_exit" });
         let _ = write_lifecycle_dump(&state.lock().lifecycle_log);
@@ -247,37 +257,18 @@ impl App {
             HostCommand::ShowPopupAtClock => Self::show_popup_near_clock(host, state)?,
             HostCommand::HidePopup => Self::hide_popup(state)?,
             HostCommand::ActivatePopup => Self::activate_popup(host, state)?,
-            HostCommand::ToggleDesktop => {
-                let enabled = {
-                    let mut s = state.lock();
-                    s.config.desktop_enabled = !s.config.desktop_enabled;
-                    let v = s.config.desktop_enabled;
-                    save_config(&s.config);
-                    s.log(format!("desktop_enabled={v}"));
-                    v
-                };
-                if enabled {
-                    Self::show_desktop(host, state)?;
-                } else {
-                    Self::hide_desktop(state)?;
+            HostCommand::ToggleDesktop | HostCommand::ToggleTaskbar |
+            HostCommand::ToggleTheme | HostCommand::TogglePin => {
+                let mut cfg = state.lock().config.clone();
+                match cmd {
+                    HostCommand::ToggleDesktop => cfg.desktop_enabled = !cfg.desktop_enabled,
+                    HostCommand::ToggleTaskbar => cfg.taskbar_enabled = !cfg.taskbar_enabled,
+                    HostCommand::ToggleTheme => cfg.theme = if cfg.theme == "dark" { "light" } else { "dark" }.into(),
+                    HostCommand::TogglePin => cfg.calendar_pinned = !cfg.calendar_pinned,
+                    _ => unreachable!(),
                 }
-            }
-            HostCommand::ToggleTaskbar => {
-                let (enabled, formats) = {
-                    let mut s = state.lock();
-                    s.config.taskbar_enabled = !s.config.taskbar_enabled;
-                    let v = s.config.taskbar_enabled;
-                    let f = clock_formats_from(&s.config);
-                    save_config(&s.config);
-                    s.log(format!("taskbar_enabled={v}"));
-                    (v, f)
-                };
-                if enabled {
-                    if let Err(e) = taskbar::enable(host.hwnd(), state.clone(), formats) {
-                        Self::taskbar_failed(state, e);
-                    }
-                } else {
-                    taskbar::disable();
+                if let Err(message) = Self::commit_settings(host.hwnd(), state, cfg) {
+                    warn(&message);
                 }
             }
             HostCommand::OpenNotifications => {
@@ -285,9 +276,6 @@ impl App {
                 taskbar::open_notifications();
             }
             HostCommand::OpenSettings => Self::open_settings(host, state)?,
-            HostCommand::ApplySettings => Self::apply_settings(host, state)?,
-            HostCommand::ToggleTheme => Self::toggle_theme(state)?,
-            HostCommand::TogglePin => Self::toggle_pin(state)?,
             HostCommand::GoToday | HostCommand::JumpDate => {
                 let date = if matches!(cmd, HostCommand::JumpDate) {
                     let (owner, initial, dark) = {
@@ -379,11 +367,10 @@ impl App {
                 if refresh_weather {
                     Self::refresh_weather_async(state);
                 }
-                let (taskbar_on, custom_clock, formats) = {
+                let (taskbar_on, formats) = {
                     let s = state.lock();
                     (
                         s.config.taskbar_enabled,
-                        s.config.custom_tray_clock,
                         clock_formats_from(&s.config),
                     )
                 };
@@ -395,71 +382,106 @@ impl App {
                 } else if taskbar_on {
                     // Keep clock hit-test rect fresh (taskbar may move / DPI change).
                     taskbar::refresh_clock_area();
-                    if custom_clock {
-                        taskbar::refresh_clock_text(formats);
-                    }
                 }
             }
         }
         Ok(())
     }
 
-    fn taskbar_failed(state: &Arc<Mutex<SharedState>>, error: windows::core::Error) {
-        taskbar::disable();
-        {
+    /// All entry points save the same way. No UI callbacks while holding the state lock.
+    pub fn commit_settings(hwnd: HWND, state: &Arc<Mutex<SharedState>>, cfg: Config) -> Result<(), String> {
+        let (old, previous) = {
             let mut s = state.lock();
-            s.config.taskbar_enabled = false;
-            save_config_file(&s.config);
-            s.log(format!("taskbar_enable_failed: {error}"));
+            if cfg == s.config { return Ok(()); }
+            let previous = s.preferences.save(&cfg).map_err(|e|
+                format!("设置未保存。请关闭占用配置文件的程序或检查写入权限，再重试。\n{e}"))?;
+            (s.config.clone(), previous)
+        };
+        let startup = old.autostart != cfg.autostart;
+        let clock = old.taskbar_enabled != cfg.taskbar_enabled ||
+            (cfg.taskbar_enabled && clock_formats_from(&old) != clock_formats_from(&cfg));
+        let desktop = old.desktop_enabled != cfg.desktop_enabled;
+        let apply_clock = |c: &Config| {
+            if c.taskbar_enabled {
+                taskbar::enable(hwnd, state.clone(), clock_formats_from(c))
+            } else {
+                taskbar::try_disable()
+            }
+        };
+        let mut attempted_clock = false;
+        let mut attempted_startup = false;
+        let applied = (|| -> windows::core::Result<()> {
+            if desktop && cfg.desktop_enabled { Self::show_desktop(hwnd, state)?; }
+            if startup {
+                attempted_startup = true;
+                autostart::sync_autostart(cfg.autostart)?;
+            }
+            if clock {
+                attempted_clock = true;
+                apply_clock(&cfg)?;
+            }
+            Ok(())
+        })();
+        if let Err(error) = applied {
+            let mut message = format!("未能应用设置，请检查权限或任务栏状态后重试。\n{error}");
+            if let Err(e) = state.lock().preferences.replace(previous) {
+                message.push_str(&format!("\n配置回退失败，请检查配置文件。{e}"));
+            }
+            if attempted_clock && old.taskbar_enabled != taskbar::is_enabled() {
+                if let Err(e) = apply_clock(&old) {
+                    message.push_str(&format!("\n时钟未恢复，请检查权限后重新启动。{e}"));
+                }
+            }
+            if attempted_clock && !cfg.taskbar_enabled {
+                message.push_str("\n系统时钟格式恢复失败，已保留备份。请检查权限后重试。");
+            }
+            if attempted_startup && autostart::sync_autostart(old.autostart).is_err() {
+                message.push_str("\n请检查启动文件夹中的松鼠日历快捷方式。");
+            }
+            if desktop && cfg.desktop_enabled { Self::hide_desktop(state); }
+            return Err(message);
         }
-        unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::*;
-            let message = windows::core::HSTRING::from(format!("无法接管任务栏时钟，已关闭接管。\n{error}"));
-            let _ = MessageBoxW(None, &message, windows::core::w!("松鼠日历"), MB_OK | MB_ICONWARNING);
+        if desktop && !cfg.desktop_enabled { Self::hide_desktop(state); }
+        let weather_changed = old.weather_enabled != cfg.weather_enabled || old.weather_lat != cfg.weather_lat
+            || old.weather_lon != cfg.weather_lon || old.weather_city != cfg.weather_city;
+        let popup = {
+            let mut s = state.lock();
+            s.config = cfg.clone();
+            if weather_changed {
+                s.weather_by_date.clear();
+                s.weather_temps.clear();
+                weather::clear_cache();
+            }
+            if cfg.reduce_motion { s.dual_anim = DualEventAnim::default(); }
+            s.log("settings_applied");
+            Self::repaint_all(&s);
+            s.popup.as_ref().map(|p| p.hwnd())
+        };
+        if let Some(p) = popup {
+            if old.calendar_pinned != cfg.calendar_pinned {
+                let _ = PopupWindow::apply_pin_style(p, cfg.calendar_pinned);
+            }
+            if old.window_effect_enabled != cfg.window_effect_enabled || old.window_effect != cfg.window_effect {
+                PopupWindow::apply_effects_hwnd(p, cfg.window_effect_enabled, &cfg.window_effect);
+            }
         }
+        if weather_changed { Self::refresh_weather_async_on(state, Some(hwnd)); }
+        Ok(())
     }
 
-    fn apply_settings(host: &Host, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
-        let (desktop_on, taskbar_on, formats, autostart_on) = {
-            let s = state.lock();
-            (
-                s.config.desktop_enabled,
-                s.config.taskbar_enabled,
-                clock_formats_from(&s.config),
-                s.config.autostart,
-            )
-        };
-        autostart::sync_autostart(autostart_on);
-        if desktop_on {
-            Self::show_desktop(host, state)?;
-        } else {
-            Self::hide_desktop(state)?;
+    pub fn save_position(state: &Arc<Mutex<SharedState>>, x: i32, y: i32) -> bool {
+        let mut cfg = state.lock().config.clone();
+        let previous = (cfg.desktop_x, cfg.desktop_y);
+        if previous == (x, y) { return true; }
+        cfg.desktop_x = x;
+        cfg.desktop_y = y;
+        let result = state.lock().preferences.save(&cfg);
+        if let Err(e) = result {
+            warn(&format!("桌面位置未保存，请检查文件权限后重试。\n{e}"));
+            return false;
         }
-        if taskbar_on {
-            if let Err(e) = taskbar::enable(host.hwnd(), state.clone(), formats) {
-                Self::taskbar_failed(state, e);
-            }
-        } else {
-            taskbar::disable();
-        }
-        {
-            let mut s = state.lock();
-            // City/coords change must drop stale forecast from previous city.
-            s.weather_by_date.clear();
-            s.weather_temps.clear();
-            weather::clear_cache();
-            if let Some(p) = s.popup.as_ref() {
-                let _ = PopupWindow::apply_pin_style(p.hwnd(), s.config.calendar_pinned);
-                PopupWindow::apply_effects_hwnd(
-                    p.hwnd(),
-                    s.config.window_effect_enabled,
-                    &s.config.window_effect,
-                );
-            }
-        }
-        Self::refresh_weather_async_on(state, Some(host.hwnd()));
-        state.lock().log("settings_applied");
-        Ok(())
+        state.lock().config = cfg;
+        true
     }
 
     fn open_settings(host: &Host, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
@@ -513,6 +535,7 @@ impl App {
         if s.weather_generation != pending.generation || !s.config.weather_enabled {
             return;
         }
+        s.weather_status = pending.status;
         if pending.ok {
             let n_icons = pending.map.len();
             let n_temps = pending.temps.len();
@@ -526,6 +549,7 @@ impl App {
             Self::repaint_all(&s);
         } else {
             s.log(pending.message);
+            Self::repaint_all(&s);
         }
     }
 
@@ -544,12 +568,17 @@ impl App {
                     s.weather_temps.clear();
                     Self::repaint_all(&s);
                 }
+                s.weather_status = "";
                 s.weather_generation = s.weather_generation.wrapping_add(1);
                 weather::clear_cache();
                 *PENDING_WEATHER.lock() = None;
                 return;
             }
             s.weather_generation = s.weather_generation.wrapping_add(1);
+            if s.weather_by_date.is_empty() {
+                s.weather_status = "正在获取天气…";
+                Self::repaint_all(&s);
+            }
             let gen = s.weather_generation;
             let span = s.grid_date_span();
             (
@@ -572,6 +601,7 @@ impl App {
             let pending = match result {
                 Ok(bundle) => PendingWeather {
                     generation: gen,
+                    status: if bundle.icons.is_empty() { "暂无预报" } else { "" },
                     map: bundle.icons,
                     temps: bundle.temps,
                     ok: true,
@@ -581,6 +611,11 @@ impl App {
                     generation: gen,
                     map: HashMap::new(),
                     temps: HashMap::new(),
+                    status: match e {
+                        weather::WeatherError::OutOfRange | weather::WeatherError::NotFound => "暂无预报",
+                        weather::WeatherError::Offline => "网络连接失败，稍后重试",
+                        _ => "天气更新失败，稍后重试",
+                    },
                     ok: false,
                     message: format!("weather_fetch_failed_keep_cache: {e}"),
                 },
@@ -627,36 +662,6 @@ impl App {
         } else {
             Self::show_popup_near_clock(host, state)
         }
-    }
-
-    fn toggle_theme(state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
-        let mut s = state.lock();
-        s.config.theme = if s.config.theme == "dark" {
-            "light".into()
-        } else {
-            "dark".into()
-        };
-        save_config(&s.config);
-        let theme = s.config.theme.clone();
-        s.log(format!("theme={theme}"));
-        Self::repaint_all(&s);
-        Ok(())
-    }
-
-    fn toggle_pin(state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
-        let (hwnd, pinned) = {
-            let mut s = state.lock();
-            s.config.calendar_pinned = !s.config.calendar_pinned;
-            save_config(&s.config);
-            let pinned = s.config.calendar_pinned;
-            s.log(format!("calendar_pinned={pinned}"));
-            (s.popup.as_ref().map(|p| p.hwnd()), pinned)
-        };
-        if let Some(hwnd) = hwnd {
-            let _ = PopupWindow::apply_pin_style(hwnd, pinned);
-            state.lock().popup.as_ref().map(|p| p.invalidate());
-        }
-        Ok(())
     }
 
     fn ensure_popup(
@@ -714,13 +719,13 @@ impl App {
         Ok(())
     }
 
-    fn show_desktop(host: &Host, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
+    fn show_desktop(host: HWND, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
         let (need_create, x, y) = {
             let s = state.lock();
             (s.desktop.is_none(), s.config.desktop_x, s.config.desktop_y)
         };
         if need_create {
-            let d = DesktopWindow::create(host.hwnd(), state.clone(), x, y)?;
+            let d = DesktopWindow::create(host, state.clone(), x, y)?;
             let mut s = state.lock();
             if s.desktop.is_none() {
                 s.desktop = Some(d);
@@ -735,19 +740,12 @@ impl App {
         Ok(())
     }
 
-    fn hide_desktop(state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
+    fn hide_desktop(state: &Arc<Mutex<SharedState>>) {
         let desktop = state.lock().desktop.take();
         if let Some(d) = desktop {
-            if let Some((x, y)) = d.position() {
-                let mut s = state.lock();
-                s.config.desktop_x = x;
-                s.config.desktop_y = y;
-                save_config(&s.config);
-            }
             d.destroy();
             state.lock().log("desktop_destroyed_on_hide");
         }
-        Ok(())
     }
 
     fn repaint_all(s: &SharedState) {
@@ -771,8 +769,10 @@ pub fn clock_formats_from(cfg: &Config) -> Option<(String, String)> {
     }
 }
 
-pub fn save_config_file(cfg: &Config) {
-    save_config(cfg);
+fn warn(text: &str) {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    let body = windows::core::HSTRING::from(text);
+    unsafe { let _ = MessageBoxW(None, &body, windows::core::w!("松鼠日历"), MB_OK | MB_ICONWARNING); }
 }
 
 fn shift_month(d: NaiveDate, delta: i32) -> NaiveDate {
@@ -787,20 +787,6 @@ fn shift_month(d: NaiveDate, delta: i32) -> NaiveDate {
         y += 1;
     }
     NaiveDate::from_ymd_opt(y, m as u32, 1).unwrap()
-}
-
-fn config_path() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("li-calendar-native").join("config.json")
-}
-
-fn legacy_config_path() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("pro.softsoft.li-calendar").join("liConfig.json")
 }
 
 #[derive(Default, Deserialize)]
@@ -881,44 +867,6 @@ fn merge_legacy(mut cfg: Config, leg: &LegacyLiConfig) -> Config {
         cfg.window_effect = e.clone();
     }
     cfg
-}
-
-fn load_config() -> Config {
-    let path = config_path();
-    if let Ok(bytes) = std::fs::read(&path) {
-        let text = strip_bom(&bytes);
-        if let Ok(c) = serde_json::from_str::<Config>(&text) {
-            return c;
-        }
-    }
-    let mut cfg = Config::default();
-    if let Ok(bytes) = std::fs::read(legacy_config_path()) {
-        let text = strip_bom(&bytes);
-        if let Ok(leg) = serde_json::from_str::<LegacyLiConfig>(&text) {
-            cfg = merge_legacy(cfg, &leg);
-            save_config(&cfg);
-            return cfg;
-        }
-    }
-    cfg
-}
-
-fn strip_bom(bytes: &[u8]) -> String {
-    if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        String::from_utf8_lossy(&bytes[3..]).into_owned()
-    } else {
-        String::from_utf8_lossy(bytes).into_owned()
-    }
-}
-
-fn save_config(cfg: &Config) {
-    let path = config_path();
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if let Ok(text) = serde_json::to_string_pretty(cfg) {
-        let _ = std::fs::write(path, text);
-    }
 }
 
 fn write_lifecycle_dump(lines: &[String]) -> std::io::Result<()> {

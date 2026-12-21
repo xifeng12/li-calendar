@@ -106,13 +106,9 @@ fn set_autostart(enabled: bool) -> Result<()> {
     })?.join().map_err(|_| Error::new(E_FAIL, "Startup shortcut worker failed"))?
 }
 
-pub fn sync_autostart(enabled: bool) {
+pub fn sync_autostart(enabled: bool) -> Result<()> {
     if std::env::var_os("LI_CALENDAR_TEST_MODE").is_some() {
-        return;
+        return Ok(());
     }
-    if let Err(error) = set_autostart(enabled) {
-        use windows::Win32::UI::WindowsAndMessaging::*;
-        let message = HSTRING::from(format!("无法同步开机自启动设置。请检查权限。\n{error}"));
-        unsafe { let _ = MessageBoxW(None, &message, w!("松鼠日历"), MB_OK | MB_ICONWARNING); }
-    }
+    set_autostart(enabled)
 }

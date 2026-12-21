@@ -155,6 +155,7 @@ pub struct PaintView<'a> {
     pub dual_anim: DualEventAnim,
     pub weather: Option<&'a HashMap<NaiveDate, WeatherIcon>>,
     /// Real Open-Meteo max/min for the selected day; None when weather off or no data.
+    pub weather_status: &'a str,
     pub selected_temp: Option<(f64, f64)>,
 }
 
@@ -312,7 +313,7 @@ pub unsafe fn paint_month(
             let icon_brush = if kind == Hover::Pin && view.pinned {
                 &brush_accent
             } else {
-                &brush_sec
+                &brush_text
             };
             match kind {
                 Hover::Theme => {
@@ -323,23 +324,25 @@ pub unsafe fn paint_month(
                     }
                 }
                 Hover::Pin => draw_pin(rt, cx, cy, icon_brush, view.pinned)?,
-                Hover::Notifications => {
-                    draw_bell(rt, cx, cy, &brush_text);
-                    if hovered {
-                        draw_text(rt, &ctx.dwrite, "通知中心", &today_fmt, &brush_text,
-                            cx - 34.0, cy + 15.0, 68.0, 20.0)?;
-                    }
-                }
-                Hover::Settings => {
-                    draw_gear(rt, cx, cy, &brush_text);
-                    if hovered {
-                        draw_text(rt, &ctx.dwrite, "设置", &today_fmt, &brush_text,
-                            cx - 20.0, cy + 15.0, 40.0, 20.0)?;
-                    }
-                }
+                Hover::Notifications => draw_bell(rt, cx, cy, icon_brush),
+                Hover::Settings => draw_gear(rt, cx, cy, icon_brush),
                 Hover::Close => draw_chevron_down(rt, cx, cy, icon_brush),
                 _ => {}
             }
+        }
+        let tip = match view.hover {
+            Hover::Theme if view.dark => "切换到浅色主题",
+            Hover::Theme => "切换到深色主题",
+            Hover::Pin if view.pinned => "取消置顶",
+            Hover::Pin => "置顶月历",
+            Hover::Notifications => "打开 Windows 通知中心",
+            Hover::Settings => "打开设置",
+            Hover::Close => "收起到托盘",
+            _ => view.weather_status,
+        };
+        if !tip.is_empty() {
+            draw_text(rt, &ctx.dwrite, tip, &today_fmt, &brush_text,
+                width - layout.pad - 164.0, layout.header_top + 42.0, 164.0, 21.0)?;
         }
     }
 
@@ -864,7 +867,7 @@ fn cell_caption(
         }
         if view.dual_anim.active && !view.dual_anim.finished(view.now_ms) {
             let t = view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32;
-            let idx = if t < 0.5 { 0 } else { 1.min(cell.events.len() - 1) };
+            let idx = usize::from((0.5..0.96).contains(&t));
             return short_event_caption(&cell.events[idx]);
         }
         return short_event_caption(&cell.events[0]);
@@ -890,14 +893,9 @@ fn caption_fade_alpha(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> f32
         return 1.0;
     }
     let t = view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32;
-    // Crossfade: dip in the middle so mid-anim frames differ from settled.
-    if t < 0.4 {
-        1.0 - (t / 0.4) * 0.75
-    } else if t < 0.6 {
-        0.25
-    } else {
-        0.25 + ((t - 0.6) / 0.4) * 0.75
-    }
+    // Keep the second title readable for over one second before settling.
+    let distance = (t - 0.5).abs().min((t - 0.96).abs());
+    0.25 + 0.75 * (distance / 0.04).min(1.0)
 }
 
 fn dual_anim_t(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> Option<f32> {
@@ -1506,7 +1504,7 @@ pub fn hit_test(
                 };
             }
         }
-        if (layout.pad..layout.pad + 116.0).contains(&x)
+        if (layout.pad..layout.nav_centers(width)[0].1 - BTN * 0.5 - 4.0).contains(&x)
             && (layout.nav_top..layout.nav_top + layout.nav_h).contains(&y) {
             return Hit::JumpDate;
         }
@@ -1551,4 +1549,15 @@ pub fn hover_from_hit(hit: Hit) -> Hover {
 #[allow(dead_code)]
 pub fn client_size(rect: RECT) -> (f32, f32) {
     ((rect.right - rect.left) as f32, (rect.bottom - rect.top) as f32)
+}
+
+#[test]
+fn jump_hit_includes_both_month_widths_but_excludes_today() {
+    let layout = ChromeLayout::compute(368., 680., true, true);
+    let (_, today, y) = layout.nav_centers(368.)[0];
+    let hit = |x| hit_test(x, y, 368., 680., true, true);
+    for x in [22., 108., 117., 120., 129., 138., 185., 197.] {
+        assert!(matches!(hit(x), Hit::JumpDate));
+    }
+    assert!(matches!(hit(today), Hit::Today));
 }

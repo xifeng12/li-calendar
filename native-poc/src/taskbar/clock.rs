@@ -27,6 +27,17 @@ struct FormatSnapshot {
     values: [Option<String>; 5],
     /// True only when HKCU\Control Panel\International was opened successfully.
     key_opened: bool,
+    /// Absent in pre-v0.1.1 backups. Only restore keys still matching our write.
+    #[serde(default)]
+    applied: Option<[Option<String>; 5]>,
+}
+
+// An external edit detected during crash recovery must also survive the
+// automatic re-enable that follows recovery in this same session.
+static EXTERNAL: RwLock<[bool; 5]> = RwLock::new([false; 5]);
+
+fn requested(time: &str, date: &str) -> [Option<String>; 5] {
+    std::array::from_fn(|i| Some(if i < 3 { time } else { date }.to_owned()))
 }
 
 static CLOCK_RECT: Lazy<RwLock<Option<RECT>>> = Lazy::new(|| RwLock::new(None));
@@ -150,15 +161,19 @@ fn persist_original(snap: &FormatSnapshot) -> Result<()> {
     Ok(())
 }
 
-pub fn recover_on_startup() -> Result<()> {
+pub fn recover_on_startup(legacy_formats: Option<(String, String)>) -> Result<()> {
     let path = recovery_path()?;
     if !path.try_exists()? {
         return Ok(());
     }
-    let snap: FormatSnapshot = serde_json::from_slice(&std::fs::read(path)?)
+    let mut snap: FormatSnapshot = serde_json::from_slice(&std::fs::read(path)?)
         .map_err(|_| win32_err("invalid clock recovery file"))?;
     if !snap.key_opened || snap.values.iter().all(Option::is_none) {
         return Err(win32_err("empty clock recovery file"));
+    }
+    if snap.applied.is_none() {
+        let (time, date) = legacy_formats.ok_or_else(|| win32_err("旧备份缺少写入记录，请先核对原配置"))?;
+        snap.applied = Some(requested(&time, &date));
     }
     *SAVED_FORMATS.write() = Some(snap);
     restore_system_clock()?;
@@ -167,15 +182,17 @@ pub fn recover_on_startup() -> Result<()> {
 }
 
 pub fn apply_custom_clock_text(time_format: &str, date_format: &str) -> Result<()> {
-    {
-        let mut saved = SAVED_FORMATS.write();
-        if saved.is_none() {
-            let snap = try_read_all_formats()?;
-            persist_original(&snap)?;
-            *saved = Some(snap);
-        }
+    // Finish the previous transaction before an explicit format change.
+    restore_system_clock()?;
+    let mut snap = try_read_all_formats()?;
+    let mut next = requested(time_format, date_format);
+    for (i, protected) in EXTERNAL.read().iter().enumerate() {
+        if *protected { next[i] = None; }
     }
-    write_custom_formats(time_format, date_format)?;
+    snap.applied = Some(next.clone());
+    persist_original(&snap)?;
+    *SAVED_FORMATS.write() = Some(snap.clone());
+    write_changes(&snap.values, &next, true)?;
     invalidate_clock();
     Ok(())
 }
@@ -185,8 +202,13 @@ pub fn restore_system_clock() -> Result<()> {
     let Some(snap) = saved.as_ref() else {
         return Ok(());
     };
-    write_snapshot(snap)?;
-    if try_read_all_formats()? != *snap {
+    let current = try_read_all_formats()?.values;
+    let (target, external) = restore_plan(snap, &current)?;
+    for (flag, changed) in EXTERNAL.write().iter_mut().zip(external) {
+        *flag |= changed;
+    }
+    write_changes(&current, &target, false)?;
+    if try_read_all_formats()?.values != target {
         return Err(win32_err("clock restore verification failed"));
     }
     std::fs::remove_file(recovery_path()?)?;
@@ -238,6 +260,7 @@ fn try_read_all_formats() -> Result<FormatSnapshot> {
         Ok(FormatSnapshot {
             values,
             key_opened: true,
+            applied: None,
         })
     }
 }
@@ -250,57 +273,35 @@ impl Drop for ClockKey {
     }
 }
 
-fn write_custom_formats(time_format: &str, date_format: &str) -> Result<()> {
-    unsafe {
-        let mut key = HKEY::default();
-        if RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            w!("Control Panel\\International"),
-            Some(0),
-            KEY_ALL_ACCESS,
-            &mut key,
-        )
-        .is_err()
-        {
-            return Err(win32_err("RegOpenKeyExW International KEY_ALL_ACCESS failed"));
+type Values = [Option<String>; 5];
+
+fn restore_plan(snap: &FormatSnapshot, current: &Values) -> Result<(Values, [bool; 5])> {
+    let applied = snap.applied.as_ref().ok_or_else(|| win32_err("missing clock ownership"))?;
+    let mut target = current.clone();
+    let mut external = [false; 5];
+    for i in 0..5 {
+        if applied[i].is_some() && current[i] == applied[i] {
+            target[i] = snap.values[i].clone();
+        } else {
+            external[i] = applied[i].is_none() || current[i] != snap.values[i];
         }
-        let _guard = ClockKey(key);
-        let tw = HSTRING::from(time_format);
-        set_sz(key, FORMAT_KEY_NAMES[0], &tw)?;
-        set_sz(key, FORMAT_KEY_NAMES[1], &tw)?;
-        set_sz(key, FORMAT_KEY_NAMES[2], &tw)?;
-        let dw = HSTRING::from(date_format);
-        set_sz(key, FORMAT_KEY_NAMES[3], &dw)?;
-        set_sz(key, FORMAT_KEY_NAMES[4], &dw)?;
-        if RegFlushKey(key).is_err() {
-            return Err(win32_err("RegFlushKey failed after custom clock write"));
-        }
-        Ok(())
     }
+    Ok((target, external))
 }
 
-fn write_snapshot(snap: &FormatSnapshot) -> Result<()> {
-    if !snap.key_opened {
-        return Err(win32_err(
-            "cannot restore clock: original snapshot was not from a successful registry read",
-        ));
-    }
+fn write_changes(before: &Values, after: &Values, applying: bool) -> Result<()> {
     unsafe {
+        if before == after { return Ok(()); }
         let mut key = HKEY::default();
-        if RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            w!("Control Panel\\International"),
-            Some(0),
-            KEY_ALL_ACCESS,
-            &mut key,
-        )
-        .is_err()
-        {
-            return Err(win32_err("RegOpenKeyExW failed during clock restore"));
-        }
+        RegOpenKeyExW(HKEY_CURRENT_USER, w!("Control Panel\\International"), Some(0),
+            KEY_QUERY_VALUE | KEY_SET_VALUE, &mut key).ok()?;
         let _guard = ClockKey(key);
         for (i, name) in FORMAT_KEY_NAMES.iter().enumerate() {
-            match &snap.values[i] {
+            if before[i] == after[i] || (applying && after[i].is_none()) { continue; }
+            if read_sz_opt(key, *name)? != before[i] {
+                return Err(win32_err("系统日期或时间格式刚刚发生变化，请重试"));
+            }
+            match &after[i] {
                 Some(v) => {
                     let hv = HSTRING::from(v.as_str());
                     set_sz(key, *name, &hv)?;
@@ -351,4 +352,20 @@ unsafe fn set_sz(key: HKEY, name: PCWSTR, value: &HSTRING) -> Result<()> {
         return Err(win32_err("RegSetValueExW failed"));
     }
     Ok(())
+}
+
+#[test]
+fn recovery_preserves_external_edits_deletions_and_missing_originals() {
+    let applied = requested("HH:mm", "yyyy-MM-dd");
+    let mut snap = FormatSnapshot {
+        values: requested("H:mm:ss", "M/d/yyyy"), key_opened: true, applied: Some(applied.clone()),
+    };
+    snap.values[2] = None;
+    let mut current = applied;
+    current[1] = Some("tt h:mm".into());
+    current[4] = None;
+    let (restored, protected) = restore_plan(&snap, &current).unwrap();
+    assert_eq!(protected, [false, true, false, false, true]);
+    assert_eq!(restored, [Some("H:mm:ss".into()), Some("tt h:mm".into()), None, Some("M/d/yyyy".into()), None]);
+    assert_eq!(restore_plan(&snap, &restored).unwrap().0, restored);
 }

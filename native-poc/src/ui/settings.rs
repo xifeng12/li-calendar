@@ -1,8 +1,8 @@
 //! Native Win32 settings surface (modeless).
 
 use super::surface::Surface;
-use crate::app::{save_config_file, SharedState};
-use crate::host::{Host, HostCommand};
+use crate::app::{App, Config, SharedState};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, GetKeyState, SetFocus, VK_ESCAPE, VK_SHIFT, VK_TAB};
 use crate::weather::{self, locations};
 use parking_lot::Mutex;
 use std::cell::RefCell;
@@ -14,6 +14,7 @@ use windows::Win32::Graphics::Gdi::{
     RedrawWindow, ScreenToClient, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW,
 };
 use windows::Win32::UI::Controls::SetScrollInfo;
+use windows::Win32::System::SystemServices::SS_ENDELLIPSIS;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -36,6 +37,7 @@ const IDC_PIN: i32 = 2012;
 const IDC_WIN_EFFECT: i32 = 2013;
 const IDC_PROVINCE: i32 = 2105;
 const IDC_PREFECTURE: i32 = 2106;
+const IDC_PENDING: i32 = 2107;
 const IDC_RESULTS: i32 = 2104;
 const IDC_CITY: i32 = 2100;
 const IDC_TIME_FMT: i32 = 2101;
@@ -64,6 +66,11 @@ const EFFECT_PRESETS: &[&str] = &[
     "tabbed-dark",
     "tabbed-light",
 ];
+
+const EFFECT_LABELS: &[&str] = &[
+    "磨砂玻璃", "模糊", "云母", "深色云母", "浅色云母", "分层背景", "深色分层", "浅色分层",
+];
+const COMBOS: [i32; 5] = [IDC_EFFECT_KIND, IDC_TIME_FMT, IDC_DATE_FMT, IDC_PROVINCE, IDC_PREFECTURE];
 
 pub struct SettingsWindow {
     hwnd: HWND,
@@ -108,7 +115,8 @@ impl SettingsWindow {
                 }
             };
 
-            let dark = state.lock().config.theme == "dark";
+            let initial = state.lock().config.clone();
+            let dark = initial.theme == "dark";
             let surface = Surface::new(hwnd, dark);
             surface.frame(hwnd);
             if let Some(work) = super::dpi::work_area_for_hwnd(hwnd) {
@@ -118,7 +126,7 @@ impl SettingsWindow {
                     (work.top+work.bottom-height)/2, width, height, SWP_NOZORDER | SWP_NOACTIVATE)?;
             }
             let ctx = Box::new(SettingsCtx {
-                surface, state, host: parent, cities: RefCell::new(Vec::new()),
+                surface, initial, state, host: parent, cities: RefCell::new(Vec::new()),
                 selected: RefCell::new(None), search: RefCell::new(None),
             });
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(ctx) as isize);
@@ -135,7 +143,47 @@ impl SettingsWindow {
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_SHOW);
             let _ = SetForegroundWindow(self.hwnd);
+            if let Ok(first) = GetDlgItem(Some(self.hwnd), IDC_DESKTOP) {
+                let _ = SetFocus(Some(first));
+            }
         }
+    }
+
+    pub unsafe fn handle_key(hwnd: HWND, msg: &MSG) -> bool {
+        if msg.message != WM_KEYDOWN || (msg.hwnd != hwnd && !IsChild(hwnd, msg.hwnd).as_bool()) {
+            return false;
+        }
+        let key = msg.wParam.0 as u16;
+        if key != VK_TAB.0 && key != VK_ESCAPE.0 { return false; }
+        for id in COMBOS {
+            if let Ok(combo) = GetDlgItem(Some(hwnd), id) {
+                if SendMessageW(combo, CB_GETDROPPEDSTATE, None, None).0 != 0 {
+                    if key == VK_ESCAPE.0 { return false; } // native cancel restores the selection
+                    SendMessageW(combo, CB_SHOWDROPDOWN, Some(WPARAM(0)), None);
+                }
+            }
+        }
+        if key == VK_ESCAPE.0 {
+            let _ = DestroyWindow(hwnd);
+            return true;
+        }
+        let mut current = GetFocus();
+        if let Ok(parent) = GetParent(current) {
+            if parent != hwnd && IsChild(hwnd, parent).as_bool() { current = parent; }
+        }
+        if let Ok(next) = GetNextDlgTabItem(hwnd, Some(current), GetKeyState(VK_SHIFT.0 as i32) < 0) {
+            let mut client = RECT::default();
+            let mut r = RECT::default();
+            if GetClientRect(hwnd, &mut client).is_ok() && GetWindowRect(next, &mut r).is_ok() {
+                let mut point = POINT { x: r.left, y: r.top };
+                let _ = ScreenToClient(hwnd, &mut point);
+                let bottom = point.y + r.bottom - r.top;
+                let delta = if point.y < 8 { point.y - 8 } else { (bottom + 8 - client.bottom).max(0) };
+                scroll(hwnd, SB_ENDSCROLL, delta);
+            }
+            let _ = SetFocus(Some(next));
+        }
+        true
     }
 
     pub fn close(self) {
@@ -149,6 +197,7 @@ impl SettingsWindow {
 
 struct SettingsCtx {
     surface: Surface,
+    initial: Config,
     state: Arc<Mutex<SharedState>>,
     host: HWND,
     cities: RefCell<Vec<weather::GeocodeResult>>,
@@ -199,11 +248,23 @@ unsafe fn update_districts(hwnd: HWND, ctx: &SettingsCtx, change_province: bool,
 
 unsafe fn show_places(hwnd: HWND, ctx: &SettingsCtx, places: Vec<weather::GeocodeResult>) {
     ctx.search.borrow_mut().take();
+    set_pending(hwnd, ctx, None);
     if let Ok(btn) = GetDlgItem(Some(hwnd), IDC_GEOCODE) {
         set_edit_text(btn, "搜索地点");
     }
     fill_cities(hwnd, &places);
     *ctx.cities.borrow_mut() = places;
+}
+
+unsafe fn set_pending(hwnd: HWND, ctx: &SettingsCtx, city: Option<weather::GeocodeResult>) {
+    if let Ok(label) = GetDlgItem(Some(hwnd), IDC_PENDING) {
+        let text = match &city {
+            Some(c) => format!("待保存地点  {}", c.name),
+            None => "未选新地点，保存时保留原地点".into(),
+        };
+        set_edit_text(label, &text);
+    }
+    *ctx.selected.borrow_mut() = city;
 }
 
 unsafe fn fill_cities(hwnd: HWND, cities: &[weather::GeocodeResult]) {
@@ -307,6 +368,13 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
         SendMessageW(h, BM_SETCHECK, Some(WPARAM(checked as usize)), None);
         Ok(())
     };
+    let note = |id, title: &str, y| -> Result<()> {
+        let text = HSTRING::from(title);
+        let h = add(w!("STATIC"), PCWSTR(text.as_ptr()), id,
+            WINDOW_STYLE(SS_ENDELLIPSIS.0), margin, y, width, 23)?;
+        surface.control(h, false);
+        Ok(())
+    };
     let mut y = 12;
     for (title, rows) in [
         (w!("常规"), &[
@@ -333,10 +401,21 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
             let x = margin + (i % 2) as i32 * (half + gap);
             toggle(id, label, checked, x, y, half)?;
             if id == IDC_WIN_EFFECT {
-                edit_or_combo(hwnd, hinst, IDC_EFFECT_KIND, &cfg.window_effect, EFFECT_PRESETS,
+                let name = EFFECT_PRESETS.iter().position(|v| *v == cfg.window_effect)
+                    .map(|i| EFFECT_LABELS[i]).unwrap_or(&cfg.window_effect);
+                edit_or_combo(hwnd, hinst, IDC_EFFECT_KIND, name, EFFECT_LABELS,
                     margin + half + gap, px(y+5), half, surface)?;
             }
             if i % 2 == 1 || i + 1 == rows.len() { y += 44; }
+            if id == IDC_PIN {
+                note(0, "桌面日历常驻桌面，也可右键托盘图标隐藏。", y)?;
+                note(0, "置顶时月历保持在前，关闭后点别处就会收起。", y+22)?;
+                y += 48;
+            }
+            if id == IDC_AUTOSTART {
+                note(0, "接管后点击时钟打开松鼠日历，取消接管可恢复系统日历。", y)?;
+                y += 26;
+            }
         }
         y += 9;
     }
@@ -344,7 +423,10 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
     heading(w!("任务栏时钟"), y)?;
     y += 27;
     toggle(IDC_CUSTOM_CLOCK, w!("自定义任务栏时钟格式"), cfg.custom_tray_clock, margin, y, width)?;
-    y += 48;
+    y += 44;
+    note(0, "仅接管时生效。保存会更改当前 Windows 账户的日期和", y)?;
+    note(0, "时间格式，可能影响其他应用。取消勾选并保存可恢复。", y+22)?;
+    y += 50;
     for (id, title, value, presets) in [
         (IDC_TIME_FMT, w!("时间格式"), &cfg.time_format, TIME_PRESETS),
         (IDC_DATE_FMT, w!("日期格式"), &cfg.date_format, DATE_PRESETS),
@@ -358,11 +440,15 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
     heading(w!("天气地点"), y)?;
     y += 27;
     toggle(IDC_WEATHER, w!("显示天气"), cfg.weather_enabled, margin, y, width)?;
-    y += 47;
+    y += 44;
+    let active = if !cfg.weather_enabled { "已关闭" } else { &cfg.weather_city };
+    note(0, &format!("当前生效  {active}"), y)?;
+    note(0, "搜索或按省市筛选，再点选下方结果。关闭天气会保留地点。", y + 22)?;
+    y += 48;
     let city = add(w!("EDIT"), PCWSTR::null(), IDC_CITY, WS_TABSTOP |
         WINDOW_STYLE(ES_AUTOHSCROLL as u32), margin, y+3, width-px(104), 28)?;
     surface.input(city, false);
-    set_edit_text(city, &cfg.weather_city);
+    set_edit_text(city, "");
     button(IDC_GEOCODE, w!("搜索地点"), margin+width-px(96), y, px(96))?;
     y += 43;
     for (id, x) in [(IDC_PROVINCE, margin), (IDC_PREFECTURE, margin+half+gap)] {
@@ -377,7 +463,9 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
     let current = locations::current(&cfg.weather_city);
     set_options(hwnd, IDC_PROVINCE, &locations::provinces(), current.map(|v| v.0));
     update_districts(hwnd, &*ptr, true, current.map(|v| v.1));
-    y += 124;
+    y += 114;
+    note(IDC_PENDING, "未选新地点，保存时保留原地点", y)?;
+    y += 28;
     button(IDC_SAVE, w!("保存"), margin+width-px(200), y, px(96))?;
     button(IDC_CANCEL, w!("取消"), margin+width-px(96), y, px(96))?;
     let info = SCROLLINFO {
@@ -478,24 +566,13 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
             }
             let ctx = &*ptr;
             match id {
-                IDC_TASKBAR if (wp.0 >> 16) == 0 => {
-                    let enable = chk(hwnd, IDC_TASKBAR);
-                    if enable {
-                        let formats = crate::app::clock_formats_from(&ctx.state.lock().config);
-                        if let Err(e) = crate::taskbar::enable(ctx.host, ctx.state.clone(), formats) {
-                            SendMessageW(HWND(lp.0 as *mut _), BM_SETCHECK, Some(WPARAM(0)), None);
-                            show_info(hwnd, &format!("无法接管系统时钟：{e}"));
-                        }
-                    } else {
-                        crate::taskbar::disable();
-                    }
-                }
                 IDC_PROVINCE | IDC_PREFECTURE if (wp.0 >> 16) as u32 == CBN_SELCHANGE => {
+                    if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_CITY) { set_edit_text(edit, ""); }
                     update_districts(hwnd, ctx, id == IDC_PROVINCE, None);
                     scroll(hwnd, SB_BOTTOM, 0);
                 }
                 IDC_CITY if (wp.0 >> 16) as u32 == EN_CHANGE => {
-                    ctx.selected.borrow_mut().take();
+                    set_pending(hwnd, ctx, None);
                     if let Ok(list) = GetDlgItem(Some(hwnd), IDC_RESULTS) {
                         SendMessageW(list, LB_SETCURSEL, Some(WPARAM(usize::MAX)), None);
                     }
@@ -511,17 +588,15 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                         }
                         set_edit_text(edit, &city.name);
                         SendMessageW(list, LB_SETCURSEL, Some(WPARAM(index)), None);
-                        *ctx.selected.borrow_mut() = Some(city);
+                        set_pending(hwnd, ctx, Some(city));
                     }
                 }
                 IDC_GEOCODE => {
                     let Ok(edit) = GetDlgItem(Some(hwnd), IDC_CITY) else { return LRESULT(0) };
                     let name = get_edit_text(edit).trim().to_owned();
                     if name.is_empty() {
-                        ctx.search.borrow_mut().take();
-                        *ctx.cities.borrow_mut() = common_cities();
-                        fill_cities(hwnd, &ctx.cities.borrow());
-                        set_edit_text(HWND(lp.0 as *mut _), "搜索地点");
+                        show_places(hwnd, ctx, common_cities());
+                        scroll(hwnd, SB_BOTTOM, 0);
                         return LRESULT(0);
                     }
                     let local = locations::search(&name);
@@ -530,6 +605,7 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                         scroll(hwnd, SB_BOTTOM, 0);
                         return LRESULT(0);
                     }
+                    show_places(hwnd, ctx, Vec::new());
                     set_edit_text(HWND(lp.0 as *mut _), "搜索中…");
                     let (tx, rx) = std::sync::mpsc::channel();
                     *ctx.search.borrow_mut() = Some(rx);
@@ -538,7 +614,8 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                         let (cities, error) = match weather::geocode(&name) {
                             Ok(list) if !list.is_empty() => (list, String::new()),
                             Ok(_) | Err(weather::WeatherError::NotFound) => (vec![], "未找到匹配地点，请换一个名称。".into()),
-                            Err(e) => (vec![], format!("地点搜索失败：{e}")),
+                            Err(weather::WeatherError::Offline) => (vec![], "网络未连接。请联网后重试，或按省市筛选。".into()),
+                            Err(_) => (vec![], "地点搜索失败。请稍后重试，或按省市筛选。".into()),
                         };
                         if tx.send((name, cities, error)).is_ok() {
                             let _ = PostMessageW(Some(HWND(target as *mut _)), WM_GEOCODE_DONE, WPARAM(0), LPARAM(0));
@@ -546,7 +623,7 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                     });
                 }
                 IDC_SAVE => {
-                    let mut cfg = ctx.state.lock().config.clone();
+                    let mut cfg = ctx.initial.clone();
                     cfg.desktop_enabled = chk(hwnd, IDC_DESKTOP);
                     cfg.taskbar_enabled = chk(hwnd, IDC_TASKBAR);
                     cfg.custom_tray_clock = chk(hwnd, IDC_CUSTOM_CLOCK);
@@ -564,22 +641,12 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                     cfg.weather_enabled = chk(hwnd, IDC_WEATHER);
                     cfg.reduce_motion = chk(hwnd, IDC_REDUCE_MOTION);
                     cfg.autostart = chk(hwnd, IDC_AUTOSTART);
-                    let edit_city = if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_CITY) {
-                        get_edit_text(edit)
-                    } else {
-                        cfg.weather_city.clone()
-                    };
-                    let name = edit_city.trim();
-                    if let Some(city) = ctx.selected.borrow().as_ref().filter(|c| c.name == name) {
+                    if let Some(city) = ctx.selected.borrow().as_ref() {
                         cfg.weather_city = city.name.clone();
                         cfg.weather_lat = city.latitude;
                         cfg.weather_lon = city.longitude;
-                    } else if name != cfg.weather_city.trim() {
-                        cfg.weather_city = name.to_owned();
-                        cfg.weather_lat = 0.0;
-                        cfg.weather_lon = 0.0;
                     }
-                    if cfg.weather_enabled && (name.is_empty() || (cfg.weather_lat == 0.0 && cfg.weather_lon == 0.0)) {
+                    if cfg.weather_enabled && (cfg.weather_city.is_empty() || (cfg.weather_lat == 0.0 && cfg.weather_lon == 0.0)) {
                         show_info(hwnd, "请在列表中选择城市或区县，再保存。");
                         return LRESULT(0);
                     }
@@ -598,23 +665,16 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                     if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_EFFECT_KIND) {
                         let t = get_edit_text(edit);
                         if !t.trim().is_empty() {
-                            cfg.window_effect = t.trim().to_string();
+                            cfg.window_effect = EFFECT_LABELS.iter().position(|v| *v == t.trim())
+                                .map(|i| EFFECT_PRESETS[i]).unwrap_or(t.trim()).to_owned();
                         }
                     }
-                    {
-                        let mut s = ctx.state.lock();
-                        let city_changed = s.config.weather_lat != cfg.weather_lat
-                            || s.config.weather_lon != cfg.weather_lon
-                            || s.config.weather_city != cfg.weather_city;
-                        if city_changed || !cfg.weather_enabled {
-                            s.weather_by_date.clear();
-                            s.weather_temps.clear();
-                            weather::clear_cache();
-                        }
-                        s.config = cfg.clone();
-                        save_config_file(&s.config);
+                    let current = ctx.state.lock().config.clone();
+                    let cfg = merge_changes(&ctx.initial, cfg, current);
+                    if let Err(message) = App::commit_settings(ctx.host, &ctx.state, cfg) {
+                        show_info(hwnd, &message);
+                        return LRESULT(0);
                     }
-                    Host::post_command(ctx.host, HostCommand::ApplySettings);
                     let _ = DestroyWindow(hwnd);
                 }
                 IDC_CANCEL => {
@@ -653,16 +713,6 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut SettingsCtx;
             if !ptr.is_null() {
                 let state = (*ptr).state.clone();
-                let cfg = state.lock().config.clone();
-                if cfg.taskbar_enabled != crate::taskbar::is_enabled() {
-                    if cfg.taskbar_enabled {
-                        if let Err(e) = crate::taskbar::enable((*ptr).host, state.clone(), crate::app::clock_formats_from(&cfg)) {
-                            state.lock().log(format!("taskbar_restore_failed: {e}"));
-                        }
-                    } else {
-                        crate::taskbar::disable();
-                    }
-                }
                 drop(Box::from_raw(ptr));
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
                 state.lock().settings = None;
@@ -680,4 +730,37 @@ unsafe fn show_info(hwnd: HWND, text: &str) {
 
 fn loword(v: isize) -> u16 {
     (v as u32 & 0xffff) as u16
+}
+
+fn merge_changes(initial: &Config, draft: Config, mut current: Config) -> Config {
+    macro_rules! merge {
+        ($($field:ident),*) => {
+            $(if draft.$field != initial.$field { current.$field = draft.$field; })*
+        }
+    }
+    merge!(desktop_enabled, taskbar_enabled, custom_tray_clock, calendar_pinned, theme,
+        window_effect_enabled, window_effect, footer_visible, footer_festival, footer_yiji,
+        footer_countdown, weather_enabled, reduce_motion, autostart, time_format, date_format);
+    if draft.weather_city != initial.weather_city || draft.weather_lat != initial.weather_lat
+        || draft.weather_lon != initial.weather_lon {
+        current.weather_city = draft.weather_city;
+        current.weather_lat = draft.weather_lat;
+        current.weather_lon = draft.weather_lon;
+    }
+    current
+}
+
+#[test]
+fn saving_drafts_preserves_concurrent_actions() {
+    let initial = Config::default();
+    let mut draft = initial.clone();
+    draft.reduce_motion = true;
+    let mut newest = initial.clone();
+    newest.theme = "dark".into();
+    newest.calendar_pinned = false;
+    newest.desktop_enabled = true;
+    newest.desktop_x = 125;
+    let merged = merge_changes(&initial, draft, newest.clone());
+    newest.reduce_motion = true;
+    assert_eq!(merged, newest);
 }

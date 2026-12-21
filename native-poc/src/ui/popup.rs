@@ -228,22 +228,55 @@ fn should_animate(state: &SharedState) -> bool {
     state.dual_anim.active && !state.dual_anim.finished(now)
 }
 
+// Keep the six rows, footer and hit targets on the same logical canvas.
+fn fitted_size(dpi: u32, work: Option<RECT>) -> (i32, i32) {
+    let mut scale = dpi as f64 / 96.;
+    if let Some(r) = work {
+        scale = scale.min((r.bottom - r.top) as f64 / POPUP_LOGICAL_H as f64)
+            .min((r.right - r.left) as f64 / POPUP_LOGICAL_W as f64);
+    }
+    ((POPUP_LOGICAL_W as f64 * scale).round() as i32,
+     (POPUP_LOGICAL_H as f64 * scale).round() as i32)
+}
+
+unsafe fn pointer(hwnd: HWND, lp: LPARAM) -> (f32, f32) {
+    let mut r = RECT::default();
+    let _ = GetClientRect(hwnd, &mut r);
+    (loword(lp.0) as f32 * POPUP_LOGICAL_W as f32 / r.right.max(1) as f32,
+     hiword(lp.0) as f32 * POPUP_LOGICAL_H as f32 / r.bottom.max(1) as f32)
+}
+
+#[test]
+fn high_dpi_fits_short_and_tall_work_areas() {
+    for height in [728, 1000, 1040, 1400] {
+        let (w,h) = fitted_size(144, Some(RECT { left: 0, top: 0, right: 1920, bottom: height }));
+        assert_eq!(h, height.min(1020));
+        assert!((w as f32 - 368. * h as f32 / 680.).abs() <= 0.5);
+    }
+}
+
 unsafe fn apply_dpi_size(hwnd: HWND) {
     // Logical sizes are *client* DIPs; convert to outer window pixels including border.
     let dpi = dpi::hwnd_dpi(hwnd);
-    let client_w = dpi::dip_to_px(POPUP_LOGICAL_W as f32, dpi);
-    let client_h = dpi::dip_to_px(POPUP_LOGICAL_H as f32, dpi);
     let mut rc = RECT {
         left: 0,
         top: 0,
-        right: client_w,
-        bottom: client_h,
+        right: 0,
+        bottom: 0,
     };
     let style = WINDOW_STYLE(GetWindowLongW(hwnd, GWL_STYLE) as u32);
     let ex = WINDOW_EX_STYLE(GetWindowLongW(hwnd, GWL_EXSTYLE) as u32);
     let _ = AdjustWindowRectEx(&mut rc, style, false, ex);
-    let outer_w = rc.right - rc.left;
-    let outer_h = rc.bottom - rc.top;
+    let frame_w = rc.right - rc.left;
+    let frame_h = rc.bottom - rc.top;
+    let work = dpi::work_area_for_hwnd(hwnd).map(|mut r| {
+        r.right -= frame_w;
+        r.bottom -= frame_h;
+        r
+    });
+    let (client_w, client_h) = fitted_size(dpi, work);
+    let outer_w = client_w + frame_w;
+    let outer_h = client_h + frame_h;
     let mut wr = RECT::default();
     let _ = GetWindowRect(hwnd, &mut wr);
     let _ = SetWindowPos(
@@ -370,9 +403,15 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                         s.config.calendar_pinned,
                         s.selected,
                         s.weather_temps.clone(),
+                        if !s.config.weather_enabled { "" } else if !s.weather_status.is_empty() {
+                            s.weather_status
+                        } else if !s.weather_by_date.contains_key(&s.selected) { "所选日期暂无预报" } else { "" },
                     )
                 };
-                let (dip_w, dip_h) = ctx.d2d.dip_size(pw as f32, ph as f32);
+                let (dip_w, dip_h) = (POPUP_LOGICAL_W as f32, POPUP_LOGICAL_H as f32);
+                if let Some(rt) = &ctx.d2d.render {
+                    rt.SetDpi(96. * pw as f32 / dip_w, 96. * ph as f32 / dip_h);
+                }
                 let selected_temp = snap.11.get(&snap.10).copied();
                 let view = PaintView {
                     dark: snap.1,
@@ -387,6 +426,7 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                     now_ms: GetTickCount64(),
                     dual_anim: snap.8,
                     weather: Some(&snap.7),
+                    weather_status: snap.12,
                     selected_temp,
                 };
                 if let Err(e) = paint::paint_month(&ctx.d2d, &snap.0, dip_w, dip_h, &view) {
@@ -439,13 +479,8 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             LRESULT(0)
         }
         WM_LBUTTONUP => {
-            let dpi = dpi::hwnd_dpi(hwnd);
-            let x = dpi::px_to_dip(loword(lp.0) as f32, dpi);
-            let y = dpi::px_to_dip(hiword(lp.0) as f32, dpi);
-            let mut rc = RECT::default();
-            let _ = GetClientRect(hwnd, &mut rc);
-            let dip_w = dpi::px_to_dip((rc.right - rc.left).max(1) as f32, dpi);
-            let dip_h = dpi::px_to_dip((rc.bottom - rc.top).max(1) as f32, dpi);
+            let (x, y) = pointer(hwnd, lp);
+            let (dip_w, dip_h) = (POPUP_LOGICAL_W as f32, POPUP_LOGICAL_H as f32);
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
             if !ptr.is_null() {
                 let ctx = &*ptr;
@@ -490,13 +525,8 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
 }
 
 unsafe fn hover_at(hwnd: HWND, ctx: &PopupCtx, lp: LPARAM) -> Hover {
-    let dpi = dpi::hwnd_dpi(hwnd);
-    let x = dpi::px_to_dip(loword(lp.0) as f32, dpi);
-    let y = dpi::px_to_dip(hiword(lp.0) as f32, dpi);
-    let mut rc = RECT::default();
-    let _ = GetClientRect(hwnd, &mut rc);
-    let dip_w = dpi::px_to_dip((rc.right - rc.left).max(1) as f32, dpi);
-    let dip_h = dpi::px_to_dip((rc.bottom - rc.top).max(1) as f32, dpi);
+    let (x, y) = pointer(hwnd, lp);
+    let (dip_w, dip_h) = (POPUP_LOGICAL_W as f32, POPUP_LOGICAL_H as f32);
     let footer_visible = ctx.state.lock().config.footer_visible;
     paint::hover_from_hit(paint::hit_test(x, y, dip_w, dip_h, footer_visible, true))
 }

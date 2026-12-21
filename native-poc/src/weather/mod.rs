@@ -68,6 +68,7 @@ pub struct ForecastDay {
 
 #[derive(Debug)]
 pub enum WeatherError {
+    Offline,
     Http(String),
     Parse(String),
     NotFound,
@@ -77,6 +78,7 @@ pub enum WeatherError {
 impl std::fmt::Display for WeatherError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            WeatherError::Offline => write!(f, "network unavailable"),
             WeatherError::Http(e) => write!(f, "http error: {e}"),
             WeatherError::Parse(e) => write!(f, "parse error: {e}"),
             WeatherError::NotFound => write!(f, "not found"),
@@ -137,7 +139,10 @@ pub fn geocode(name: &str) -> Result<Vec<GeocodeResult>, WeatherError> {
     let resp = ureq::get(&url)
         .timeout(StdDuration::from_secs(8))
         .call()
-        .map_err(|e| WeatherError::Http(e.to_string()))?;
+        .map_err(|e| match e {
+            ureq::Error::Transport(_) => WeatherError::Offline,
+            _ => WeatherError::Http(e.to_string()),
+        })?;
     let body = resp
         .into_string()
         .map_err(|e| WeatherError::Http(e.to_string()))?;
@@ -210,7 +215,10 @@ pub fn fetch_forecast_bundle(
     let resp = ureq::get(&url)
         .timeout(StdDuration::from_secs(10))
         .call()
-        .map_err(|e| WeatherError::Http(e.to_string()))?;
+        .map_err(|e| match e {
+            ureq::Error::Transport(_) => WeatherError::Offline,
+            _ => WeatherError::Http(e.to_string()),
+        })?;
     let body = resp
         .into_string()
         .map_err(|e| WeatherError::Http(e.to_string()))?;
@@ -230,7 +238,8 @@ pub fn fetch_forecast_bundle(
             continue;
         }
         let code = codes.get(i).copied().flatten().unwrap_or(255);
-        map.insert(date, select_icon(t, code, parsed.current.as_ref(), parsed.hourly.as_ref()));
+        let icon = select_icon(t, code, parsed.current.as_ref(), parsed.hourly.as_ref());
+        if icon != WeatherIcon::Unknown { map.insert(date, icon); }
         if let (Some(mx), Some(mn)) = (tmax.get(i).copied(), tmin.get(i).copied()) {
             temps.insert(date, (mx, mn));
         }

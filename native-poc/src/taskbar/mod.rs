@@ -50,13 +50,18 @@ pub fn enable(
 }
 
 pub fn disable() -> bool {
-    ENABLED.store(false, Ordering::SeqCst);
-    hook::stop();
-    if let Err(error) = clock::restore_system_clock() {
+    if let Err(error) = try_disable() {
         report_restore_failure(&error);
         return false;
     }
     true
+}
+
+pub fn try_disable() -> Result<()> {
+    clock::restore_system_clock()?;
+    ENABLED.store(false, Ordering::SeqCst);
+    hook::stop();
+    Ok(())
 }
 
 pub fn report_restore_failure(error: &Error) {
@@ -77,17 +82,6 @@ pub fn clock_anchor() -> Option<(i32, i32, i32, i32)> {
 
 pub fn refresh_clock_area() {
     clock::refresh_area_cache();
-}
-
-pub fn refresh_clock_text(formats: Option<(String, String)>) {
-    if !is_enabled() {
-        return;
-    }
-    if let Some((tf, df)) = formats {
-        let _ = clock::apply_custom_clock_text(&tf, &df);
-    } else {
-        clock::invalidate_clock();
-    }
 }
 
 // Use the shell shortcut so Windows owns the notification UI and its contents.

@@ -122,6 +122,9 @@ impl Surface {
     pub unsafe fn combo(&self, h: HWND) {
         self.control(h, false);
         let _ = SetWindowSubclass(h, Some(combo_proc), 0, self as *const Self as usize);
+        if let Ok(edit) = FindWindowExW(Some(h), None, w!("Edit"), None) {
+            let _ = SetWindowSubclass(edit, Some(combo_proc), 1, h.0 as usize);
+        }
     }
 
     pub unsafe fn button(&self, h: HWND, primary: bool) {
@@ -347,8 +350,14 @@ unsafe extern "system" fn combo_proc(
     _id: usize,
     data: usize,
 ) -> LRESULT {
+    let combo = if _id == 1 { HWND(data as *mut _) } else { h };
+    if msg == WM_MOUSEWHEEL && SendMessageW(combo, CB_GETDROPPEDSTATE, None, None).0 == 0 {
+        if let Ok(parent) = GetParent(combo) {
+            return SendMessageW(parent, msg, Some(wp), Some(lp));
+        }
+    }
     let result = DefSubclassProc(h, msg, wp, lp);
-    if !matches!(msg, WM_PAINT | WM_PRINTCLIENT) {
+    if _id == 1 || !matches!(msg, WM_PAINT | WM_PRINTCLIENT) {
         return result;
     }
     let mut info = COMBOBOXINFO {
