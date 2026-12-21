@@ -22,11 +22,19 @@ if (!(Test-Path -LiteralPath $nsis)) {
     if (!$nsis) { $nsis = "$env:LOCALAPPDATA\tauri\NSIS\makensis.exe" }
     if (!(Test-Path -LiteralPath $nsis)) { throw 'NSIS makensis.exe not found.' }
 }
-if (!(Get-Command rc.exe -ErrorAction SilentlyContinue)) {
-    $rc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\rc.exe" |
-        Sort-Object FullName -Descending | Select-Object -First 1
-    if (!$rc) { throw 'Windows SDK resource compiler not found.' }
-    $env:PATH = "$($rc.DirectoryName);$env:PATH"
+$rcCommand = Get-Command rc.exe -ErrorAction SilentlyContinue
+$rc = if ($rcCommand) {
+    Get-Item -LiteralPath $rcCommand.Source
+} else {
+    Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\rc.exe" |
+        Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+}
+if (!$rc) { throw 'Windows SDK resource compiler not found.' }
+$env:PATH = "$($rc.DirectoryName);$env:PATH"
+$sdkVersion = $rc.Directory.Parent
+$sdkHeaders = Join-Path $sdkVersion.Parent.Parent.FullName "Include\$($sdkVersion.Name)"
+if (Test-Path -LiteralPath "$sdkHeaders\um\windows.h") {
+    $env:INCLUDE = "$sdkHeaders\um;$sdkHeaders\shared;$sdkHeaders\ucrt;$env:INCLUDE"
 }
 
 Push-Location $native
