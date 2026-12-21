@@ -6,7 +6,7 @@
 
 - 核对 `LiCalendar-Native-0.1.1-windows-x64-setup.exe` 的 SHA256 与同名 `.sha256` 后，先从托盘正常退出正在运行的日历，再执行安装程序。从开始菜单打开「松鼠日历 Native」。
 - 首次安装时，在「选择安装位置」页点击「浏览」或输入当前账户可写的文件夹。默认位置是 `%LOCALAPPDATA%\Programs\LiCalendarNative`。覆盖升级沿用原目录。要换盘或更换目录，请先正常退出并卸载旧版，再安装到新位置。个人配置会保留。
-- 从 v0.1.0 升级前请备份个人配置。预期首次运行会把原来开启的自启项迁移到当前用户的启动文件夹。真实覆盖升级的验证状态见[本轮报告](../issue5-native-phase2-evidence/V0.1.1-ACCEPTANCE.md#round-2)。关闭自启后可从托盘正常退出，再通过 Windows「已安装的应用」卸载。
+- 从 v0.1.0 升级前请备份个人配置。预期首次运行会把原来开启的自启项迁移到当前用户的启动文件夹。真实覆盖升级的验证状态见[本轮报告](../issue5-native-phase2-evidence/V0.1.1-ACCEPTANCE.md#field-test)。关闭自启后可从托盘正常退出，再通过 Windows「已安装的应用」卸载。
 - 回退至 v0.1.0 时，先关闭自启、正常退出并卸载 v0.1.1，再用已核对哈希的 v0.1.0 安装程序重装。回退至跨平台原版时，卸载后启动原版即可。卸载保留原生配置和待恢复的时钟备份。
 
 ## 构建和测试
@@ -36,7 +36,8 @@ target\release\li-calendar-native.exe
 在独立测试账户或可回退的 Windows 桌面中安装候选后，从仓库根目录执行。先退出测试账户中运行的日历。脚本使用单独配置和日志，启用测试模式跳过开机自启同步。登录自启须从真实注销和登录操作独立验证。
 
 ```powershell
-$exe = "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe"
+$install = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LiCalendarNative'
+$exe = Join-Path $install.InstallLocation 'li-calendar-native.exe'
 $manifest = Read-Host 'candidate.json 的绝对路径'
 $expected = (Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).application_sha256
 powershell.exe -NoProfile -File .\issue5-native-phase2-evidence\scripts\verify-release.ps1 -Mode day -InstalledExe $exe -ExpectedHash $expected

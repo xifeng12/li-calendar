@@ -1,0 +1,6 @@
+{
+  "target": "D:\\a\\_temp\\松鼠 日历\\li-calendar-native.exe",
+  "arguments": "--autostart",
+  "expected": "D:\\a\\_temp\\松鼠 日历\\li-calendar-native.exe",
+  "wscriptTarget": "D:\\a\\_temp\\?? ??\\li-calendar-native.exe"
+}

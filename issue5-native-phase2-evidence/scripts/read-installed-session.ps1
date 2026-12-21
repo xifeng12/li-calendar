@@ -33,9 +33,10 @@ $processes=@(Get-Process -Name li-calendar-native -ErrorAction SilentlyContinue 
             expected=($path -eq $exe -and $hash -eq $expected); events=@($events)}
     })
 $shortcut=if (Test-Path -LiteralPath $link) {
-    $item=(New-Object -ComObject WScript.Shell).CreateShortcut($link)
-    [ordered]@{target=$item.TargetPath; arguments=$item.Arguments
-        expected=($item.TargetPath -eq $exe -and $item.Arguments -eq '--autostart')}
+    $folder=(New-Object -ComObject Shell.Application).NameSpace((Split-Path -LiteralPath $link))
+    $item=$folder.ParseName('LiCalendarNative.lnk').GetLink
+    [ordered]@{target=$item.Path; arguments=$item.Arguments
+        expected=($item.Path -eq $exe -and $item.Arguments -eq '--autostart')}
 }
 $installedHash=if (Test-Path -LiteralPath $exe) {(Get-FileHash -LiteralPath $exe).Hash}
 [ordered]@{

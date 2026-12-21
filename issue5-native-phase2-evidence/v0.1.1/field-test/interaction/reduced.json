@@ -1,0 +1,39 @@
+﻿{
+    "cores":  4,
+    "sha256":  "50AE4F83206C0606E5A11BC7DD2776EF0CDC929F49385C345AAAD04B9A8D03CE",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  3696,
+    "host_ms":  64,
+    "start":  "2026-12-21T06:13:17.4719974+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "2028-02-29-35":  524924,
+    "2028-02-29-112":  590460,
+    "2028-02-29-139":  655996,
+    "2028-02-29-184":  721532,
+    "2026-12-24-35":  852604,
+    "2026-12-24-112":  918140,
+    "2026-12-24-139":  983676,
+    "2026-12-24-184":  1049212,
+    "frames":  [
+                   93,
+                   1751,
+                   2663,
+                   3351
+               ],
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "06:13:17.518 tray_ready",
+                "06:13:17.518 host_created",
+                "06:13:17.534 popup_created",
+                "06:13:17.562 popup_shown",
+                "06:13:18.470 jump_date 2028-02-29",
+                "06:13:21.805 jump_date 2026-12-24",
+                "06:13:24.523 select 2026-12-24",
+                "06:13:27.969 go_today",
+                "06:13:28.380 gui_exit_requested",
+                "06:13:28.387 popup_destroyed_on_exit",
+                "06:13:28.387 taskbar_restored_and_exit"
+            ]
+}

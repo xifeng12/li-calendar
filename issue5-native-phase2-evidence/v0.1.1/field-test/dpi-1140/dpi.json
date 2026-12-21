@@ -1,0 +1,474 @@
+﻿{
+    "cores":  4,
+    "sha256":  "50AE4F83206C0606E5A11BC7DD2776EF0CDC929F49385C345AAAD04B9A8D03CE",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  7092,
+    "host_ms":  92,
+    "start":  "2026-12-21T06:24:54.4705040+00:00",
+    "weather":  true,
+    "desktop":  false,
+    "views":  [
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "first",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-today",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-settings-top",
+                      "bounds":  [
+                                     554,
+                                     0,
+                                     1286,
+                                     1140
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-settings-bottom",
+                      "bounds":  [
+                                     554,
+                                     0,
+                                     1286,
+                                     1140
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-jump",
+                      "bounds":  [
+                                     23,
+                                     344,
+                                     531,
+                                     677
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-2028-02-29",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-2025-10-11",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-2026-12-23",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-dec24-52",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-dec24-803",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-dec24-1507",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-dec24-1600",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-dec24-1757",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-dec24-2305",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-dec24-2852",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-dec24-3055",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "light-dec24-3306",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-today",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-settings-top",
+                      "bounds":  [
+                                     554,
+                                     0,
+                                     1286,
+                                     1140
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-settings-bottom",
+                      "bounds":  [
+                                     554,
+                                     0,
+                                     1286,
+                                     1140
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-jump",
+                      "bounds":  [
+                                     23,
+                                     344,
+                                     531,
+                                     677
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-2028-02-29",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-2025-10-11",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-2026-12-23",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-dec24-52",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-dec24-802",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-dec24-1506",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-dec24-1600",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-dec24-1756",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-dec24-2303",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-dec24-2850",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-dec24-3054",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  },
+                  {
+                      "dpi":  144,
+                      "inside":  true,
+                      "work":  "{X=0,Y=0,Width=1600,Height=1140}",
+                      "name":  "dark-dec24-3304",
+                      "bounds":  [
+                                     0,
+                                     0,
+                                     554,
+                                     1022
+                                 ]
+                  }
+              ],
+    "forecast":  true,
+    "placement_light":  {
+                            "popup":  [
+                                          0,
+                                          0,
+                                          554,
+                                          1022
+                                      ],
+                            "clear":  true,
+                            "settings":  [
+                                             554,
+                                             0,
+                                             1286,
+                                             1140
+                                         ]
+                        },
+    "placement_dark":  {
+                           "popup":  [
+                                         0,
+                                         0,
+                                         554,
+                                         1022
+                                     ],
+                           "clear":  true,
+                           "settings":  [
+                                            554,
+                                            0,
+                                            1286,
+                                            1140
+                                        ]
+                       },
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "06:24:54.517 tray_ready",
+                "06:24:54.517 host_created",
+                "06:24:54.539 popup_created",
+                "06:24:54.722 popup_shown",
+                "06:24:54.870 weather_forecast_applied days=16 temps=16",
+                "06:24:56.119 settings_opened",
+                "06:24:56.896 popup_activated_existing",
+                "06:24:58.059 jump_date 2028-02-29",
+                "06:24:58.059 weather_fetch_failed_keep_cache: date out of forecast range",
+                "06:24:59.076 jump_date 2025-10-11",
+                "06:24:59.077 weather_fetch_failed_keep_cache: date out of forecast range",
+                "06:25:00.109 jump_date 2026-12-23",
+                "06:25:00.146 weather_forecast_applied days=16 temps=16",
+                "06:25:00.489 select 2026-12-24",
+                "06:25:03.837 go_today",
+                "06:25:03.842 weather_forecast_applied days=16 temps=16",
+                "06:25:04.171 settings_applied",
+                "06:25:04.493 settings_opened",
+                "06:25:05.344 popup_activated_existing",
+                "06:25:06.318 jump_date 2028-02-29",
+                "06:25:06.319 weather_fetch_failed_keep_cache: date out of forecast range",
+                "06:25:07.367 jump_date 2025-10-11",
+                "06:25:07.372 weather_fetch_failed_keep_cache: date out of forecast range",
+                "06:25:08.369 jump_date 2026-12-23",
+                "06:25:08.370 weather_forecast_applied days=16 temps=16",
+                "06:25:08.778 select 2026-12-24",
+                "06:25:12.170 go_today",
+                "06:25:12.175 weather_forecast_applied days=16 temps=16",
+                "06:25:12.504 gui_exit_requested",
+                "06:25:12.521 popup_destroyed_on_exit",
+                "06:25:12.521 taskbar_restored_and_exit"
+            ]
+}

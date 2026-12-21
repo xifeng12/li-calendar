@@ -1,0 +1,69 @@
+﻿{
+    "cores":  4,
+    "sha256":  "50AE4F83206C0606E5A11BC7DD2776EF0CDC929F49385C345AAAD04B9A8D03CE",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  5128,
+    "host_ms":  84,
+    "start":  "2026-12-21T06:26:03.5857018+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "popupBefore":  [
+                        0,
+                        0,
+                        456,
+                        840
+                    ],
+    "popupAfter":  [
+                       1144,
+                       0,
+                       1600,
+                       840
+                   ],
+    "dpi":  144,
+    "uncovered":  {
+                      "before":  [
+                                     80,
+                                     80,
+                                     634,
+                                     682
+                                 ],
+                      "expected":  [
+                                       128,
+                                       120
+                                   ],
+                      "steps":  8,
+                      "after":  [
+                                    128,
+                                    120,
+                                    682,
+                                    722
+                                ],
+                      "saved":  [
+                                    128,
+                                    120
+                                ],
+                      "takeover":  false,
+                      "reentered":  [
+                                        128,
+                                        120,
+                                        682,
+                                        722
+                                    ],
+                      "passed":  true
+                  },
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "06:26:03.632 tray_ready",
+                "06:26:03.632 host_created",
+                "06:26:03.645 popup_created",
+                "06:26:03.672 popup_shown",
+                "06:26:03.677 desktop_created_and_pinned",
+                "06:26:03.685 desktop_shown",
+                "06:26:03.685 settings_applied",
+                "06:26:06.050 gui_exit_requested",
+                "06:26:06.055 popup_destroyed_on_exit",
+                "06:26:06.059 desktop_destroyed_on_exit",
+                "06:26:06.059 taskbar_restored_and_exit"
+            ]
+}

@@ -1,0 +1,45 @@
+﻿{
+    "cores":  4,
+    "sha256":  "50AE4F83206C0606E5A11BC7DD2776EF0CDC929F49385C345AAAD04B9A8D03CE",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  3164,
+    "host_ms":  51,
+    "start":  "2026-12-21T06:17:31.5158433+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "before":  {
+                   "time":  "2026-12-21T06:17:32.4633546+00:00",
+                   "formats":  {
+                                   "sShortTime":  "HH:mm",
+                                   "sTimeFormat":  "HH:mm",
+                                   "sLongTime":  "HH:mm",
+                                   "sShortDate":  "ddd yyyy-M-d",
+                                   "sLongDate":  "ddd yyyy-M-d"
+                               },
+                   "backup":  true,
+                   "onDisk":  true,
+                   "alert":  0
+               },
+    "after":  {
+                  "time":  "2026-12-21T06:18:04.4660907+00:00",
+                  "formats":  {
+                                  "sShortTime":  "H:mm:ss",
+                                  "sTimeFormat":  "HH:mm",
+                                  "sLongTime":  "HH:mm",
+                                  "sShortDate":  "yyyy.MM.dd",
+                                  "sLongDate":  "ddd yyyy-M-d"
+                              },
+                  "backup":  true,
+                  "onDisk":  true,
+                  "alert":  0
+              },
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "06:17:31.561 tray_ready",
+                "06:17:31.561 host_created",
+                "06:17:31.838 taskbar_clock_enabled",
+                "06:18:04.470 gui_exit_requested",
+                "06:18:04.479 taskbar_restored_and_exit"
+            ]
+}

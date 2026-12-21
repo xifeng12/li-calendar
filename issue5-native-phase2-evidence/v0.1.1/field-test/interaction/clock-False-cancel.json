@@ -1,0 +1,81 @@
+﻿{
+    "cores":  4,
+    "sha256":  "50AE4F83206C0606E5A11BC7DD2776EF0CDC929F49385C345AAAD04B9A8D03CE",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  4912,
+    "host_ms":  57,
+    "start":  "2026-12-21T06:16:18.3307627+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "baseline":  {
+                     "sShortTime":  "h:mm tt",
+                     "sTimeFormat":  "h:mm:ss tt",
+                     "sLongTime":  null,
+                     "sShortDate":  "M/d/yyyy",
+                     "sLongDate":  "dddd, MMMM d, yyyy"
+                 },
+    "initial":  {
+                    "time":  "2026-12-21T06:16:19.2807354+00:00",
+                    "formats":  {
+                                    "sShortTime":  "h:mm tt",
+                                    "sTimeFormat":  "h:mm:ss tt",
+                                    "sLongTime":  null,
+                                    "sShortDate":  "M/d/yyyy",
+                                    "sLongDate":  "dddd, MMMM d, yyyy"
+                                },
+                    "backup":  false,
+                    "onDisk":  false,
+                    "alert":  0
+                },
+    "toggled":  {
+                    "time":  "2026-12-21T06:16:19.9528294+00:00",
+                    "formats":  {
+                                    "sShortTime":  "h:mm tt",
+                                    "sTimeFormat":  "h:mm:ss tt",
+                                    "sLongTime":  null,
+                                    "sShortDate":  "M/d/yyyy",
+                                    "sLongDate":  "dddd, MMMM d, yyyy"
+                                },
+                    "backup":  false,
+                    "onDisk":  false,
+                    "alert":  0
+                },
+    "after32":  {
+                    "time":  "2026-12-21T06:16:51.9677145+00:00",
+                    "formats":  {
+                                    "sShortTime":  "h:mm tt",
+                                    "sTimeFormat":  "h:mm:ss tt",
+                                    "sLongTime":  null,
+                                    "sShortDate":  "M/d/yyyy",
+                                    "sLongDate":  "dddd, MMMM d, yyyy"
+                                },
+                    "backup":  false,
+                    "onDisk":  false,
+                    "alert":  0
+                },
+    "checkAfter32":  1,
+    "clickBefore":  false,
+    "closed":  {
+                   "time":  "2026-12-21T06:16:53.9440629+00:00",
+                   "formats":  {
+                                   "sShortTime":  "h:mm tt",
+                                   "sTimeFormat":  "h:mm:ss tt",
+                                   "sLongTime":  null,
+                                   "sShortDate":  "M/d/yyyy",
+                                   "sLongDate":  "dddd, MMMM d, yyyy"
+                               },
+                   "backup":  false,
+                   "onDisk":  false,
+                   "alert":  0
+               },
+    "clickAfter":  false,
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "06:16:18.378 tray_ready",
+                "06:16:18.378 host_created",
+                "06:16:19.328 settings_opened",
+                "06:16:54.929 gui_exit_requested",
+                "06:16:54.931 taskbar_restored_and_exit"
+            ]
+}
