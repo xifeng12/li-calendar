@@ -1,0 +1,23 @@
+﻿{
+    "cores":  4,
+    "sha256":  "B9F2C082F3709A132745338B0C28070D68268FD5694BC65DAA0303D71DD2AA07",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  5300,
+    "host_ms":  57,
+    "start":  "2026-12-21T05:23:07.8661982+00:00",
+    "weather":  true,
+    "desktop":  false,
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "05:23:07.905 tray_ready",
+                "05:23:07.905 host_created",
+                "05:23:07.921 popup_created",
+                "05:23:07.943 popup_shown",
+                "05:23:17.538 weather_fetch_failed_keep_cache: network unavailable",
+                "05:23:38.003 weather_forecast_applied days=16 temps=16",
+                "05:23:50.055 gui_exit_requested",
+                "05:23:50.062 popup_destroyed_on_exit",
+                "05:23:50.062 taskbar_restored_and_exit"
+            ]
+}

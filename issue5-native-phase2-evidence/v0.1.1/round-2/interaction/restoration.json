@@ -1,0 +1,17 @@
+{
+    "original":  {
+                     "sShortTime":  "h:mm tt",
+                     "sTimeFormat":  "h:mm:ss tt",
+                     "sLongTime":  null,
+                     "sShortDate":  "M/d/yyyy",
+                     "sLongDate":  "dddd, MMMM d, yyyy"
+                 },
+    "afterExit":  {
+                      "sShortTime":  "h:mm tt",
+                      "sTimeFormat":  "h:mm:ss tt",
+                      "sLongTime":  null,
+                      "sShortDate":  "M/d/yyyy",
+                      "sLongDate":  "dddd, MMMM d, yyyy"
+                  },
+    "backup":  false
+}

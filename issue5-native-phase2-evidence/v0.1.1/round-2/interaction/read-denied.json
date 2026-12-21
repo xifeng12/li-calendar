@@ -1,0 +1,21 @@
+﻿{
+    "exit":  1,
+    "pid":  568,
+    "sha256":  "b9f2c082f3709a132745338b0c28070d68268fd5694bc65daa0303d71dd2aa07",
+    "after":  "9B20CEE58DC9ADC80E1A68F93BC77DB7E0C481F753A35C80CB4A97FB9C345C5E",
+    "before":  "9B20CEE58DC9ADC80E1A68F93BC77DB7E0C481F753A35C80CB4A97FB9C345C5E",
+    "original":  {
+                     "sShortTime":  "h:mm tt",
+                     "sTimeFormat":  "h:mm:ss tt",
+                     "sLongTime":  null,
+                     "sShortDate":  "M/d/yyyy",
+                     "sLongDate":  "dddd, MMMM d, yyyy"
+                 },
+    "formats":  {
+                    "sShortTime":  "h:mm tt",
+                    "sTimeFormat":  "h:mm:ss tt",
+                    "sLongTime":  null,
+                    "sShortDate":  "M/d/yyyy",
+                    "sLongDate":  "dddd, MMMM d, yyyy"
+                }
+}

@@ -1,0 +1,56 @@
+﻿{
+    "cores":  4,
+    "sha256":  "B9F2C082F3709A132745338B0C28070D68268FD5694BC65DAA0303D71DD2AA07",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  7040,
+    "host_ms":  108,
+    "start":  "2026-12-21T05:21:44.3966283+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "dpi":  96,
+    "placement_light":  {
+                            "popup":  [
+                                          0,
+                                          0,
+                                          370,
+                                          682
+                                      ],
+                            "clear":  true,
+                            "settings":  [
+                                             370,
+                                             0,
+                                             858,
+                                             728
+                                         ]
+                        },
+    "placement_dark":  {
+                           "popup":  [
+                                         0,
+                                         0,
+                                         370,
+                                         682
+                                     ],
+                           "clear":  true,
+                           "settings":  [
+                                            370,
+                                            0,
+                                            858,
+                                            728
+                                        ]
+                       },
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "05:21:44.455 tray_ready",
+                "05:21:44.456 host_created",
+                "05:21:44.571 popup_created",
+                "05:21:45.107 popup_shown",
+                "05:21:45.653 settings_opened",
+                "05:21:47.563 jump_date 2028-02-29",
+                "05:21:47.672 settings_applied",
+                "05:21:47.897 settings_opened",
+                "05:21:49.829 gui_exit_requested",
+                "05:21:49.841 popup_destroyed_on_exit",
+                "05:21:49.841 taskbar_restored_and_exit"
+            ]
+}
