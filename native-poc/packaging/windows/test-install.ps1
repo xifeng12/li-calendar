@@ -76,6 +76,8 @@ function Invoke-Installed($entry, $expectedHash, $label) {
     [uint32]$appPid = 0
     [void][InstallProbe]::GetWindowThreadProcessId($hostWindow, [ref]$appPid)
     $p = Get-Process -Id $appPid
+    # Keep a process handle before posting Exit so a fast exit still has an exit code.
+    $null = $p.Handle
     try {
         $running = $p.MainModule.FileName
         $hash = (Get-FileHash -LiteralPath $running).Hash
@@ -83,8 +85,11 @@ function Invoke-Installed($entry, $expectedHash, $label) {
         [ordered]@{ entry = $label; pid = $appPid; path = $running; start = $p.StartTime.ToString('o'); sha256 = $hash } |
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence "$label.json")
     } finally {
-        if (![InstallProbe]::PostMessageW($hostWindow, 0x8028, [UIntPtr]::new(8), [IntPtr]::Zero) -or
-            !$p.WaitForExit(8000) -or $p.ExitCode -ne 0) { throw 'Installed process did not exit normally.' }
+        if (![InstallProbe]::PostMessageW($hostWindow, 0x8028, [UIntPtr]::new(8), [IntPtr]::Zero)) {
+            throw "Could not post Exit to installed PID $appPid."
+        }
+        if (!$p.WaitForExit(8000)) { throw "Installed PID $appPid did not exit." }
+        if ($null -eq $p.ExitCode -or $p.ExitCode -ne 0) { throw "Installed PID $appPid exit code: '$($p.ExitCode)'." }
     }
 }
 
