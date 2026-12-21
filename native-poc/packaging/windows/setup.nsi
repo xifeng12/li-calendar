@@ -52,6 +52,31 @@ Function un.onInit
   !insertmacro RequireClosed
 FunctionEnd
 
+; $0 is the shortcut path. Read the raw target without resolving or launching it.
+Function un.RemoveOwnedShortcut
+  IfFileExists "$0" 0 done
+  System::Call 'ole32::CoCreateInstance(g "{00021401-0000-0000-C000-000000000046}", p 0, i 1, g "{000214F9-0000-0000-C000-000000000046}", *p .r1) i.r2'
+  ${If} $2 == 0
+    System::Call '$1->0(g "{0000010B-0000-0000-C000-000000000046}", *p .r3) i.r2'
+    ${If} $2 == 0
+      System::Call '$3->5(w r0, i 0) i.r2'
+      ${If} $2 == 0
+        System::Call '$1->3(w .r4, i ${NSIS_MAX_STRLEN}, p 0, i 4) i.r2'
+        ${If} $2 == 0
+        ${AndIf} $4 == "$INSTDIR\${EXE}"
+          Delete "$0"
+          ${If} ${Errors}
+            Abort "无法删除指向此安装的快捷方式：$0"
+          ${EndIf}
+        ${EndIf}
+      ${EndIf}
+      System::Call '$3->2()'
+    ${EndIf}
+    System::Call '$1->2()'
+  ${EndIf}
+  done:
+FunctionEnd
+
 Section
   SetShellVarContext current
   SetOutPath "$INSTDIR"
@@ -80,13 +105,22 @@ Section "Uninstall"
   SetShellVarContext current
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "LiCalendarNative"
   ${If} $0 == '"$INSTDIR\${EXE}"'
+  ${OrIf} $0 == "$INSTDIR\${EXE}"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "LiCalendarNative"
   ${EndIf}
-  Delete "$SMPROGRAMS\${APP}.lnk"
+  StrCpy $0 "$SMSTARTUP\LiCalendarNative.lnk"
+  ClearErrors
+  Call un.RemoveOwnedShortcut
+  StrCpy $0 "$SMPROGRAMS\${APP}.lnk"
+  ClearErrors
+  Call un.RemoveOwnedShortcut
   Delete "$INSTDIR\${EXE}"
   Delete "$INSTDIR\locations-LICENSE.txt"
   Delete "$INSTDIR\NOTICE.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
-  DeleteRegKey HKCU "${UNKEY}"
+  ReadRegStr $0 HKCU "${UNKEY}" "InstallLocation"
+  ${If} $0 == "$INSTDIR"
+    DeleteRegKey HKCU "${UNKEY}"
+  ${EndIf}
 SectionEnd

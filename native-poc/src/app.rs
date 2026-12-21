@@ -103,6 +103,7 @@ pub struct SharedState {
     pub config: Config,
     pub panel_month: NaiveDate,
     pub selected: NaiveDate,
+    processed_date: NaiveDate,
     pub month: MonthModel,
     pub popup: Option<PopupWindow>,
     pub desktop: Option<DesktopWindow>,
@@ -129,8 +130,18 @@ struct PendingWeather {
 
 impl SharedState {
     pub fn rebuild_month(&mut self) {
-        let today = Local::now().date_naive();
-        self.month = MonthModel::build(self.panel_month.year(), self.panel_month.month(), today, self.selected);
+        self.month = MonthModel::build(
+            self.panel_month.year(), self.panel_month.month(), self.processed_date, self.selected,
+        );
+    }
+
+    fn refresh_date(&mut self, today: NaiveDate) -> bool {
+        if self.processed_date == today {
+            return false;
+        }
+        self.processed_date = today;
+        self.rebuild_month();
+        true
     }
 
     pub fn log(&mut self, msg: impl Into<String>) {
@@ -160,9 +171,7 @@ impl App {
             return Err(error);
         }
         let config = load_config();
-        if !std::env::args_os().any(|arg| arg == "--autostart") || !config.autostart {
-            autostart::sync_autostart(config.autostart);
-        }
+        autostart::sync_autostart(config.autostart);
         let today = Local::now().date_naive();
         let panel = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap();
         let month = MonthModel::build(panel.year(), panel.month(), today, today);
@@ -170,6 +179,7 @@ impl App {
             config: config.clone(),
             panel_month: panel,
             selected: today,
+            processed_date: today,
             month,
             popup: None,
             desktop: None,
@@ -299,6 +309,7 @@ impl App {
                     let mut s = state.lock();
                     s.selected = date;
                     s.panel_month = date.with_day(1).unwrap();
+                    s.processed_date = Local::now().date_naive();
                     s.rebuild_month();
                     Self::maybe_start_dual_anim(&mut s);
                     if matches!(cmd, HostCommand::JumpDate) {
@@ -346,16 +357,17 @@ impl App {
                 state.lock().log("gui_exit_requested");
                 host.post_quit();
             }
-            HostCommand::Tick => {
-                let today = Local::now().date_naive();
+            HostCommand::Tick(test_date) => {
+                let today = test_date.unwrap_or_else(|| Local::now().date_naive());
                 let refresh_weather = {
                     let mut s = state.lock();
-                    let stamped_today = s.month.cells.iter().find(|c| c.is_today).map(|c| c.date);
-                    if stamped_today != Some(today) {
-                        // Cross-midnight: refresh today markers + countdown.
-                        s.rebuild_month();
+                    if s.refresh_date(today) {
                         Self::repaint_all(&s);
-                        s.log("calendar_day_rolled");
+                        let panel = s.panel_month;
+                        s.log(format!("calendar_day_rolled {today} panel={panel}"));
+                    }
+                    if test_date.is_some() {
+                        return Ok(());
                     }
                     // While calendar surfaces stay open, re-hit the TTL cache (~every 15 min).
                     s.weather_tick_counter = s.weather_tick_counter.wrapping_add(1);
@@ -506,9 +518,11 @@ impl App {
             let n_temps = pending.temps.len();
             s.weather_by_date = pending.map;
             s.weather_temps = pending.temps;
-            s.log(format!(
-                "weather_forecast_applied days={n_icons} temps={n_temps}"
-            ));
+            let applied = format!("weather_forecast_applied days={n_icons} temps={n_temps}");
+            if std::env::var_os("LI_CALENDAR_TEST_MODE").is_some() {
+                crate::startup_log(&applied);
+            }
+            s.log(applied);
             Self::repaint_all(&s);
         } else {
             s.log(pending.message);

@@ -3,6 +3,28 @@
 
 101 ICON "assets/calendar.ico"
 
+1 VERSIONINFO
+FILEVERSION APP_FILE_VERSION
+PRODUCTVERSION APP_FILE_VERSION
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404B0"
+        BEGIN
+            VALUE "FileDescription", "松鼠日历 Native"
+            VALUE "FileVersion", APP_VERSION
+            VALUE "ProductName", "松鼠日历 Native"
+            VALUE "ProductVersion", APP_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0804, 1200
+    END
+END
+
 102 DIALOGEX 0, 0, 162, 82
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "跳转日期"

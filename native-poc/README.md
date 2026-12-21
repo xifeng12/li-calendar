@@ -1,6 +1,12 @@
-# 松鼠日历 · Windows 原生版
+# 松鼠日历 · Windows 原生版 v0.1.1
 
 独立的 Windows x64 程序使用 Win32、Direct2D 和 DirectWrite。应用常驻托盘，月历收起时销毁窗口。支持农历、节假日与调休、宜忌、倒计时、双事件动效、置顶、主题、桌面日历和开机自启。
+
+## 安装、升级和回退
+
+- 核对 `LiCalendar-Native-0.1.1-windows-x64-setup.exe` 的 SHA256 与同名 `.sha256` 后，先从托盘正常退出正在运行的日历，再执行安装程序。从开始菜单打开「松鼠日历 Native」。
+- v0.1.0 可直接覆盖升级。原来开启自启的用户首次运行后会迁移到当前用户的启动文件夹，个人设置保留。关闭自启后可从托盘正常退出，再通过 Windows「已安装的应用」卸载。
+- 回退至 v0.1.0 时，先关闭自启、正常退出并卸载 v0.1.1，再用已核对哈希的 v0.1.0 安装程序重装。回退至跨平台原版时，卸载后启动原版即可。卸载保留原生配置和待恢复的时钟备份。
 
 ## 构建和测试
 
@@ -12,22 +18,25 @@ cargo test --locked --release --lib --bin li-calendar-native
 target\release\li-calendar-native.exe
 ```
 
-也可从仓库根目录运行 [构建脚本](../issue5-native-phase2-evidence/build-native.cmd)，产物位于脚本旁的 builds 目录。交互回归需要 Windows 桌面，不能以 CI 代替。
+交付候选在干净提交上通过 `native-poc/packaging/windows/package.ps1` 或对应的 Windows Actions 工作流生成一次。产物包含安装程序、校验文件和源码与主程序身份记录。安装完成后使用 `candidate.json` 中的 `application_sha256` 核验实际运行程序。交付与附件回读步骤见 [发布说明](packaging/windows/release.md)。
 
 ## 使用与恢复
 
 - 点击托盘图标打开月历。齿轮打开设置，铃铛打开 Windows 通知中心。启用时钟接管后可点击任务栏时间或日期切换月历。Explorer 重建任务栏时会重新添加托盘图标。
 - 天气为可选功能，使用 Open-Meteo。可按省市区县选择或搜索地点，详见[区县数据来源](assets/locations-LICENSE.txt)。
-- 配置、启动记录 `startup.log` 和最近一次正常退出时的生命周期日志保存在 `%APPDATA%\li-calendar-native`。登录启动使用当前用户启动文件夹中的 `LiCalendarNative.lnk`，创建后移除旧的同名 Run 项。移动程序后需从新路径手动启动一次。启动记录中 `login` 表示由自启入口启动，`manual` 表示普通启动。托盘尚未就绪时每 2 秒重试，时钟接管暂时失败时每 30 秒重试。
+- 配置和启动记录 `startup.log` 保存在 `%APPDATA%\li-calendar-native`。设置 `LI_CALENDAR_LIFECYCLE_LOG` 后，程序正常退出时写入指定的生命周期日志。登录启动使用当前用户启动文件夹中的 `LiCalendarNative.lnk`，创建后移除同一安装的旧 Run 项。迁移前请在旧位置关闭自启。启动记录以 `login` 标记 `--autostart` 入口，以 `manual` 标记普通启动。托盘尚未就绪时每 2 秒重试，时钟接管暂时失败时每 30 秒重试。
 - 自定义时钟格式会修改当前用户的五项日期时间格式。程序先将原值保存到 `%LOCALAPPDATA%\li-calendar-native\clock-original.json`，正常禁用或退出时恢复并核对。异常中断后下一次启动先恢复，再按设置重新启用。若提示恢复失败，请保留备份，检查文件和注册表权限。要长期恢复原格式，请关闭自定义格式或退出程序。
 - 回退前先关闭自启并从托盘正常退出，再启动原版，避免同时接管时钟。
 
 ## 桌面回归
 
-从仓库根目录在独立的 Windows PowerShell 进程中执行。先退出正在运行的日历。脚本使用单独配置，并设置 LI_CALENDAR_TEST_MODE 跳过开机自启同步。
+在独立测试账户或可回退的 Windows 桌面中安装候选后，从仓库根目录执行。先退出测试账户中运行的日历。脚本使用单独配置和日志，启用测试模式跳过开机自启同步。登录自启须从真实注销和登录操作独立验证。
 
 ```powershell
-powershell.exe -NoProfile -File .\issue5-native-phase2-evidence\scripts\check-recovery.ps1
+$exe = "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe"
+$expected = (Get-Content .\candidate.json -Raw | ConvertFrom-Json).application_sha256
+powershell.exe -NoProfile -File .\issue5-native-phase2-evidence\scripts\verify-release.ps1 -Mode day -InstalledExe $exe -ExpectedHash $expected
+powershell.exe -NoProfile -File .\issue5-native-phase2-evidence\scripts\check-recovery.ps1 -InstalledExe $exe -ExpectedHash $expected
 ```
 
-默认验证 Alt+F4 后重开、模拟任务栏重建、日志位置和自启项隔离。可选的 `-CrashTest` 会临时切换真实系统时钟格式，终止脚本自己的测试实例并重新启动，检查异常恢复和正常退出。测试期间请勿操作日历。此前的 [Issue #5 验收报告](../issue5-native-phase2-evidence/PHASE2-REPORT.md) 对应其中记录的冻结版本。
+`day` 观察非当前月份的两次真实 Tick，再模拟日期切换。恢复脚本默认验证 Alt+F4 后重开、模拟任务栏重建、日志位置和自启项隔离。在独立账户使用 `-CrashTest -IsolatedWindowsAccount` 可验证异常终止、五项格式恢复、按配置接管及正常退出。此前的 [Issue #5 验收报告](../issue5-native-phase2-evidence/PHASE2-REPORT.md) 保留原版同机基线和验收标准。

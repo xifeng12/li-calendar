@@ -1,16 +1,20 @@
-param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst")][string]$Mode,
-      [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$CandidateHash)
+param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day")][string]$Mode,
+      [Parameter(Mandatory)][string]$InstalledExe,
+      [Parameter(Mandatory)][Alias('CandidateHash')][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedHash,
+      [string]$OutputDirectory = "$PSScriptRoot/../release-check/v0.1.1",
+      [switch]$IsolatedWindowsAccount)
 $ErrorActionPreference="Stop"
-$root=(Resolve-Path "$PSScriptRoot/../../../issue5-native-phase2-evidence").Path
-$exe="$root/builds/li-calendar-native.exe"
-$outDir=[IO.Path]::GetFullPath("$PSScriptRoot/../release-check")
-if ($CandidateHash) {
-  $exe="$PSScriptRoot/../builds/li-calendar-native.exe"
-  $outDir="$root/samples/$CandidateHash"
-}
-$env:APPDATA="$root/samples/check-config"
+$exe=(Get-Item -LiteralPath $InstalledExe).FullName
+$sha=(Get-FileHash -LiteralPath $exe).Hash
+if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
+if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
+if (Get-Process li-calendar-native,liCalendar -ErrorAction SilentlyContinue) {throw 'An existing calendar process is running.'}
+if (Test-Path -LiteralPath "$env:LOCALAPPDATA/li-calendar-native/clock-original.json") {throw 'Existing clock recovery pending.'}
+$outDir=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) "$Mode-$([guid]::NewGuid())"
+$env:LOCALAPPDATA=Join-Path $outDir 'local'
 $env:LI_CALENDAR_TEST_MODE="1"
 New-Item -ItemType Directory -Force $outDir | Out-Null
+Write-Host "Evidence: $outDir"
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -102,13 +106,6 @@ function Write-Config([hashtable]$extra) {
   [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding $false))
 }
 
-$sha=(Get-FileHash $exe).Hash
-$expected=if ($CandidateHash) {$CandidateHash} else {(Get-Content "$PSScriptRoot/../EXE-SHA256.txt" -Raw).Trim()}
-if ($sha -ne $expected) {throw "unexpected release hash"}
-$legacy=$sha -eq 'D73A621877C9099D1A5FC0127F6E5876B694D4B84E0D0D4BCDC9FC8BFA85FC7B'
-if ($legacy -and (Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').GetValueNames() -contains 'LiCalendarNative') {
-  throw 'Frozen release cannot isolate autostart. Use -CandidateHash with the updated build.'
-}
 function Wait-Popup($visible) {
   $timer=[Diagnostics.Stopwatch]::StartNew()
   do {
@@ -118,12 +115,12 @@ function Wait-Popup($visible) {
   } while ($timer.Elapsed.TotalSeconds -lt 5)
   throw "popup timeout $visible"
 }
-$env:LI_CALENDAR_LIFECYCLE_LOG = Join-Path $outDir "lifecycle-last-run.log"
 function Invoke-Case($label,$wx,$desk,[scriptblock]$action) {
   if ([CapUx]::FindHost().ToInt64()) {throw 'existing instance'}
+  $env:APPDATA=Join-Path $outDir "$label-config"
+  $env:LI_CALENDAR_LIFECYCLE_LOG=Join-Path $outDir "$label-lifecycle.log"
   Write-Config @{weather_enabled=$wx;weather_city='Beijing';weather_lat=39.9042;weather_lon=116.4074;desktop_enabled=$desk}
   $t=[Diagnostics.Stopwatch]::StartNew()
-  Remove-Item -LiteralPath $env:LI_CALENDAR_LIFECYCLE_LOG -ErrorAction SilentlyContinue
   $p=Start-Process $exe -PassThru
   $hw=[IntPtr]::Zero
   try {
@@ -132,12 +129,17 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action) {
       if ($t.Elapsed.TotalSeconds -gt 5 -or $p.HasExited) {throw 'host unavailable'}
       if (!$hw.ToInt64()) {Start-Sleep -Milliseconds 10}
     } until ($hw.ToInt64())
-    $rec=[ordered]@{cores=[Environment]::ProcessorCount;sha256=$sha;pid=$p.Id;host_ms=$t.ElapsedMilliseconds;start=$p.StartTime.ToString('o');weather=$wx;desktop=$desk}
+    $running=$p.MainModule.FileName
+    $runningHash=(Get-FileHash -LiteralPath $running).Hash
+    if ($running -ne $exe -or $runningHash -ne $ExpectedHash) {throw 'Running EXE mismatch'}
+    $rec=[ordered]@{cores=[Environment]::ProcessorCount;sha256=$runningHash;path=$running;pid=$p.Id;host_ms=$t.ElapsedMilliseconds;start=$p.StartTime.ToString('o');weather=$wx;desktop=$desk}
     & $action
   } finally {
-    if ($hw.ToInt64()) {
+    if (!$p.HasExited -and $hw.ToInt64()) {
       [CapUx]::Cmd($hw,8,0)
       if (!$p.WaitForExit(6000)) {throw 'exit timeout'}
+    }
+    if ($rec) {
       $rec.exit=$p.ExitCode
       $rec.remaining=@(Get-Process li-calendar-native -ErrorAction SilentlyContinue).Count
       if ($Mode -eq 'ops') {$rec.after_exit=Read-Formats}
@@ -146,6 +148,25 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action) {
       $rec | ConvertTo-Json -Depth 8 | Set-Content "$outDir/$label.json" -Encoding UTF8
       "$label $($rec.log -match 'weather')"
     }
+  }
+}
+if ($Mode -eq 'day') {
+  Invoke-Case 'day' $false $false {
+    [CapUx]::Cmd($hw,17,0)
+    $null=Wait-Popup $true
+    1..3 | ForEach-Object { [CapUx]::Cmd($hw,7,0) }
+    # Keep the next real timer out of the simulated sequence, even across midnight.
+    Start-Sleep -Seconds 65
+    $now=Get-Date
+    $tomorrow=[long]$now.AddDays(1).ToString('yyyyMMdd')
+    [CapUx]::Cmd($hw,9,$tomorrow)
+    [CapUx]::Cmd($hw,9,$tomorrow)
+    [CapUx]::Cmd($hw,9,([long]$now.ToString('yyyyMMdd')))
+    [CapUx]::Cmd($hw,9,([long]$now.ToString('yyyyMMdd')))
+  }
+  $rolls=@(Get-Content -LiteralPath $env:LI_CALENDAR_LIFECYCLE_LOG | Select-String 'calendar_day_rolled')
+  if ($rolls.Count -ne 2 -or $rolls[0].Line.Split(' ')[-1] -ne $rolls[1].Line.Split(' ')[-1]) {
+    throw 'Expected one update per simulated date and a stable browsed month.'
   }
 }
 if ($Mode -eq 'ui') {
@@ -213,7 +234,17 @@ if ($Mode -eq 'matrix') {
     foreach ($wx in $false,$true) {
       foreach ($desk in $false,$true) {
         Invoke-Case "r$round-w$wx-d$desk" $wx $desk {
-          Start-Sleep -Seconds 5
+          if ($wx) {
+            $startupLog="$env:APPDATA/li-calendar-native/startup.log"
+            $weatherDeadline=(Get-Date).AddSeconds(35)
+            do {
+              $applied=(Test-Path -LiteralPath $startupLog) -and (Select-String -LiteralPath $startupLog -Pattern "pid=$($p.Id) .*weather_forecast_applied days=[1-9]" -Quiet)
+              if (!$applied) { Start-Sleep -Milliseconds 250 }
+            } until ($applied -or (Get-Date) -ge $weatherDeadline)
+            if (!$applied) {throw 'No forecast applied for this process; weather-on sample is invalid.'}
+          } else {
+            Start-Sleep -Seconds 5
+          }
           $desktop=[CapUx]::FindByClass($p.Id,'LiCalendarNativeDesktop')
           $rec.desktop_visible=[CapUx]::IsWindowVisible($desktop)
           if ($rec.desktop_visible -ne $desk) {throw 'unexpected desktop state'}
@@ -321,10 +352,13 @@ if ($Mode -eq 'ops') {
     [CapUx]::Cmd($hw,5,0)
     Start-Sleep -Milliseconds 700
     $rec.disabled=Read-Formats
+    if (($rec.disabled | ConvertTo-Json -Compress) -ne ($rec.before | ConvertTo-Json -Compress)) {throw 'Clock formats were not restored on disable.'}
     [CapUx]::Cmd($hw,5,0)
     Start-Sleep -Milliseconds 1000
     $rec.reenabled=Read-Formats
   }
+  $ops=Get-Content -LiteralPath "$outDir/ops.json" -Raw | ConvertFrom-Json
+  if (($ops.after_exit | ConvertTo-Json -Compress) -ne ($ops.before | ConvertTo-Json -Compress)) {throw 'Clock formats were not restored on exit.'}
 }
 if ($Mode -eq 'burst') {
   try { Invoke-Case 'burst' $true $false {

@@ -1,33 +1,43 @@
 name: Package Windows native calendar
-on:
-  workflow_dispatch:
-  push:
-    branches: [master]
-    paths: ['.github/workflows/native-windows.yml']
+on: workflow_dispatch
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   installer:
-    if: github.repository == 'xifeng12/li-calendar' && github.ref == 'refs/heads/master'
+    if: github.repository == 'xifeng12/li-calendar'
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build and check installation, Start menu target and uninstall
+      - name: Build the frozen candidate and run locked tests
         shell: pwsh
-        env:
-          LI_CALENDAR_RUNNER: ${{ runner.environment }}
-        run: ./native-poc/packaging/windows/package.ps1 -TestInstall
-      - name: Prepare a draft release with the tested setup and its checksum
+        run: ./native-poc/packaging/windows/package.ps1
+      - name: Save installer, checksum and build identity
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-windows-${{ github.sha }}
+          path: native-poc/target/installer/
+          if-no-files-found: error
+      - name: Download the existing v0.1.0 upgrade source
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = (Select-String -Path native-poc/Cargo.toml -Pattern '^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"').Matches[0].Groups[1].Value
-          $file = "native-poc/target/installer/LiCalendar-Native-$version-windows-x64-setup.exe"
-          gh release create "native-v$version" $file "$file.sha256" --draft --target $env:GITHUB_SHA --title "松鼠日历 Native $version · Windows x64" --notes-file native-poc/packaging/windows/release.md
-          if ($LASTEXITCODE) { throw 'Draft creation failed.' }
+          gh release download native-v0.1.0 --repo $env:GITHUB_REPOSITORY --pattern '*setup.exe*' --dir native-poc/target/upgrade-source
+          if ($LASTEXITCODE) { throw 'Could not read the existing v0.1.0 draft assets.' }
+      - name: Test clean installation, upgrade and uninstall using the candidate
+        shell: pwsh
+        env:
+          LI_CALENDAR_RUNNER: ${{ runner.environment }}
+        run: ./native-poc/packaging/windows/test-install.ps1
+      - name: Save installer regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-install-evidence-${{ github.sha }}
+          path: native-poc/target/install-evidence/
+          if-no-files-found: ignore

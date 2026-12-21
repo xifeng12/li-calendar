@@ -2,6 +2,8 @@
 
 跨平台的桌面日历，支持显示农历、节假日、调休、节气等信息
 
+Windows x64 原生版 v0.1.1 的安装、升级、校验与回退见 [Windows 原生版说明](native-poc/README.md)。以下保留跨平台原版的功能与构建说明。
+
 <img src="./README.assets/windows-light.png" width="400" alt="windows-light"> <img src="./README.assets/macos-light.png" width="400" alt="macos-light">
 
 ## 主要功能

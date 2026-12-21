@@ -35,7 +35,7 @@ pub enum HostCommand {
     NextMonth,
     SelectDay(chrono::NaiveDate),
     Exit,
-    Tick,
+    Tick(Option<chrono::NaiveDate>),
     OpenSettings,
     OpenNotifications,
     ApplySettings,
@@ -141,7 +141,7 @@ fn encode_command(cmd: HostCommand) -> (usize, isize) {
         HostCommand::PrevMonth => (6, 0),
         HostCommand::NextMonth => (7, 0),
         HostCommand::Exit => (8, 0),
-        HostCommand::Tick => (9, 0),
+        HostCommand::Tick(_) => (9, 0),
         HostCommand::OpenSettings => (11, 0),
         HostCommand::ApplySettings => (12, 0),
         HostCommand::GoToday => (13, 0),
@@ -170,7 +170,17 @@ fn decode_command(wp: usize, lp: isize) -> Option<HostCommand> {
         6 => Some(HostCommand::PrevMonth),
         7 => Some(HostCommand::NextMonth),
         8 => Some(HostCommand::Exit),
-        9 => Some(HostCommand::Tick),
+        9 => {
+            let simulated = if lp != 0 && std::env::var_os("LI_CALENDAR_TEST_MODE").is_some() {
+                match decode_command(10, lp)? {
+                    HostCommand::SelectDay(date) => Some(date),
+                    _ => return None,
+                }
+            } else {
+                None
+            };
+            Some(HostCommand::Tick(simulated))
+        }
         11 => Some(HostCommand::OpenSettings),
         12 => Some(HostCommand::ApplySettings),
         13 => Some(HostCommand::GoToday),
@@ -232,7 +242,7 @@ unsafe extern "system" fn host_wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
             LRESULT(0)
         }
         WM_TIMER if wp.0 == TIMER_TICK => {
-            Host::post_command(hwnd, HostCommand::Tick);
+            Host::post_command(hwnd, HostCommand::Tick(None));
             LRESULT(0)
         }
         WM_DESTROY => {

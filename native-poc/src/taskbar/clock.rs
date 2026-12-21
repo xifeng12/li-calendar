@@ -161,7 +161,9 @@ pub fn recover_on_startup() -> Result<()> {
         return Err(win32_err("empty clock recovery file"));
     }
     *SAVED_FORMATS.write() = Some(snap);
-    restore_system_clock()
+    restore_system_clock()?;
+    crate::startup_log("clock_original_restored_on_startup");
+    Ok(())
 }
 
 pub fn apply_custom_clock_text(time_format: &str, date_format: &str) -> Result<()> {
