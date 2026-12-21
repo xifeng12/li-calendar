@@ -41,11 +41,20 @@ public static class InstallProbe {
 }
 '@
 
-function Install-Setup($file, $version) {
-    $p = Start-Process -FilePath $file -ArgumentList '/S' -PassThru -Wait -WindowStyle Hidden
+function Install-Setup($file, $version, [switch]$Wizard, [switch]$Upgrade) {
+    if ($Wizard) {
+        $options = @('-NoProfile','-File',"$PSScriptRoot/test-directory.ps1",'-SetupFile',$file,
+            '-SetupHash',$candidate.setup_sha256,'-Destination',$dir,'-EvidencePath',$evidence.FullName)
+        if ($Upgrade) { $options += '-Upgrade' }
+        powershell.exe @options
+        $installExit = $LASTEXITCODE
+    } else {
+        $p = Start-Process -FilePath $file -ArgumentList '/S' -PassThru -Wait -WindowStyle Hidden
+        $installExit = $p.ExitCode
+    }
     $details = Get-ItemProperty -LiteralPath $key
-    if ($p.ExitCode -ne 0 -or $details.DisplayVersion -ne $version) {
-        throw "Install failed. Exit code $($p.ExitCode), display version $($details.DisplayVersion), expected $version."
+    if ($installExit -ne 0 -or $details.DisplayVersion -ne $version -or $details.InstallLocation -ne $dir) {
+        throw "Install failed. Exit code $installExit, display version $($details.DisplayVersion), expected $version in $dir."
     }
     $linkName = $details.DisplayName + '.lnk'
     $script:link = Join-Path $programs $linkName
@@ -104,26 +113,45 @@ function Remove-Installation {
         (Get-Process li-calendar-native -ErrorAction SilentlyContinue)) { throw 'Uninstall left installation state behind.' }
 }
 
+function Test-CustomDirectory {
+    $dir=Join-Path $env:RUNNER_TEMP '松鼠 日历'
+    $exe=Join-Path $dir 'li-calendar-native.exe'
+    if (Test-Path -LiteralPath $dir) {throw 'Expected an unused installation path'}
+    Install-Setup $setup $candidate.version -Wizard
+    Write-Config $true
+    Invoke-Installed $link $candidate.application_sha256 'custom-start-menu'
+    $shortcut=$shell.CreateShortcut($startupLink)
+    if ($shortcut.TargetPath -ne $exe -or $shortcut.Arguments -ne '--autostart') {throw 'Wrong custom startup target'}
+    Install-Setup $setup $candidate.version -Wizard -Upgrade
+    Invoke-Installed $startupLink $candidate.application_sha256 'custom-upgrade-shortcut'
+    Remove-Installation
+    if (Test-Path -LiteralPath $startupLink) {throw 'Startup shortcut survived custom uninstall'}
+    Write-Host 'Verified interactive directory selection, same-path reinstall, launch and uninstall.'
+}
+
 try {
-    Install-Setup $setup $candidate.version
     $regression = "$PSScriptRoot/../../../issue5-native-phase2-evidence/scripts/verify-release.ps1"
-    if ($replay -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50734012380' -and
-        ($candidate.source -ne '315c325edf4d35458eba0a887df00ddfb803c9bc' -or
-         $candidate.setup_sha256 -ne 'c65797639073e368d332deb148346f593996e165f3f56770cc36fc64225345f1' -or
-         $candidate.application_sha256 -ne 'b9f2c082f3709a132745338b0c28070d68268fd5694bc65daa0303d71dd2aa07')) {
+    if ($replay -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50740350262' -and
+        ($candidate.source -ne '0b2215b92a5863f36a94d791a6a2aef5d927c3ef' -or
+         $candidate.setup_sha256 -ne '97f24804eb2eb7cd1d2c14e8ddf0ddd9407bac87921c708b375774e7a27a17dd' -or
+         $candidate.application_sha256 -ne '50ae4f83206c0606e5a11bc7dd2776ef0cdc929f49385c345aaad04b9a8d03ce')) {
         throw 'Frozen candidate identity mismatch.'
     }
+    if ($replay -and $env:LI_CALENDAR_DESKTOP_DETAILS -eq 'none') {
+        Test-CustomDirectory
+    }
+    Install-Setup $setup $candidate.version
     if ($env:LI_CALENDAR_DESKTOP_DETAILS -in 'dialogs-and-matrix','matrix') {
         $failures = @()
         $modes = if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix') { @('matrix') } else { @('dialogs','matrix') }
-        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'dialogs-and-matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50734012380') {
+        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'dialogs-and-matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50740350262') {
             $modes = @('dialogs','interaction','matrix')
         }
         foreach ($mode in $modes) {
             powershell.exe -NoProfile -File $regression -Mode $mode -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
             if ($LASTEXITCODE) { $failures += $mode }
         }
-        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50734012380') {
+        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50740350262') {
             $display = "$PSScriptRoot/../../../issue5-native-phase2-evidence/scripts/hosted-display.ps1"
             powershell.exe -NoProfile -File $display -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
             if ($LASTEXITCODE) { $failures += 'display check' }

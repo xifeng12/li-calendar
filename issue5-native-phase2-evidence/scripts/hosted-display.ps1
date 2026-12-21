@@ -97,6 +97,11 @@ try {
         powershell.exe -NoProfile -File "$PSScriptRoot/verify-release.ps1" -Mode dpi -InstalledExe $InstalledExe -ExpectedHash $ExpectedHash -OutputDirectory $OutputDirectory -IsolatedWindowsAccount
         $summary.checks+=@{mode=$mode;exit=$LASTEXITCODE}
         if ($LASTEXITCODE -eq 0) {$heights+=$height}
+        if ($heights.Count -eq 2) {
+            powershell.exe -NoProfile -File "$PSScriptRoot/verify-release.ps1" -Mode widget -InstalledExe $InstalledExe -ExpectedHash $ExpectedHash -OutputDirectory $OutputDirectory
+            $summary.widgetExit=$LASTEXITCODE
+            if ($LASTEXITCODE) {throw '150% widget drag failed'}
+        }
     }
 } catch {
     $summary.blocked=$_.Exception.Message

@@ -3,12 +3,15 @@ param([Parameter(Mandatory)][ValidateSet('before','old','upgraded','login-on','s
 $ErrorActionPreference='Stop'
 $session=(Get-Process -Id $PID).SessionId
 $exe=Join-Path $env:LOCALAPPDATA 'Programs\LiCalendarNative\li-calendar-native.exe'
-$expected='b9f2c082f3709a132745338b0c28070d68268fd5694bc65daa0303d71dd2aa07'
+$expected='50ae4f83206c0606e5a11bc7dd2776ef0cdc929f49385c345aaad04b9a8d03ce'
 $link=Join-Path ([Environment]::GetFolderPath('Startup','DoNotVerify')) 'LiCalendarNative.lnk'
 $log=Join-Path $env:APPDATA 'li-calendar-native\startup.log'
 $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion'
 $run=Get-ItemProperty -LiteralPath "$reg\Run" -ErrorAction SilentlyContinue
 $installed=Get-ItemProperty -LiteralPath "$reg\Uninstall\LiCalendarNative" -ErrorAction SilentlyContinue
+if ($installed.InstallLocation) {
+    $exe=Join-Path $installed.InstallLocation 'li-calendar-native.exe'
+}
 $intl=Get-Item -LiteralPath 'HKCU:\Control Panel\International'
 $formats=[ordered]@{}
 foreach ($name in 'sShortTime','sTimeFormat','sLongTime','sShortDate','sLongDate') {
