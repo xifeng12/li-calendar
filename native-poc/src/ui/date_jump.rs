@@ -72,11 +72,18 @@ unsafe extern "system" fn dialog_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
             if let Ok(owner) = GetParent(hwnd) {
                 let (mut r, mut d) = (RECT::default(), RECT::default());
                 if GetWindowRect(owner, &mut r).is_ok() && GetWindowRect(hwnd, &mut d).is_ok() {
+                    // On short displays the fitted calendar can be narrower than
+                    // this dialog. Center it first, then constrain the whole frame.
+                    let width = d.right - d.left;
+                    let height = d.bottom - d.top;
+                    let (x, y) = super::dpi::clamp_to_work_area(r, width, height,
+                        r.left + (r.right - r.left - width) / 2,
+                        r.top + (r.bottom - r.top - height) / 2);
                     let _ = SetWindowPos(
                         hwnd,
                         None,
-                        (r.left + r.right - d.right + d.left) / 2,
-                        (r.top + r.bottom - d.bottom + d.top) / 2,
+                        x,
+                        y,
                         0,
                         0,
                         SWP_NOSIZE | SWP_NOZORDER,
