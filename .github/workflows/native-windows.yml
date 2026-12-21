@@ -1,8 +1,15 @@
 name: Package Windows native calendar
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Reuse the installer from this Actions run ID for desktop checks
+        type: string
+        required: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   installer:
@@ -14,25 +21,38 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the frozen candidate and run locked tests
+        if: inputs.candidate_run == ''
         shell: pwsh
         run: ./native-poc/packaging/windows/package.ps1
       - name: Save installer, checksum and build identity
+        if: inputs.candidate_run == ''
         uses: actions/upload-artifact@v4
         with:
           name: native-windows-${{ github.sha }}
           path: native-poc/target/installer/
           if-no-files-found: error
       - name: Download the existing v0.1.0 upgrade source
+        continue-on-error: true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download native-v0.1.0 --repo $env:GITHUB_REPOSITORY --pattern '*setup.exe*' --dir native-poc/target/upgrade-source
           if ($LASTEXITCODE) { throw 'Could not read the existing v0.1.0 draft assets.' }
-      - name: Test clean installation, upgrade and uninstall using the candidate
+      - name: Download the original candidate without rebuilding
+        if: inputs.candidate_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.candidate_run }}
+          pattern: native-windows-*
+          merge-multiple: true
+          path: native-poc/target/installer/
+      - name: Run installer and desktop checks with the installed candidate
         shell: pwsh
         env:
           LI_CALENDAR_RUNNER: ${{ runner.environment }}
+          LI_CALENDAR_CANDIDATE_RUN: ${{ inputs.candidate_run }}
         run: ./native-poc/packaging/windows/test-install.ps1
       - name: Save installer regression evidence
         if: always()

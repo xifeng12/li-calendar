@@ -17,7 +17,10 @@ $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify')
 $startup = [Environment]::GetFolderPath('Startup', 'DoNotVerify')
 $startupLink = Join-Path $startup 'LiCalendarNative.lnk'
 $shell = New-Object -ComObject WScript.Shell
-if ((Get-FileHash -LiteralPath $old).Hash -ne ((Get-Content "$old.sha256" -Raw).Trim() -split '\s+')[0]) { throw 'v0.1.0 setup hash mismatch.' }
+$replay = [bool]$env:LI_CALENDAR_CANDIDATE_RUN
+if ($replay -and $candidate.actions_run_id -ne $env:LI_CALENDAR_CANDIDATE_RUN) { throw 'Candidate run ID mismatch.' }
+$hasOldInstaller = (Test-Path -LiteralPath $old) -and (Test-Path -LiteralPath "$old.sha256")
+if ($hasOldInstaller -and (Get-FileHash -LiteralPath $old).Hash -ne ((Get-Content "$old.sha256" -Raw).Trim() -split '\s+')[0]) { throw 'v0.1.0 setup hash mismatch.' }
 if ((Get-FileHash -LiteralPath $setup).Hash -ne $candidate.setup_sha256) { throw 'Candidate setup hash mismatch.' }
 foreach ($path in $dir,$key,$startupLink,$config,$backup) {
     if (Test-Path -LiteralPath $path) { throw "Unexpected existing test state: $path" }
@@ -105,12 +108,20 @@ try {
     Remove-Item -LiteralPath $startupLink
     Remove-ItemProperty -LiteralPath $run -Name LiCalendarNative
 
-    Install-Setup $old '0.1.0'
-    Write-Config $true
-    Invoke-Installed $link '' 'v0.1.0-start-menu'
-    if ((Get-ItemProperty -LiteralPath $run).LiCalendarNative -ne ('"' + $exe + '"')) { throw 'v0.1.0 did not create its legacy Run entry.' }
+    $migrationEntry = 'upgrade-start-menu'
+    if ($hasOldInstaller) {
+        Install-Setup $old '0.1.0'
+        Write-Config $true
+        Invoke-Installed $link '' 'v0.1.0-start-menu'
+        if ((Get-ItemProperty -LiteralPath $run).LiCalendarNative -ne ('"' + $exe + '"')) { throw 'v0.1.0 did not create its legacy Run entry.' }
+    } else {
+        Write-Warning 'BLOCKED: v0.1.0 draft installer unavailable on the runner. Exercising migration with its exact legacy Run value.'
+        $migrationEntry = 'legacy-run-fixture-start-menu'
+        Write-Config $true
+        Set-ItemProperty -LiteralPath $run -Name LiCalendarNative -Value ('"' + $exe + '"')
+    }
     Install-Setup $setup $candidate.version
-    Invoke-Installed $link $candidate.application_sha256 'upgrade-start-menu'
+    Invoke-Installed $link $candidate.application_sha256 $migrationEntry
     $migrated = $shell.CreateShortcut($startupLink)
     if (!(Test-Path $startupLink) -or $migrated.TargetPath -ne $exe -or $migrated.Arguments -ne '--autostart' -or
         (Get-ItemProperty -LiteralPath $run).LiCalendarNative) { throw 'Autostart migration failed.' }
@@ -129,7 +140,28 @@ try {
     if ((Test-Path $startupLink) -or (Get-ItemProperty -LiteralPath $run).LiCalendarNative -or
         (Get-FileHash -LiteralPath $backup).Hash -ne $backupHash -or
         (Get-FileHash -LiteralPath $config).Hash -ne $configHash) { throw 'Uninstall startup cleanup or data preservation failed.' }
-    Write-Host 'Verified clean install, upgrade, startup ownership and uninstall. Startup shortcut launch was manual.'
+    Write-Host 'Verified clean install, Run migration, startup ownership and uninstall. Startup shortcut launch was manual.'
+    if ($hasOldInstaller) { Write-Host 'Verified v0.1.0 installer upgrade.' }
+    if ($replay) {
+        Remove-Item -LiteralPath $backup
+        Install-Setup $setup $candidate.version
+        $failures = @()
+        foreach ($mode in 'ui','life','burst') {
+            powershell.exe -NoProfile -File $regression -Mode $mode -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
+            if ($LASTEXITCODE) { $failures += $mode }
+        }
+        if (Get-Process explorer -ErrorAction SilentlyContinue) {
+            powershell.exe -NoProfile -File $regression -Mode ops -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName -IsolatedWindowsAccount
+            if ($LASTEXITCODE) { $failures += 'ops' }
+            $recovery = "$PSScriptRoot/../../../issue5-native-phase2-evidence/scripts/check-recovery.ps1"
+            powershell.exe -NoProfile -File $recovery -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName -CrashTest -IsolatedWindowsAccount
+            if ($LASTEXITCODE) { $failures += 'recovery' }
+        } else {
+            Write-Host 'BLOCKED: No Explorer process for taskbar and clock checks.'
+        }
+        Remove-Installation
+        if ($failures) { throw "Desktop checks failed: $($failures -join ', ')" }
+    }
     if ($dayExitCode) { throw 'Installed day-rollover regression failed. See day evidence and action logs.' }
 } finally {
     Stop-Transcript
