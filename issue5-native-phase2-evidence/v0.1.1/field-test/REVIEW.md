@@ -33,6 +33,16 @@
 
 在两次 1600 像素宽的 150% 托管桌面上，Windows 的临时分页文件提示挡住了桌面组件右下角，未挡住所测按下位置。以上 150% 拖动证据只用来确认实际命中、位移和保存。
 
+### 150% 宽屏最右列 · PASS
+
+[首次宽屏任务](https://github.com/xifeng12/li-calendar/actions/runs/50744616476)虽显示成功，却没有最右列的日志，截图只覆盖 1280 × 680。脚本在声明 DPI 感知前读了工作区宽度，跳过该用例。此轮不计入最右列验收。[改正检查顺序](https://github.com/xifeng12/li-calendar/commit/a9e29408a9eee9367fe44d7ebfa24ff20c07e7fb)后，缺少该记录会直接失败。
+
+[复测 50745919306](https://github.com/xifeng12/li-calendar/actions/runs/50745919306/job/156591565818)跳过构建，下载同一份原包。[分辨率](wide/display.json)为 1920 × 1080，工作区为 1920 × 1020。打开置顶月历、接管关闭，[PID 7812](wide/widget-right.json)从最右侧 12 月 27 日格内的 (584, 514) 按下，向左 48、向下 40 像素后松开。组件左上角从 (80, 80) 到 (32, 120)，磁盘坐标和鼠标移回后的坐标一致。月历留在右侧 x = 1367。两张原图中组件七列六行均可见，无系统提示遮挡，也没有桌面框选矩形。
+
+[最右列拖动前](wide/widget-right-sunday-before.png) → [拖动后](wide/widget-right-sunday-after.png) · [置顶月历与标题拖动](wide/widget-pinned.json) · [接管关](wide/widget-False.json) · [接管开](wide/widget-True.json) · [日期格前](wide/widget-False-cell-before.png) → [日期格后](wide/widget-False-cell-after.png)
+
+独立进程 2068 和 1116 再次完成标题、边缘、日期格拖动，重新打开仍为 (132, 112)。四个进程均正常退出，未残留。以上是实际鼠标事件驱动的安装版复验，尚不能代签用户 Windows 11 上的手动试用。
+
 ## 同包交互与视觉复验
 
 [同包交互 50740983602](https://github.com/xifeng12/li-calendar/actions/runs/50740983602)的[独立复核](../../scripts/audit-installed-interaction.py)未报告失败。下列图像是本次安装后重新采集的窗口。另有两张 100% 双窗工作区截图含测试机控制台信息，已查看，仅本地保存。
