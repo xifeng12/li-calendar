@@ -485,15 +485,30 @@ impl App {
     }
 
     fn open_settings(host: &Host, state: &Arc<Mutex<SharedState>>) -> windows::core::Result<()> {
-        let existing = state.lock().settings.as_ref().map(|s| s.hwnd());
+        let (existing, pinned) = {
+            let s = state.lock();
+            (s.settings.as_ref().map(|w| w.hwnd()),
+             s.popup.as_ref().filter(|_| s.config.calendar_pinned).map(|p| p.hwnd()))
+        };
+        let expose = |hwnd| -> windows::core::Result<()> {
+            if let Some(popup) = pinned {
+                if !SettingsWindow::make_room(hwnd, popup).unwrap_or(false) {
+                    Self::hide_popup(state)?;
+                }
+            }
+            Ok(())
+        };
         if let Some(hwnd) = existing {
             unsafe {
+                if IsIconic(hwnd).as_bool() { let _ = ShowWindow(hwnd, SW_RESTORE); }
+                expose(hwnd)?;
                 let _ = SetForegroundWindow(hwnd);
             }
             return Ok(());
         }
         match SettingsWindow::create(host.hwnd(), state.clone()) {
             Ok(settings) => {
+                expose(settings.hwnd())?;
                 settings.show();
                 state.lock().settings = Some(settings);
                 state.lock().log("settings_opened");
@@ -704,6 +719,14 @@ impl App {
                 Self::maybe_start_dual_anim(&mut s);
             }
             PopupWindow::show_hwnd(hwnd);
+            if pinned {
+                let settings = state.lock().settings.as_ref().map(|w| w.hwnd());
+                if let Some(settings) = settings {
+                    // When space is tight, honor an explicit request to reopen
+                    // the calendar. The next OpenSettings folds it away again.
+                    let _ = SettingsWindow::make_room(settings, hwnd);
+                }
+            }
             Self::refresh_weather_async(state);
             state.lock().log("popup_shown");
         }
@@ -759,7 +782,7 @@ impl App {
 }
 
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetForegroundWindow};
+use windows::Win32::UI::WindowsAndMessaging::{IsIconic, PostMessageW, SetForegroundWindow, ShowWindow, SW_RESTORE};
 
 pub fn clock_formats_from(cfg: &Config) -> Option<(String, String)> {
     if cfg.custom_tray_clock {

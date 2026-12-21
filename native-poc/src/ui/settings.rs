@@ -76,7 +76,49 @@ pub struct SettingsWindow {
     hwnd: HWND,
 }
 
+// Pinned calendars sit above ordinary windows, even when Settings has focus.
+fn beside_calendar(work: RECT, settings: RECT, calendar: RECT) -> Option<i32> {
+    if settings.left >= calendar.right || settings.right <= calendar.left ||
+        settings.top >= calendar.bottom || settings.bottom <= calendar.top {
+        return Some(settings.left);
+    }
+    let width = settings.right - settings.left;
+    [calendar.right, calendar.left - width].into_iter()
+        .filter(|&left| left >= work.left && left + width <= work.right)
+        .min_by_key(|&left| left.abs_diff(settings.left))
+}
+
+#[test]
+fn pinned_calendar_does_not_cover_settings() {
+    let work = RECT { left: 0, top: 0, right: 1600, bottom: 1140 };
+    let settings = RECT { left: 434, right: 1166, ..work };
+    let left = RECT { right: 554, bottom: 1022, ..work };
+    assert_eq!(beside_calendar(work, settings, left), Some(554));
+    assert_eq!(beside_calendar(work, settings, RECT { left: 1046, ..work }), Some(314));
+    assert_eq!(beside_calendar(work, settings, RECT { right: 370, ..work }), Some(434));
+    assert_eq!(beside_calendar(work, settings, RECT { left: 520, right: 1074, ..work }), None);
+}
+
 impl SettingsWindow {
+    /// Return false when only folding the pinned popup can expose all controls.
+    pub fn make_room(hwnd: HWND, calendar: HWND) -> Result<bool> {
+        unsafe {
+            if !IsWindowVisible(calendar).as_bool() || IsIconic(hwnd).as_bool() {
+                return Ok(true);
+            }
+            let Some(work) = super::dpi::work_area_for_hwnd(hwnd) else { return Ok(false) };
+            let mut area = RECT::default();
+            let mut other = RECT::default();
+            GetWindowRect(hwnd, &mut area)?;
+            GetWindowRect(calendar, &mut other)?;
+            let Some(x) = beside_calendar(work, area, other) else { return Ok(false) };
+            if area.left != x {
+                SetWindowPos(hwnd, None, x, area.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)?;
+            }
+            Ok(true)
+        }
+    }
+
     pub fn create(parent: HWND, state: Arc<Mutex<SharedState>>) -> Result<Self> {
         unsafe {
             let hinst = GetModuleHandleW(None)?;
