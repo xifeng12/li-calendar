@@ -132,6 +132,10 @@ try {
         if ($failures) { throw "Desktop details failed: $($failures -join ', ')" }
         return
     }
+    if ($replay) {
+        powershell.exe -NoProfile -File $regression -Mode widget -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
+        if ($LASTEXITCODE) { throw 'Installed desktop drag failed. See widget evidence.' }
+    }
     Write-Config $false
     Invoke-Installed $link $candidate.application_sha256 'clean-start-menu'
     powershell.exe -NoProfile -File $regression -Mode day -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName

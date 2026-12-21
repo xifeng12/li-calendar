@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs","interaction","dpi")][string]$Mode,
+param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs","interaction","dpi","widget")][string]$Mode,
       [Parameter(Mandatory)][string]$InstalledExe,
       [Parameter(Mandatory)][Alias('CandidateHash')][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedHash,
       [string]$OutputDirectory = "$PSScriptRoot/../release-check/v0.1.1",
@@ -16,7 +16,7 @@ if ($Mode -eq 'dpi' -and (!$IsolatedWindowsAccount -or
     (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne '0.1.1')) {
   throw 'DPI input checks require the original installed candidate and an isolated Windows account.'
 }
-if ($Mode -eq 'interaction' -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:LI_CALENDAR_RUNNER -ne 'github-hosted' -or
+if ($Mode -in 'interaction','widget' -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:LI_CALENDAR_RUNNER -ne 'github-hosted' -or
     $exe -ne "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe" -or
     (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne '0.1.1')) {
   throw 'Interaction and system format tests require the frozen installation on a disposable GitHub-hosted Windows runner.'
@@ -178,6 +178,10 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action,[scriptblock]$prepare
       "$label $($rec.log -match 'weather')"
     }
   }
+}
+if ($Mode -eq 'widget') {
+  . "$PSScriptRoot/observe-widget.ps1"
+  return
 }
 if ($Mode -eq 'day') {
   Invoke-Case 'day' $false $false {
