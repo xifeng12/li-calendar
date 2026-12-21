@@ -34,7 +34,8 @@ target\release\li-calendar-native.exe
 
 ```powershell
 $exe = "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe"
-$expected = (Get-Content .\candidate.json -Raw | ConvertFrom-Json).application_sha256
+$manifest = Read-Host 'candidate.json 的绝对路径'
+$expected = (Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).application_sha256
 powershell.exe -NoProfile -File .\issue5-native-phase2-evidence\scripts\verify-release.ps1 -Mode day -InstalledExe $exe -ExpectedHash $expected
 powershell.exe -NoProfile -File .\issue5-native-phase2-evidence\scripts\check-recovery.ps1 -InstalledExe $exe -ExpectedHash $expected
 ```
