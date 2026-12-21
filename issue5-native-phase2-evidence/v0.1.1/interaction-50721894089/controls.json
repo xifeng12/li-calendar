@@ -1,0 +1,539 @@
+﻿{
+    "cores":  4,
+    "sha256":  "FFF1628AFBFE406D1DF1A63C73F8B646B9347590075D6F1FC48F5540D2C4077D",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  1936,
+    "host_ms":  80,
+    "start":  "2026-12-21T03:33:22.0936086+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "manualPopup":  0,
+    "wheel":  [
+                  {
+                      "phase":  "hover",
+                      "before":  {
+                                     "text":  "acrylic",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  0,
+                                     "count":  8
+                                 },
+                      "second":  {
+                                     "text":  "blur",
+                                     "selection":  1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  0,
+                                     "count":  8
+                                 },
+                      "id":  2103,
+                      "after":  {
+                                    "text":  "acrylic",
+                                    "selection":  0,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "page":  0,
+                                    "count":  8
+                                }
+                  },
+                  {
+                      "phase":  "focus",
+                      "before":  {
+                                     "text":  "acrylic",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  8
+                                 },
+                      "second":  {
+                                     "text":  "blur",
+                                     "selection":  1,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  8
+                                 },
+                      "id":  2103,
+                      "after":  {
+                                    "text":  "acrylic",
+                                    "selection":  0,
+                                    "dropped":  0,
+                                    "focused":  true,
+                                    "page":  0,
+                                    "count":  8
+                                }
+                  },
+                  {
+                      "phase":  "expanded",
+                      "before":  {
+                                     "text":  "acrylic",
+                                     "selection":  0,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  8
+                                 },
+                      "second":  {
+                                     "text":  "acrylic",
+                                     "selection":  0,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  8
+                                 },
+                      "id":  2103,
+                      "after":  {
+                                    "text":  "acrylic",
+                                    "selection":  0,
+                                    "dropped":  1,
+                                    "focused":  true,
+                                    "page":  0,
+                                    "count":  8
+                                }
+                  },
+                  {
+                      "phase":  "hover",
+                      "before":  {
+                                     "text":  "HH:mm",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  0,
+                                     "count":  3
+                                 },
+                      "second":  {
+                                     "text":  "tt h:mm:ss",
+                                     "selection":  1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  0,
+                                     "count":  3
+                                 },
+                      "id":  2101,
+                      "after":  {
+                                    "text":  "HH:mm",
+                                    "selection":  0,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "page":  0,
+                                    "count":  3
+                                }
+                  },
+                  {
+                      "phase":  "focus",
+                      "before":  {
+                                     "text":  "HH:mm",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  3
+                                 },
+                      "second":  {
+                                     "text":  "tt h:mm:ss",
+                                     "selection":  1,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  3
+                                 },
+                      "id":  2101,
+                      "after":  {
+                                    "text":  "HH:mm",
+                                    "selection":  0,
+                                    "dropped":  0,
+                                    "focused":  true,
+                                    "page":  0,
+                                    "count":  3
+                                }
+                  },
+                  {
+                      "phase":  "expanded",
+                      "before":  {
+                                     "text":  "HH:mm",
+                                     "selection":  0,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  3
+                                 },
+                      "second":  {
+                                     "text":  "HH:mm",
+                                     "selection":  0,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  3
+                                 },
+                      "id":  2101,
+                      "after":  {
+                                    "text":  "HH:mm",
+                                    "selection":  0,
+                                    "dropped":  1,
+                                    "focused":  true,
+                                    "page":  0,
+                                    "count":  3
+                                }
+                  },
+                  {
+                      "phase":  "hover",
+                      "before":  {
+                                     "text":  "ddd yyyy-M-d",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  0,
+                                     "count":  4
+                                 },
+                      "second":  {
+                                     "text":  "yyyy/M/d dddd",
+                                     "selection":  1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  0,
+                                     "count":  4
+                                 },
+                      "id":  2102,
+                      "after":  {
+                                    "text":  "ddd yyyy-M-d",
+                                    "selection":  0,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "page":  0,
+                                    "count":  4
+                                }
+                  },
+                  {
+                      "phase":  "focus",
+                      "before":  {
+                                     "text":  "ddd yyyy-M-d",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  4
+                                 },
+                      "second":  {
+                                     "text":  "yyyy/M/d dddd",
+                                     "selection":  1,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  4
+                                 },
+                      "id":  2102,
+                      "after":  {
+                                    "text":  "ddd yyyy-M-d",
+                                    "selection":  0,
+                                    "dropped":  0,
+                                    "focused":  true,
+                                    "page":  0,
+                                    "count":  4
+                                }
+                  },
+                  {
+                      "phase":  "expanded",
+                      "before":  {
+                                     "text":  "ddd yyyy-M-d",
+                                     "selection":  0,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  4
+                                 },
+                      "second":  {
+                                     "text":  "ddd yyyy-M-d",
+                                     "selection":  0,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  0,
+                                     "count":  4
+                                 },
+                      "id":  2102,
+                      "after":  {
+                                    "text":  "ddd yyyy-M-d",
+                                    "selection":  0,
+                                    "dropped":  1,
+                                    "focused":  true,
+                                    "page":  0,
+                                    "count":  4
+                                }
+                  },
+                  {
+                      "phase":  "hover",
+                      "before":  {
+                                     "text":  "河北省",
+                                     "selection":  2,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  179,
+                                     "count":  33
+                                 },
+                      "second":  {
+                                     "text":  "内蒙古自治区",
+                                     "selection":  4,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  179,
+                                     "count":  33
+                                 },
+                      "id":  2105,
+                      "after":  {
+                                    "text":  "山西省",
+                                    "selection":  3,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "page":  179,
+                                    "count":  33
+                                }
+                  },
+                  {
+                      "phase":  "focus",
+                      "before":  {
+                                     "text":  "河北省",
+                                     "selection":  2,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  179,
+                                     "count":  33
+                                 },
+                      "second":  {
+                                     "text":  "内蒙古自治区",
+                                     "selection":  4,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  179,
+                                     "count":  33
+                                 },
+                      "id":  2105,
+                      "after":  {
+                                    "text":  "山西省",
+                                    "selection":  3,
+                                    "dropped":  0,
+                                    "focused":  true,
+                                    "page":  179,
+                                    "count":  33
+                                }
+                  },
+                  {
+                      "phase":  "expanded",
+                      "before":  {
+                                     "text":  "河北省",
+                                     "selection":  2,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  179,
+                                     "count":  33
+                                 },
+                      "second":  {
+                                     "text":  "河北省",
+                                     "selection":  2,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  179,
+                                     "count":  33
+                                 },
+                      "id":  2105,
+                      "after":  {
+                                    "text":  "河北省",
+                                    "selection":  2,
+                                    "dropped":  1,
+                                    "focused":  true,
+                                    "page":  179,
+                                    "count":  33
+                                }
+                  },
+                  {
+                      "phase":  "hover",
+                      "before":  {
+                                     "text":  "石家庄市",
+                                     "selection":  0,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  179,
+                                     "count":  11
+                                 },
+                      "second":  {
+                                     "text":  "秦皇岛市",
+                                     "selection":  2,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  179,
+                                     "count":  11
+                                 },
+                      "id":  2106,
+                      "after":  {
+                                    "text":  "唐山市",
+                                    "selection":  1,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "page":  179,
+                                    "count":  11
+                                }
+                  },
+                  {
+                      "phase":  "focus",
+                      "before":  {
+                                     "text":  "石家庄市",
+                                     "selection":  0,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  179,
+                                     "count":  11
+                                 },
+                      "second":  {
+                                     "text":  "秦皇岛市",
+                                     "selection":  2,
+                                     "dropped":  0,
+                                     "focused":  true,
+                                     "page":  179,
+                                     "count":  11
+                                 },
+                      "id":  2106,
+                      "after":  {
+                                    "text":  "唐山市",
+                                    "selection":  1,
+                                    "dropped":  0,
+                                    "focused":  true,
+                                    "page":  179,
+                                    "count":  11
+                                }
+                  },
+                  {
+                      "phase":  "expanded",
+                      "before":  {
+                                     "text":  "石家庄市",
+                                     "selection":  0,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  179,
+                                     "count":  11
+                                 },
+                      "second":  {
+                                     "text":  "石家庄市",
+                                     "selection":  0,
+                                     "dropped":  1,
+                                     "focused":  true,
+                                     "page":  179,
+                                     "count":  11
+                                 },
+                      "id":  2106,
+                      "after":  {
+                                    "text":  "石家庄市",
+                                    "selection":  0,
+                                    "dropped":  1,
+                                    "focused":  true,
+                                    "page":  179,
+                                    "count":  11
+                                }
+                  }
+              ],
+    "focusBefore":  2004,
+    "focusAfterTab":  2004,
+    "visibleAfterEsc":  true,
+    "before":  {
+                   "desktop_enabled":  false,
+                   "taskbar_enabled":  false,
+                   "desktop_x":  80,
+                   "desktop_y":  80,
+                   "theme":  "light",
+                   "calendar_pinned":  true,
+                   "footer_visible":  true,
+                   "footer_festival":  true,
+                   "footer_yiji":  true,
+                   "footer_countdown":  true,
+                   "custom_tray_clock":  false,
+                   "time_format":  "HH:mm",
+                   "date_format":  "ddd yyyy-M-d",
+                   "weather_enabled":  false,
+                   "weather_city":  "Beijing",
+                   "weather_lat":  39.9042,
+                   "weather_lon":  116.4074,
+                   "reduce_motion":  false,
+                   "autostart":  false,
+                   "window_effect":  "acrylic",
+                   "window_effect_enabled":  false
+               },
+    "external":  {
+                     "desktop_enabled":  true,
+                     "taskbar_enabled":  false,
+                     "desktop_x":  80,
+                     "desktop_y":  80,
+                     "theme":  "dark",
+                     "calendar_pinned":  false,
+                     "footer_visible":  true,
+                     "footer_festival":  true,
+                     "footer_yiji":  true,
+                     "footer_countdown":  true,
+                     "custom_tray_clock":  false,
+                     "time_format":  "HH:mm",
+                     "date_format":  "ddd yyyy-M-d",
+                     "weather_enabled":  false,
+                     "weather_city":  "Beijing",
+                     "weather_lat":  39.9042,
+                     "weather_lon":  116.4074,
+                     "reduce_motion":  false,
+                     "autostart":  false,
+                     "window_effect":  "acrylic",
+                     "window_effect_enabled":  false
+                 },
+    "desktopBeforeSave":  262168,
+    "saved":  {
+                  "desktop_enabled":  false,
+                  "taskbar_enabled":  false,
+                  "desktop_x":  80,
+                  "desktop_y":  80,
+                  "theme":  "light",
+                  "calendar_pinned":  true,
+                  "footer_visible":  true,
+                  "footer_festival":  true,
+                  "footer_yiji":  true,
+                  "footer_countdown":  true,
+                  "custom_tray_clock":  false,
+                  "time_format":  "HH:mm",
+                  "date_format":  "ddd yyyy-M-d",
+                  "weather_enabled":  false,
+                  "weather_city":  "Beijing",
+                  "weather_lat":  39.9042,
+                  "weather_lon":  116.4074,
+                  "reduce_motion":  true,
+                  "autostart":  false,
+                  "window_effect":  "acrylic",
+                  "window_effect_enabled":  false
+              },
+    "desktopAfterSave":  0,
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "03:33:22.131 tray_ready",
+                "03:33:22.131 host_created",
+                "03:33:22.192 settings_opened",
+                "03:33:23.708 settings_opened",
+                "03:33:25.245 settings_opened",
+                "03:33:26.796 settings_opened",
+                "03:33:28.328 settings_opened",
+                "03:33:29.862 settings_opened",
+                "03:33:31.407 settings_opened",
+                "03:33:32.947 settings_opened",
+                "03:33:34.515 settings_opened",
+                "03:33:36.061 settings_opened",
+                "03:33:37.749 settings_opened",
+                "03:33:39.438 settings_opened",
+                "03:33:41.085 settings_opened",
+                "03:33:42.720 settings_opened",
+                "03:33:44.345 settings_opened",
+                "03:33:46.019 settings_opened",
+                "03:33:47.158 settings_opened",
+                "03:33:47.504 theme=dark",
+                "03:33:47.504 calendar_pinned=false",
+                "03:33:47.504 desktop_enabled=true",
+                "03:33:47.511 desktop_created_and_pinned",
+                "03:33:47.515 desktop_shown",
+                "03:33:48.275 desktop_destroyed_on_hide",
+                "03:33:48.275 settings_applied",
+                "03:33:48.622 gui_exit_requested",
+                "03:33:48.624 taskbar_restored_and_exit"
+            ]
+}

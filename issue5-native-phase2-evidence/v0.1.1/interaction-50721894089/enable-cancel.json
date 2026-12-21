@@ -1,0 +1,58 @@
+﻿{
+    "cores":  4,
+    "sha256":  "FFF1628AFBFE406D1DF1A63C73F8B646B9347590075D6F1FC48F5540D2C4077D",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  1568,
+    "host_ms":  44,
+    "start":  "2026-12-21T03:34:07.1350898+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "before":  {
+                   "time":  "2026-12-21T03:34:07.4825985+00:00",
+                   "formats":  {
+                                   "sShortTime":  "h:mm tt",
+                                   "sTimeFormat":  "h:mm:ss tt",
+                                   "sLongTime":  null,
+                                   "sShortDate":  "M/d/yyyy",
+                                   "sLongDate":  "dddd, MMMM d, yyyy"
+                               },
+                   "backup":  false,
+                   "onDisk":  false,
+                   "alert":  0
+               },
+    "preSave":  {
+                    "time":  "2026-12-21T03:34:08.6540636+00:00",
+                    "formats":  {
+                                    "sShortTime":  "HH:mm",
+                                    "sTimeFormat":  "HH:mm",
+                                    "sLongTime":  "HH:mm",
+                                    "sShortDate":  "ddd yyyy-M-d",
+                                    "sLongDate":  "ddd yyyy-M-d"
+                                },
+                    "backup":  true,
+                    "onDisk":  false,
+                    "alert":  0
+                },
+    "cancelled":  {
+                      "time":  "2026-12-21T03:34:09.0137817+00:00",
+                      "formats":  {
+                                      "sShortTime":  "h:mm tt",
+                                      "sTimeFormat":  "h:mm:ss tt",
+                                      "sLongTime":  null,
+                                      "sShortDate":  "M/d/yyyy",
+                                      "sLongDate":  "dddd, MMMM d, yyyy"
+                                  },
+                      "backup":  false,
+                      "onDisk":  false,
+                      "alert":  0
+                  },
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "03:34:07.174 tray_ready",
+                "03:34:07.174 host_created",
+                "03:34:07.203 settings_opened",
+                "03:34:09.017 gui_exit_requested",
+                "03:34:09.018 taskbar_restored_and_exit"
+            ]
+}

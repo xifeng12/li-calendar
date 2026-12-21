@@ -1,0 +1,50 @@
+﻿{
+    "cores":  4,
+    "sha256":  "FFF1628AFBFE406D1DF1A63C73F8B646B9347590075D6F1FC48F5540D2C4077D",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  6852,
+    "host_ms":  55,
+    "start":  "2026-12-21T03:33:50.7022480+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "dpi":  96,
+    "workArea":  "{X=0,Y=0,Width=1024,Height=728}",
+    "clickText":  0,
+    "tab":  [
+                1001,
+                1,
+                2,
+                1001
+            ],
+    "escDialog":  0,
+    "frames":  [
+                   28,
+                   105,
+                   183,
+                   261,
+                   355,
+                   511
+               ],
+    "afterCollapse":  0,
+    "hostAfterCollapse":  1507506,
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "03:33:50.741 tray_ready",
+                "03:33:50.741 host_created",
+                "03:33:50.767 popup_created",
+                "03:33:50.787 popup_shown",
+                "03:33:53.858 jump_date 2026-12-23",
+                "03:33:54.501 select 2026-12-24",
+                "03:33:55.642 jump_date 2025-10-11",
+                "03:33:56.093 theme=dark",
+                "03:33:56.504 calendar_pinned=false",
+                "03:33:56.957 settings_opened",
+                "03:33:56.960 popup_destroyed_on_hide",
+                "03:33:57.625 popup_created",
+                "03:33:57.638 popup_shown",
+                "03:33:57.975 popup_destroyed_on_hide",
+                "03:33:58.376 gui_exit_requested",
+                "03:33:58.378 taskbar_restored_and_exit"
+            ]
+}

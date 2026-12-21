@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs","interaction")][string]$Mode,
+param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs","interaction","dpi")][string]$Mode,
       [Parameter(Mandatory)][string]$InstalledExe,
       [Parameter(Mandatory)][Alias('CandidateHash')][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedHash,
       [string]$OutputDirectory = "$PSScriptRoot/../release-check/v0.1.1",
@@ -8,6 +8,11 @@ $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 $sha=(Get-FileHash -LiteralPath $exe).Hash
 if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
 if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
+if ($Mode -eq 'dpi' -and (!$IsolatedWindowsAccount -or
+    $exe -ne "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe" -or
+    $sha -ne 'fff1628afbfe406d1df1a63c73f8b646b9347590075d6f1fc48f5540d2c4077d')) {
+  throw 'DPI input checks require the original installed candidate and an isolated Windows account.'
+}
 if ($Mode -eq 'interaction' -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:LI_CALENDAR_RUNNER -ne 'github-hosted' -or
     $exe -ne "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe" -or
     $sha -ne 'fff1628afbfe406d1df1a63c73f8b646b9347590075d6f1fc48f5540d2c4077d')) {
@@ -192,7 +197,7 @@ if ($Mode -eq 'ui') {
     }
   }
 }
-if ($Mode -eq 'dialogs') {
+if ($Mode -in 'dialogs','dpi') {
   Add-Type -AssemblyName System.Windows.Forms
   function Wait-Window([string]$class,[bool]$visible) {
     $deadline=(Get-Date).AddSeconds(5)
@@ -208,6 +213,65 @@ if ($Mode -eq 'dialogs') {
     Start-Sleep -Milliseconds 100
     if ([CapUx]::GetForegroundWindow() -ne $window) {throw 'Cannot send keys to an unfocused test window.'}
     [Windows.Forms.SendKeys]::SendWait($keys)
+  }
+  if ($Mode -eq 'dpi') {
+    function Save-DpiView($window,$name) {
+      $dpi=[CapUx]::GetDpiForWindow($window)
+      if ($dpi -ne 144) {throw "BLOCKED: $name has DPI $dpi, expected 144"}
+      $rect=New-Object CapUx+RECT
+      if (![CapUx]::GetWindowRect($window,[ref]$rect)) {throw "No bounds for $name"}
+      $area=[Windows.Forms.Screen]::FromHandle($window).WorkingArea
+      $rec.views+=@{name=$name;dpi=$dpi;work=$area.ToString()
+        bounds=@($rect.left,$rect.top,$rect.right,$rect.bottom)
+        inside=($rect.left -ge $area.Left -and $rect.top -ge $area.Top -and $rect.right -le $area.Right -and $rect.bottom -le $area.Bottom)}
+      [CapUx]::Capture($window,"$outDir/$name.png")
+    }
+    Invoke-Case 'dpi' $true $false {
+      [CapUx]::Cmd($hw,17,0)
+      $popup=Wait-Popup $true
+      $rec.views=@()
+      Save-DpiView $popup 'first'
+      $startup="$env:APPDATA/li-calendar-native/startup.log"
+      $end=(Get-Date).AddSeconds(45)
+      do {
+        Start-Sleep -Milliseconds 250
+        $rec.forecast=Select-String -LiteralPath $startup -Pattern "pid=$($p.Id) .*weather_forecast_applied days=[1-9]\d* temps=[1-9]" -Quiet
+      } until ($rec.forecast -or (Get-Date) -gt $end)
+      foreach ($theme in 'light','dark') {
+        if ($theme -eq 'dark') { [CapUx]::Cmd($hw,15,0); Start-Sleep -Milliseconds 250 }
+        Save-DpiView $popup "$theme-today"
+        [CapUx]::Cmd($hw,11,0)
+        $settings=Wait-Window 'LiCalendarNativeSettings' $true
+        Save-DpiView $settings "$theme-settings-top"
+        [void][CapUx]::PostMessageW($settings,0x115,[UIntPtr]::new(7),[IntPtr]::Zero)
+        Start-Sleep -Milliseconds 250
+        Save-DpiView $settings "$theme-settings-bottom"
+        [void][CapUx]::PostMessageW($settings,0x10,[UIntPtr]::Zero,[IntPtr]::Zero)
+        $null=Wait-Window 'LiCalendarNativeSettings' $false
+        foreach ($date in '2028-02-29','2025-10-11','2026-12-23') {
+          Send-To $popup '^g'
+          $dialog=Wait-Window '#32770' $true
+          if ($date -eq '2028-02-29') { Save-DpiView $dialog "$theme-jump" }
+          Send-To $dialog ("^a"+$date+"{ENTER}")
+          $null=Wait-Window '#32770' $false
+          Start-Sleep -Milliseconds 300
+          Save-DpiView $popup "$theme-$date"
+        }
+        [CapUx]::Cmd($hw,10,20261224)
+        $timer=[Diagnostics.Stopwatch]::StartNew()
+        foreach ($ms in 20,100,180,260,340,550) {
+          while ($timer.ElapsedMilliseconds -lt $ms) {Start-Sleep -Milliseconds 5}
+          Save-DpiView $popup "$theme-dec24-$($timer.ElapsedMilliseconds)"
+        }
+        [CapUx]::Cmd($hw,13,0)
+        Start-Sleep -Milliseconds 350
+      }
+    }
+    $record=Get-Content "$outDir/dpi.json" -Raw | ConvertFrom-Json
+    if (!$record.forecast) {throw 'BLOCKED: no valid forecast for the installed process.'}
+    if ($record.views | Where-Object { !$_.inside }) {Write-Warning 'Inspect out-of-work-area windows in dpi.json.'}
+    Write-Host 'Inspect all images, timing and bounds before assigning a visual result.'
+    return
   }
   Invoke-Case 'dialogs' $false $false {
     [CapUx]::Cmd($hw,17,0)
