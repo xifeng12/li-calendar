@@ -17,6 +17,7 @@ $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify')
 $startup = [Environment]::GetFolderPath('Startup', 'DoNotVerify')
 $startupLink = Join-Path $startup 'LiCalendarNative.lnk'
 $shell = New-Object -ComObject WScript.Shell
+$shellNamespace = New-Object -ComObject Shell.Application
 $replay = [bool]$env:LI_CALENDAR_CANDIDATE_RUN
 if ($replay -and $candidate.actions_run_id -ne $env:LI_CALENDAR_CANDIDATE_RUN) { throw 'Candidate run ID mismatch.' }
 $hasOldInstaller = (Test-Path -LiteralPath $old) -and (Test-Path -LiteralPath "$old.sha256")
@@ -43,10 +44,18 @@ public static class InstallProbe {
 function Install-Setup($file, $version) {
     $p = Start-Process -FilePath $file -ArgumentList '/S' -PassThru -Wait -WindowStyle Hidden
     $details = Get-ItemProperty -LiteralPath $key
-    $script:link = Join-Path $programs ($details.DisplayName + '.lnk')
-    if ($p.ExitCode -ne 0 -or $details.DisplayVersion -ne $version -or
-        !(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) {
-        throw "Install or Start menu shortcut verification failed for $version"
+    if ($p.ExitCode -ne 0 -or $details.DisplayVersion -ne $version) {
+        throw "Install failed. Exit code $($p.ExitCode), display version $($details.DisplayVersion), expected $version."
+    }
+    $linkName = $details.DisplayName + '.lnk'
+    $script:link = Join-Path $programs $linkName
+    if (!(Test-Path -LiteralPath $link -PathType Leaf)) {
+        Get-ChildItem -LiteralPath $programs -Filter '*.lnk' | Select-Object -ExpandProperty Name
+        throw "Missing Unicode Start menu shortcut: $link"
+    }
+    $destination = $shellNamespace.NameSpace($programs).ParseName($linkName).GetLink.Path
+    if (!$destination -or (Get-Item -LiteralPath $destination).FullName -ne (Get-Item -LiteralPath $exe).FullName) {
+        throw "Start menu shortcut target mismatch. Found '$destination', expected '$exe'."
     }
     if ($version -eq $candidate.version -and ((Get-FileHash -LiteralPath $exe).Hash -ne $candidate.application_sha256 -or
         (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $version)) {
