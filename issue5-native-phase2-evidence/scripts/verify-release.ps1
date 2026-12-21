@@ -7,6 +7,9 @@ $ErrorActionPreference="Stop"
 $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 $sha=(Get-FileHash -LiteralPath $exe).Hash
 if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
+if ($Mode -in 'interaction','dpi' -and $sha -ne '7b5b690c3a066749975fc77ca2206a0d53ca6b92c24918800b033fd407b23247') {
+  throw 'Expected the second-round frozen installation.'
+}
 if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
 if ($Mode -eq 'dpi' -and (!$IsolatedWindowsAccount -or
     $exe -ne "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe" -or

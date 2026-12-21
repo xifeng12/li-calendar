@@ -51,6 +51,7 @@ public static class UiInput {
         if (!SetCursorPos(p.x,p.y) || !Within(h,WindowFromPoint(p))) throw new Exception("Target not under pointer");
         if (click) { mouse_event(2,0,0,0,UIntPtr.Zero); mouse_event(4,0,0,0,UIntPtr.Zero); }
     }
+    public static void Click() { mouse_event(2,0,0,0,UIntPtr.Zero); mouse_event(4,0,0,0,UIntPtr.Zero); }
     public static void Wheel() { mouse_event(0x800,0,0,-120,UIntPtr.Zero); }
 }
 "@
@@ -116,7 +117,12 @@ try {
                 $window=Open-Settings
                 try {
                     $combo=Get-Control $window $id
-                    if ($id -ge 2105) {Set-Region $window 2}
+                    if ($id -ge 2105) {
+                        Set-Region $window 2
+                        1..6 | ForEach-Object {[void][UiInput]::Send($window,0x115,0,0)}
+                    }
+                    if ($id -eq 2106) {[void][UiInput]::Send($combo,0x14e,1,0)}
+                    if ($id -lt 2105) {[void][UiInput]::Send($window,0x115,1,0)}
                     Confirm-Foreground $window
                     # Put focus outside the target on the same visible part of the page.
                     $other=if ($id -ge 2105) {2100} else {2004}
@@ -138,7 +144,16 @@ try {
                     [UiInput]::Wheel()
                     Start-Sleep -Milliseconds 250
                     $second=Read-Combo $window $combo
-                    $rec.wheel+=@{id=$id;phase=$phase;before=$before;after=$after;second=$second}
+                    $row=@{id=$id;phase=$phase;before=$before;after=$after;second=$second}
+                    if ($phase -eq 'expanded') {
+                        [Windows.Forms.SendKeys]::SendWait('{DOWN}')
+                        Start-Sleep -Milliseconds 150
+                        $row.keyboard=Read-Combo $window $combo
+                        [Windows.Forms.SendKeys]::SendWait('{ESC}')
+                        Start-Sleep -Milliseconds 150
+                        $row.esc=Read-Combo $window $combo
+                    }
+                    $rec.wheel+=$row
                 } catch {
                     $rec.wheel+=@{id=$id;phase=$phase;blocked=$_.Exception.Message}
                 } finally {
@@ -152,7 +167,20 @@ try {
         Start-Sleep -Milliseconds 100
         $rec.focusBefore=[UiInput]::GetDlgCtrlID([UiInput]::Focus())
         [Windows.Forms.SendKeys]::SendWait('{TAB}')
+        Start-Sleep -Milliseconds 150
         $rec.focusAfterTab=[UiInput]::GetDlgCtrlID([UiInput]::Focus())
+        [Windows.Forms.SendKeys]::SendWait('+{TAB}')
+        Start-Sleep -Milliseconds 150
+        $rec.focusReverse=[UiInput]::GetDlgCtrlID([UiInput]::Focus())
+        $rec.tabs=@()
+        foreach ($n in 1..25) {
+            Confirm-Foreground $window
+            [Windows.Forms.SendKeys]::SendWait('{TAB}')
+            Start-Sleep -Milliseconds 80
+            $id=[UiInput]::GetDlgCtrlID([UiInput]::Focus())
+            $rec.tabs+=@{id=$id;page=[UiInput]::GetScrollPos($window,1)}
+            if ($id -eq 2201) {Save-View $window 'tab-save'; break}
+        }
         Confirm-Foreground $window
         [Windows.Forms.SendKeys]::SendWait('{ESC}')
         Start-Sleep -Milliseconds 300
@@ -170,7 +198,7 @@ try {
         Invoke-Button $window 2201
         $rec.saved=Read-Config
         $rec.desktopAfterSave=(Get-TestWindow 'LiCalendarNativeDesktop').ToInt64()
-    }
+    } {Write-Config @{window_effect='mica';time_format='tt h:mm:ss';date_format='M/d/yyyy'}}
     Invoke-Case 'custom-wheel' $false $false {
         $window=Open-Settings
         $rec.wheel=@()
@@ -186,6 +214,9 @@ try {
         }
         Invoke-Button $window 2201
         $rec.saved=Read-Config
+        $window=Open-Settings
+        $rec.reopened=@(foreach ($id in 2103,2101,2102) {Read-Combo $window (Get-Control $window $id)})
+        Close-View $window
     } {Write-Config @{window_effect='mica';time_format='H:mm:ss';date_format='yyyy-MM-dd'}}
     Invoke-Case 'navigation' $false $false {
         [CapUx]::Cmd($hw,17,0)
@@ -236,7 +267,7 @@ try {
         [CapUx]::Cmd($hw,10,20261224)
         $timer=[Diagnostics.Stopwatch]::StartNew()
         $rec.frames=@()
-        foreach ($offset in 20,100,180,260,340,510) {
+        foreach ($offset in 40,400,950,1450,1550,1610,1680,1800,2150,2600,2920,3030,3110,3200,3400) {
             while ($timer.ElapsedMilliseconds -lt $offset) {Start-Sleep -Milliseconds 5}
             $rec.frames+=$timer.ElapsedMilliseconds
             Save-View $popup "dec24-$offset"
@@ -266,29 +297,136 @@ try {
         $rec.afterCollapse=(Get-TestWindow 'LiCalendarNativePopup').ToInt64()
         $rec.hostAfterCollapse=[CapUx]::FindByClass($p.Id,'LiCalendarNativeHost').ToInt64()
     }
+    foreach ($theme in 'light','dark') {
+        Invoke-Case "toolbar-$theme" $false $false {
+            [CapUx]::Cmd($hw,17,0)
+            $popup=Wait-Popup $true
+            Start-Sleep -Milliseconds 450
+            foreach ($x in 219,249,279,309,339) {
+                Confirm-Foreground $popup
+                [UiInput]::Move($popup,$x,38,$false)
+                Start-Sleep -Milliseconds 180
+                Save-View $popup "toolbar-$theme-$x"
+            }
+            foreach ($x in 219,249) {
+                [UiInput]::Move($popup,$x,38,$true)
+                Start-Sleep -Milliseconds 250
+                $rec["clicked$x"]=Read-Config
+                Save-View $popup "$theme-after-$x"
+                [UiInput]::Move($popup,$x,38,$true)
+                Start-Sleep -Milliseconds 250
+            }
+            [UiInput]::Move($popup,309,38,$true)
+            $window=Wait-TestWindow 'LiCalendarNativeSettings'
+            Save-View $window "$theme-settings-click"
+            Close-View $window
+            [CapUx]::Cmd($hw,17,0)
+            Start-Sleep -Milliseconds 350
+            Confirm-Foreground $popup
+            [UiInput]::Move($popup,339,38,$true)
+            $null=Wait-Popup $false
+            $rec.hostAfterCollapse=[CapUx]::FindByClass($p.Id,'LiCalendarNativeHost').ToInt64()
+            [CapUx]::Cmd($hw,17,0)
+            $popup=Wait-Popup $true
+            Start-Sleep -Milliseconds 350
+            Confirm-Foreground $popup
+            [UiInput]::Move($popup,279,38,$true)
+            $null=Wait-Popup $false
+            Start-Sleep -Milliseconds 800
+            $rec.notificationForeground=[CapUx]::GetForegroundWindow().ToInt64()
+            $rec.notificationPrompt=(Get-TestWindow '#32770').ToInt64()
+            if ($rec.notificationPrompt) {Close-View ([IntPtr]$rec.notificationPrompt)}
+            [Windows.Forms.SendKeys]::SendWait('{ESC}')
+        } {Write-Config @{theme=$theme}}
+    }
+    Invoke-Case 'reduced' $false $false {
+        [CapUx]::Cmd($hw,17,0)
+        $popup=Wait-Popup $true
+        Start-Sleep -Milliseconds 300
+        foreach ($date in '2028-02-29','2026-12-24') {
+            Confirm-Foreground $popup
+            [Windows.Forms.SendKeys]::SendWait('^g')
+            $jump=Wait-TestWindow '#32770'
+            Start-Sleep -Milliseconds 180
+            Confirm-Foreground $jump
+            [Windows.Forms.SendKeys]::SendWait("^a$date{ENTER}")
+            Start-Sleep -Milliseconds 300
+            foreach ($x in 35,112,139,184) {
+                Confirm-Foreground $popup
+                [UiInput]::Move($popup,$x,94,$false)
+                Start-Sleep -Milliseconds 130
+                if ($x -eq 184) {Save-View $popup "jump-end-$date"}
+                [UiInput]::Move($popup,$x,94,$true)
+                $jump=Wait-TestWindow '#32770'
+                $rec["$date-$x"]=$jump.ToInt64()
+                Close-View $jump
+            }
+        }
+        [UiInput]::Move($popup,76,42,$false)
+        [CapUx]::Cmd($hw,10,20261224)
+        $timer=[Diagnostics.Stopwatch]::StartNew()
+        $rec.frames=@()
+        foreach ($offset in 80,1750,2650,3350) {
+            while ($timer.ElapsedMilliseconds -lt $offset) {Start-Sleep -Milliseconds 5}
+            $rec.frames+=$timer.ElapsedMilliseconds
+            Save-View $popup "reduced-$offset"
+        }
+        [UiInput]::Move($popup,274,94,$true)
+        Start-Sleep -Milliseconds 350
+        Save-View $popup 'clicked-today'
+    } {Write-Config @{reduce_motion=$true}}
 } finally { [Windows.Forms.Cursor]::Position=$cursor }
 
+function Select-FirstPlace($window) {
+    $list=Get-Control $window 2104
+    if ([UiInput]::Send($list,0x186,0,0) -ne 0) {throw 'Empty districts'}
+    [void][UiInput]::SendMessageW($window,0x111,[IntPtr](65536+2104),$list)
+    Start-Sleep -Milliseconds 150
+}
 Invoke-Case 'weather-settings' $false $false {
     $window=Open-Settings
     Set-Region $window 2
-    $list=Get-Control $window 2104
-    [void][UiInput]::Send($list,0x186,0,0)
-    [void][UiInput]::SendMessageW($window,0x111,[IntPtr](65536+2104),$list)
-    $rec.selected=[UiInput]::Text((Get-Control $window 2100))
+    Select-FirstPlace $window
+    $rec.selected=[UiInput]::Text((Get-Control $window 2107))
+    Save-View $window 'weather-selection'
     Set-Region $window 0
     $rec.filter=[UiInput]::Text((Get-Control $window 2105))
-    $rec.pending=[UiInput]::Text((Get-Control $window 2100))
+    $rec.pending=[UiInput]::Text((Get-Control $window 2107))
     $rec.prior=Read-Config
     Save-View $window 'weather-filter'
+    Invoke-Button $window 2202
+    $rec.cancelled=Read-Config
+    $window=Open-Settings
+    Set-Region $window 2
+    Select-FirstPlace $window
+    Set-Region $window 0
+    Select-FirstPlace $window
+    Save-View $window 'weather-beijing'
     Invoke-Button $window 2009
     Invoke-Button $window 2201
     $rec.enabled=Read-Config
     foreach ($name in 'disabled','reenabled') {
         $window=Open-Settings
+        [void][UiInput]::Send($window,0x115,7,0)
+        Save-View $window "weather-before-$name"
         Invoke-Button $window 2009
         Invoke-Button $window 2201
         $rec[$name]=Read-Config
     }
+    [CapUx]::Cmd($hw,17,0)
+    $popup=Wait-Popup $true
+    Start-Sleep -Seconds 12
+    Save-View $popup 'weather-today'
+    Confirm-Foreground $popup
+    [Windows.Forms.SendKeys]::SendWait('^g')
+    $jump=Wait-TestWindow '#32770'
+    Start-Sleep -Milliseconds 200
+    Confirm-Foreground $jump
+    [Windows.Forms.SendKeys]::SendWait('^a2028-02-29{ENTER}')
+    Start-Sleep -Milliseconds 600
+    Save-View $popup 'weather-out-of-range'
+    [CapUx]::Cmd($hw,3,0)
+    $null=Wait-Popup $false
     $window=Open-Settings
     [void][UiInput]::Send($window,0x115,7,0)
     Confirm-Foreground $window
@@ -307,6 +445,9 @@ Invoke-Case 'weather-settings' $false $false {
         Start-Sleep -Milliseconds 250
     }
     $rec.searchDialog=$message.ToInt64()
+    Set-Region $window 2
+    Select-FirstPlace $window
+    Save-View $window 'weather-recovery'
     Close-View $window
 }
 Invoke-Case 'save-denied' $false $false {
@@ -314,44 +455,62 @@ Invoke-Case 'save-denied' $false $false {
     $rec.before=Read-Config
     $lock=[IO.File]::Open($path,'Open','Read','Read')
     try {
+        [CapUx]::Cmd($hw,15,0)
+        $message=Wait-TestWindow '#32770'
+        Save-View $message 'shortcut-write-denied'
+        Close-View $message
         $window=Open-Settings
+        $rec.initialDark=[UiInput]::Send((Get-Control $window 2004),0xf0,0,0)
         Invoke-Button $window 2004
         Invoke-Button $window 2201
         $rec.window=[CapUx]::IsWindowVisible($window)
-        $rec.alert=(Get-TestWindow '#32770').ToInt64()
+        $message=Wait-TestWindow '#32770'
+        Save-View $message 'save-denied'
+        $rec.alert=$message.ToInt64()
         $rec.disk=Read-Config
-        $window=Open-Settings
-        $rec.memoryDark=[UiInput]::Send((Get-Control $window 2004),0xf0,0,0)
-        Close-View $window
+        Close-View $message
+        $rec.draftDark=[int][UiInput]::Send((Get-Control $window 2004),0xf0,0,0)
+        Save-View $window 'draft-retained'
     } finally { $lock.Dispose() }
+    Invoke-Button $window 2201
+    $rec.afterRetry=Read-Config
+    $rec.closed=![CapUx]::IsWindowVisible($window)
+    $window=Open-Settings
+    $rec.memoryDark=[UiInput]::Send((Get-Control $window 2004),0xf0,0,0)
+    Save-View $window 'after-retry'
+    Close-View $window
 }
-Invoke-Case 'bad-config' $false $false {
+Invoke-Case 'restart' $false $false {
+    $window=Open-Settings
+    $rec.dark=[UiInput]::Send((Get-Control $window 2004),0xf0,0,0)
+    Save-View $window 'after-restart'
+    Close-View $window
+} {Copy-Item -LiteralPath "$outDir/save-denied-config/li-calendar-native/config.json" -Destination "$env:APPDATA/li-calendar-native/config.json" -Force}
+foreach ($label in 'read-denied','bad-config') {
+    $env:APPDATA=Join-Path $outDir "$label-config"
     $path="$env:APPDATA/li-calendar-native/config.json"
-    $rec.original=[IO.File]::ReadAllText($path)
-    $rec.alert=(Get-TestWindow '#32770').ToInt64()
-} {
-    [IO.File]::WriteAllText("$env:APPDATA/li-calendar-native/config.json",'{"theme":"dark","marker":')
+    Write-Config @{theme='dark';reduce_motion=$true;taskbar_enabled=$true;custom_tray_clock=$true}
+    if ($label -eq 'bad-config') {[IO.File]::WriteAllText($path,'{"theme":"dark","marker":')}
+    $before=(Get-FileHash $path).Hash
+    $baseline=Read-Formats
+    $lock=$null
+    try {
+        if ($label -eq 'read-denied') {$lock=[IO.File]::Open($path,'Open','Read','None')}
+        $p=Start-Process $exe -PassThru
+        $message=Wait-TestWindow '#32770'
+        $running=$p.MainModule.FileName
+        if ($running -ne $exe -or (Get-FileHash $running).Hash -ne $ExpectedHash) {throw 'Wrong PID image'}
+        Save-View $message $label
+        if ($lock) {$lock.Dispose()}
+        Close-View $message
+        if (!$p.WaitForExit(5000)) {throw 'Expected safe exit'}
+        $after=(Get-FileHash $path).Hash
+        $formats=Read-Formats
+        @{before=$before;after=$after;original=$baseline;formats=$formats;exit=$p.ExitCode;pid=$p.Id;sha256=$ExpectedHash} |
+            ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 "$outDir/$label.json"
+        if ($before -ne $after -or !$p.ExitCode -or ($baseline | ConvertTo-Json) -ne ($formats | ConvertTo-Json)) {throw 'Unsafe startup'}
+    } finally { if ($lock) {$lock.Dispose()} }
 }
-[IO.File]::Copy("$outDir/bad-config-config/li-calendar-native/config.json","$outDir/after-bad-config.json")
-try {
-    Invoke-Case 'read-denied' $false $false {
-        $rec.beforeHash=$script:beforeHash
-        $rec.alert=(Get-TestWindow '#32770').ToInt64()
-        $script:readLock.Dispose()
-        $rec.beforeExit=Read-Config
-        $window=Open-Settings
-        $rec.memoryDark=[UiInput]::Send((Get-Control $window 2004),0xf0,0,0)
-        Close-View $window
-    } {
-        Write-Config @{theme='dark';reduce_motion=$true}
-        $path="$env:APPDATA/li-calendar-native/config.json"
-        $script:beforeHash=(Get-FileHash $path).Hash
-        $script:readLock=[IO.File]::Open($path,'Open','Read','None')
-    }
-} finally {
-    if ($script:readLock) {$script:readLock.Dispose()}
-}
-[IO.File]::Copy("$outDir/read-denied-config/li-calendar-native/config.json","$outDir/after-read-denied.json")
 
 # Only the disposable runner's HKCU. No change to the system time or network.
 $international='HKCU:\Control Panel\International'
@@ -362,43 +521,83 @@ function Read-ClockState {
         onDisk=(Read-Config).taskbar_enabled; alert=(Get-TestWindow '#32770').ToInt64()}
 }
 $custom={Write-Config @{taskbar_enabled=$true;custom_tray_clock=$true}}
-Invoke-Case 'enable-cancel' $false $false {
-    $window=Open-Settings
-    $rec.before=Read-ClockState
-    Invoke-Button $window 2002
-    Start-Sleep -Milliseconds 800
-    $rec.preSave=Read-ClockState
-    Invoke-Button $window 2202
-    $rec.cancelled=Read-ClockState
-} {Write-Config @{taskbar_enabled=$false;custom_tray_clock=$true}}
-foreach ($end in 'save','cancel','close') {
-    Invoke-Case "clock-$end" $false $false {
-        Start-Sleep -Milliseconds 900
-        $rec.baseline=$baseline
-        $rec.enabled=Read-ClockState
-        if (!$rec.enabled.backup -or $rec.enabled.formats.sShortDate -ne 'ddd yyyy-M-d') {throw 'Clock not active'}
-        $window=Open-Settings
-        Invoke-Button $window 2002
-        $rec.unchecked=Read-ClockState
-        Start-Sleep -Seconds 32
-        $rec.after32=Read-ClockState
-        $rec.checkAfter32=[UiInput]::Send((Get-Control $window 2002),0xf0,0,0)
-        switch ($end) {
-            'save' {Invoke-Button $window 2201}
-            'cancel' {Invoke-Button $window 2202}
-            'close' {Close-View $window}
+function Test-ClockClick {
+    if (!$script:clockRect) {throw 'Missing clock bounds'}
+    $r=$script:clockRect
+    $x=[int](($r.left+$r.right)/2)
+    $y=[int](($r.top+$r.bottom)/2)
+    $pos=[Windows.Forms.Cursor]::Position
+    try {
+        [Windows.Forms.Cursor]::Position=[Drawing.Point]::new($x,$y)
+        [UiInput]::Click()
+        Start-Sleep -Milliseconds 550
+        $opened=(Get-TestWindow 'LiCalendarNativePopup').ToInt64()
+        if ($opened) {
+            [UiInput]::Click()
+            $null=Wait-Popup $false
+        } else {
+            # Dismiss the system clock flyout before the next assertion.
+            [Windows.Forms.SendKeys]::SendWait('{ESC}')
+            Start-Sleep -Milliseconds 350
         }
-        Start-Sleep -Milliseconds 600
-        $rec.closed=Read-ClockState
-        if ($end -eq 'close') {
-            Set-ItemProperty -LiteralPath $international -Name sShortTime -Value 'H:mm:ss'
-            $rec.external=Read-ClockState
+        return [bool]$opened
+    } finally {[Windows.Forms.Cursor]::Position=$pos}
+}
+foreach ($initial in $true,$false) {
+    foreach ($end in 'save','cancel','close') {
+        Invoke-Case "clock-$initial-$end" $false $false {
+            Start-Sleep -Milliseconds 900
+            $rec.baseline=$baseline
+            $rec.initial=Read-ClockState
+            if ($initial) {
+                $script:clockRect=Get-Content "$env:APPDATA/li-calendar-native/clock_rect.json" -Raw | ConvertFrom-Json
+            }
+            $window=Open-Settings
+            Invoke-Button $window 2002
+            $rec.toggled=Read-ClockState
             Start-Sleep -Seconds 32
-            $rec.externalAfter32=Read-ClockState
+            $rec.after32=Read-ClockState
+            $rec.checkAfter32=[UiInput]::Send((Get-Control $window 2002),0xf0,0,0)
+            Save-View $window "clock-draft-$initial-$end"
+            $rec.clickBefore=Test-ClockClick
+            [void][CapUx]::SetForegroundWindow($window)
+            switch ($end) {
+                'save' {Invoke-Button $window 2201}
+                'cancel' {Invoke-Button $window 2202}
+                'close' {Close-View $window}
+            }
+            Start-Sleep -Milliseconds 600
+            $rec.closed=Read-ClockState
+            $rec.clickAfter=Test-ClockClick
+        } {Write-Config @{taskbar_enabled=$initial;custom_tray_clock=$true}}
+        if ((Test-Path $backup) -or ((Read-Formats | ConvertTo-Json -Compress) -ne ($baseline | ConvertTo-Json -Compress))) {
+            throw 'Unexpected formats after normal exit.'
         }
-    } $custom
-    if ((Test-Path $backup) -or ((Read-Formats | ConvertTo-Json -Compress) -ne ($baseline | ConvertTo-Json -Compress))) {
-        throw 'Unexpected formats after normal exit.'
+    }
+}
+foreach ($end in 'tick','disable','exit') {
+    try {
+        Invoke-Case "external-$end" $false $false {
+            Start-Sleep -Milliseconds 900
+            $rec.before=Read-ClockState
+            if (!$rec.before.backup) {throw 'No backup'}
+            Set-ItemProperty -LiteralPath $international -Name sShortTime -Value 'H:mm:ss'
+            Set-ItemProperty -LiteralPath $international -Name sShortDate -Value 'yyyy.MM.dd'
+            if ($end -eq 'tick') {Start-Sleep -Seconds 32}
+            if ($end -eq 'disable') {[CapUx]::Cmd($hw,5,0); Start-Sleep -Milliseconds 700}
+            $rec.after=Read-ClockState
+        } $custom
+        $after=Read-Formats
+        $after | ConvertTo-Json | Set-Content -Encoding UTF8 "$outDir/external-$end-exited.json"
+        if ($after.sShortTime -ne 'H:mm:ss' -or $after.sShortDate -ne 'yyyy.MM.dd' -or (Test-Path $backup)) {
+            throw 'External edits overwritten'
+        }
+    } finally {
+        foreach ($name in 'sShortTime','sShortDate') {
+            if ($null -eq $baseline[$name]) {
+                Remove-ItemProperty -LiteralPath $international -Name $name -ErrorAction SilentlyContinue
+            } else {Set-ItemProperty -LiteralPath $international -Name $name -Value $baseline[$name]}
+        }
     }
 }
 Invoke-Case 'restore-denied' $false $false {
