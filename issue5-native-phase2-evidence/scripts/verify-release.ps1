@@ -7,7 +7,7 @@ $ErrorActionPreference="Stop"
 $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 $sha=(Get-FileHash -LiteralPath $exe).Hash
 if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
-if ($Mode -in 'interaction','dpi' -and $sha -ne '660933d476ed95a5a79f1b737d6ac593dfa5268d7c8232acf3b7afcc7a7940ac') {
+if ($Mode -in 'interaction','dpi' -and $sha -ne 'eaf32e67ba4c7823185072980b2bfaec85570edd2458e87517ce4150685a260a') {
   throw 'Expected the second-round frozen installation.'
 }
 if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
@@ -272,7 +272,7 @@ if ($Mode -in 'dialogs','dpi') {
         bounds=@($rect.left,$rect.top,$rect.right,$rect.bottom)
         inside=($rect.left -ge $area.Left -and $rect.top -ge $area.Top -and $rect.right -le $area.Right -and $rect.bottom -le $area.Bottom)}
       [CapUx]::Capture($window,"$outDir/$name.png")
-      if ($name -in 'light-today','dark-settings-bottom' -and $env:GITHUB_ACTIONS -eq 'true' -and $env:LI_CALENDAR_RUNNER -eq 'github-hosted') {
+      if ($name -in 'light-today','light-jump','dark-settings-bottom' -and $env:GITHUB_ACTIONS -eq 'true' -and $env:LI_CALENDAR_RUNNER -eq 'github-hosted') {
         $image=New-Object Drawing.Bitmap($area.Width,$area.Height)
         $g=[Drawing.Graphics]::FromImage($image)
         try {
@@ -285,13 +285,17 @@ if ($Mode -in 'dialogs','dpi') {
       [CapUx]::Cmd($hw,17,0)
       $popup=Wait-Popup $true
       $rec.views=@()
-      $rec.index=0
       Start-Sleep -Milliseconds 400
       Save-DpiView $popup 'first'
       $startup="$env:APPDATA/li-calendar-native/startup.log"
       $end=(Get-Date).AddSeconds(45)
+      $observedDelay=$false
       do {
         Start-Sleep -Milliseconds 250
+        if (!$observedDelay -and (Get-Date) -ge $end.AddSeconds(-33)) {
+          Save-DpiView $popup 'delayed-forecast'
+          $observedDelay=$true
+        }
         $rec.forecast=Select-String -LiteralPath $startup -Pattern "pid=$($p.Id) .*weather_forecast_applied days=[1-9]\d* temps=[1-9]" -Quiet
       } until ($rec.forecast -or (Get-Date) -gt $end)
       foreach ($theme in 'light','dark') {

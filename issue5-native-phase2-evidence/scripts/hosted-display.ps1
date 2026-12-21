@@ -105,3 +105,7 @@ try {
     [DisplayProbe]::Reset()
     $summary | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 "$OutputDirectory/display.json"
 }
+# Do not let a later passing resolution conceal an earlier out-of-bounds dialog.
+if ($summary.blocked -or $heights.Count -lt 2 -or @($summary.checks | Where-Object exit -ne 0).Count) {
+    throw 'Check display.json and every dpi.json before accepting the installed GUI.'
+}

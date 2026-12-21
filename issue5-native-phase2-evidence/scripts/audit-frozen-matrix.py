@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path, PureWindowsPath
 from statistics import mean
 
-EXE = "660933d476ed95a5a79f1b737d6ac593dfa5268d7c8232acf3b7afcc7a7940ac"
+EXE = "eaf32e67ba4c7823185072980b2bfaec85570edd2458e87517ce4150685a260a"
 SUFFIX = ("appdata", "local", "programs", "licalendarnative", "li-calendar-native.exe")
 
 
