@@ -134,7 +134,11 @@ try {
                     [UiInput]::Wheel()
                     Start-Sleep -Milliseconds 250
                     $after=Read-Combo $window $combo
-                    $rec.wheel+=@{id=$id;phase=$phase;before=$before;after=$after}
+                    Confirm-Foreground $window
+                    [UiInput]::Wheel()
+                    Start-Sleep -Milliseconds 250
+                    $second=Read-Combo $window $combo
+                    $rec.wheel+=@{id=$id;phase=$phase;before=$before;after=$after;second=$second}
                 } catch {
                     $rec.wheel+=@{id=$id;phase=$phase;blocked=$_.Exception.Message}
                 } finally {
@@ -167,6 +171,22 @@ try {
         $rec.saved=Read-Config
         $rec.desktopAfterSave=(Get-TestWindow 'LiCalendarNativeDesktop').ToInt64()
     }
+    Invoke-Case 'custom-wheel' $false $false {
+        $window=Open-Settings
+        $rec.wheel=@()
+        foreach ($id in 2103,2101,2102) {
+            $combo=Get-Control $window $id
+            Confirm-Foreground $window
+            [UiInput]::Move($combo,-1,0,$false)
+            Start-Sleep -Milliseconds 180
+            $before=Read-Combo $window $combo
+            [UiInput]::Wheel()
+            Start-Sleep -Milliseconds 250
+            $rec.wheel+=@{id=$id;before=$before;after=(Read-Combo $window $combo)}
+        }
+        Invoke-Button $window 2201
+        $rec.saved=Read-Config
+    } {Write-Config @{window_effect='mica';time_format='H:mm:ss';date_format='yyyy-MM-dd'}}
     Invoke-Case 'navigation' $false $false {
         [CapUx]::Cmd($hw,17,0)
         $popup=Wait-Popup $true
@@ -221,6 +241,30 @@ try {
             $rec.frames+=$timer.ElapsedMilliseconds
             Save-View $popup "dec24-$offset"
         }
+        Confirm-Foreground $popup
+        [Windows.Forms.SendKeys]::SendWait('^g')
+        $jump=Wait-TestWindow '#32770'
+        Start-Sleep -Milliseconds 150
+        Confirm-Foreground $jump
+        [Windows.Forms.SendKeys]::SendWait('^a2025-10-11{ENTER}')
+        Start-Sleep -Milliseconds 400
+        foreach ($x in 219,249,309) {
+            Confirm-Foreground $popup
+            [UiInput]::Move($popup,($x*$s),(38*$s),$true)
+            Start-Sleep -Milliseconds 350
+            if ($x -ne 309) {Save-View $popup "clicked-$x"}
+        }
+        $window=Wait-TestWindow 'LiCalendarNativeSettings'
+        Save-View $window 'settings-from-toolbar'
+        Close-View $window
+        [CapUx]::Cmd($hw,17,0)
+        $popup=Wait-Popup $true
+        Start-Sleep -Milliseconds 300
+        Confirm-Foreground $popup
+        [UiInput]::Move($popup,(339*$s),(38*$s),$true)
+        Start-Sleep -Milliseconds 400
+        $rec.afterCollapse=(Get-TestWindow 'LiCalendarNativePopup').ToInt64()
+        $rec.hostAfterCollapse=[CapUx]::FindByClass($p.Id,'LiCalendarNativeHost').ToInt64()
     }
 } finally { [Windows.Forms.Cursor]::Position=$cursor }
 
@@ -289,6 +333,25 @@ Invoke-Case 'bad-config' $false $false {
     [IO.File]::WriteAllText("$env:APPDATA/li-calendar-native/config.json",'{"theme":"dark","marker":')
 }
 [IO.File]::Copy("$outDir/bad-config-config/li-calendar-native/config.json","$outDir/after-bad-config.json")
+try {
+    Invoke-Case 'read-denied' $false $false {
+        $rec.beforeHash=$script:beforeHash
+        $rec.alert=(Get-TestWindow '#32770').ToInt64()
+        $script:readLock.Dispose()
+        $rec.beforeExit=Read-Config
+        $window=Open-Settings
+        $rec.memoryDark=[UiInput]::Send((Get-Control $window 2004),0xf0,0,0)
+        Close-View $window
+    } {
+        Write-Config @{theme='dark';reduce_motion=$true}
+        $path="$env:APPDATA/li-calendar-native/config.json"
+        $script:beforeHash=(Get-FileHash $path).Hash
+        $script:readLock=[IO.File]::Open($path,'Open','Read','None')
+    }
+} finally {
+    if ($script:readLock) {$script:readLock.Dispose()}
+}
+[IO.File]::Copy("$outDir/read-denied-config/li-calendar-native/config.json","$outDir/after-read-denied.json")
 
 # Only the disposable runner's HKCU. No change to the system time or network.
 $international='HKCU:\Control Panel\International'
@@ -299,6 +362,15 @@ function Read-ClockState {
         onDisk=(Read-Config).taskbar_enabled; alert=(Get-TestWindow '#32770').ToInt64()}
 }
 $custom={Write-Config @{taskbar_enabled=$true;custom_tray_clock=$true}}
+Invoke-Case 'enable-cancel' $false $false {
+    $window=Open-Settings
+    $rec.before=Read-ClockState
+    Invoke-Button $window 2002
+    Start-Sleep -Milliseconds 800
+    $rec.preSave=Read-ClockState
+    Invoke-Button $window 2202
+    $rec.cancelled=Read-ClockState
+} {Write-Config @{taskbar_enabled=$false;custom_tray_clock=$true}}
 foreach ($end in 'save','cancel','close') {
     Invoke-Case "clock-$end" $false $false {
         Start-Sleep -Milliseconds 900
