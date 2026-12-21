@@ -3,7 +3,7 @@ param([Parameter(Mandatory)][ValidateSet('before','old','upgraded','login-on','s
 $ErrorActionPreference='Stop'
 $session=(Get-Process -Id $PID).SessionId
 $exe=Join-Path $env:LOCALAPPDATA 'Programs\LiCalendarNative\li-calendar-native.exe'
-$expected='eaf32e67ba4c7823185072980b2bfaec85570edd2458e87517ce4150685a260a'
+$expected='b9f2c082f3709a132745338b0c28070d68268fd5694bc65daa0303d71dd2aa07'
 $link=Join-Path ([Environment]::GetFolderPath('Startup','DoNotVerify')) 'LiCalendarNative.lnk'
 $log=Join-Path $env:APPDATA 'li-calendar-native\startup.log'
 $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion'

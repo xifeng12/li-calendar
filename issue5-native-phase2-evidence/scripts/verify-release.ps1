@@ -7,7 +7,7 @@ $ErrorActionPreference="Stop"
 $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 $sha=(Get-FileHash -LiteralPath $exe).Hash
 if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
-if ($Mode -in 'interaction','dpi' -and $sha -ne 'eaf32e67ba4c7823185072980b2bfaec85570edd2458e87517ce4150685a260a') {
+if ($Mode -in 'interaction','dpi' -and $sha -ne 'b9f2c082f3709a132745338b0c28070d68268fd5694bc65daa0303d71dd2aa07') {
   throw 'Expected the second-round frozen installation.'
 }
 if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
@@ -239,6 +239,19 @@ if ($Mode -eq 'ui') {
       }
     }
   }
+  # A second independent profile lets us observe a real transport failure
+  # and the visible calendar's retry, without changing network settings.
+  Invoke-Case 'forecast-repeat' $true $false {
+    [CapUx]::Cmd($hw,17,0)
+    $popup=Wait-Popup $true
+    $startup="$env:APPDATA/li-calendar-native/startup.log"
+    Start-Sleep -Seconds 12
+    [CapUx]::Capture($popup,"$outDir/repeat-first.png")
+    if (!(Select-String -LiteralPath $startup -Pattern "pid=$($p.Id) .*weather_forecast_applied days=[1-9]" -Quiet)) {
+      Start-Sleep -Seconds 30
+      [CapUx]::Capture($popup,"$outDir/repeat-after-retry.png")
+    }
+  }
 }
 if ($Mode -in 'dialogs','dpi') {
   Add-Type -AssemblyName System.Windows.Forms
@@ -260,6 +273,20 @@ if ($Mode -in 'dialogs','dpi') {
     }
     if ([CapUx]::GetForegroundWindow() -ne $window) {throw 'Cannot send keys to an unfocused test window.'}
     [Windows.Forms.SendKeys]::SendWait($keys)
+  }
+  function Test-SettingsPlacement($popup,$settings) {
+    $panel=New-Object CapUx+RECT
+    $window=New-Object CapUx+RECT
+    if (![CapUx]::IsWindowVisible($settings) -or ![CapUx]::IsWindowVisible($popup) -or
+        ![CapUx]::GetWindowRect($popup,[ref]$panel) -or ![CapUx]::GetWindowRect($settings,[ref]$window)) {
+      throw 'Expected both the pinned calendar and settings on this display.'
+    }
+    $rec["placement_$theme"]=@{
+      popup=@($panel.left,$panel.top,$panel.right,$panel.bottom)
+      settings=@($window.left,$window.top,$window.right,$window.bottom)
+      clear=($panel.right -le $window.left -or $panel.left -ge $window.right -or
+             $panel.bottom -le $window.top -or $panel.top -ge $window.bottom)
+    }
   }
   if ($Mode -eq 'dpi') {
     function Save-DpiView($window,$name) {
@@ -304,10 +331,12 @@ if ($Mode -in 'dialogs','dpi') {
         [CapUx]::Cmd($hw,11,0)
         $settings=Wait-Window 'LiCalendarNativeSettings' $true
         Start-Sleep -Milliseconds 350
+        Test-SettingsPlacement $popup $settings
         Save-DpiView $settings "$theme-settings-top"
         [void][CapUx]::PostMessageW($settings,0x115,[UIntPtr]::new(7),[IntPtr]::Zero)
         Start-Sleep -Milliseconds 250
         Save-DpiView $settings "$theme-settings-bottom"
+        if (!$rec["placement_$theme"]['clear']) {throw 'Pinned popup covers settings at 150%'}
         $button=if ($theme -eq 'light') {2201} else {2202}
         $target=[CapUx]::GetDlgItem($settings,$button)
         if (!$target.ToInt64()) {throw 'Missing settings button'}
@@ -349,7 +378,18 @@ if ($Mode -in 'dialogs','dpi') {
       [CapUx]::Cmd($hw,11,0)
       $settings=Wait-Window 'LiCalendarNativeSettings' $true
       Start-Sleep -Milliseconds 250
+      Test-SettingsPlacement $popup $settings
       [CapUx]::Capture($settings,"$outDir/settings-$theme.png")
+      if ($env:GITHUB_ACTIONS -eq 'true' -and $env:LI_CALENDAR_RUNNER -eq 'github-hosted') {
+        $area=[Windows.Forms.Screen]::FromHandle($settings).WorkingArea
+        $image=New-Object Drawing.Bitmap($area.Width,$area.Height)
+        $g=[Drawing.Graphics]::FromImage($image)
+        try {
+          $g.CopyFromScreen($area.Location,[Drawing.Point]::Empty,$area.Size)
+          $image.Save("$outDir/work-settings-$theme.png",[Drawing.Imaging.ImageFormat]::Png)
+        } finally { $g.Dispose(); $image.Dispose() }
+      }
+      if (!$rec["placement_$theme"]['clear']) {throw 'Pinned popup covers settings at 100%'}
       foreach ($pos in 3,7) {
         [void][CapUx]::PostMessageW($settings,0x115,[UIntPtr]::new($pos),[IntPtr]::Zero)
         Start-Sleep -Milliseconds 250
