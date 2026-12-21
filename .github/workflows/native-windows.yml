@@ -6,6 +6,10 @@ on:
         description: Reuse the installer from this Actions run ID for desktop checks
         type: string
         required: false
+      details:
+        description: Run dialog and resource sampling checks on the existing candidate
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,17 +25,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the frozen candidate and run locked tests
-        if: inputs.candidate_run == ''
+        if: inputs.candidate_run == '' && !inputs.details
         shell: pwsh
         run: ./native-poc/packaging/windows/package.ps1
       - name: Save installer, checksum and build identity
-        if: inputs.candidate_run == ''
+        if: inputs.candidate_run == '' && !inputs.details
         uses: actions/upload-artifact@v4
         with:
           name: native-windows-${{ github.sha }}
           path: native-poc/target/installer/
           if-no-files-found: error
       - name: Download the existing v0.1.0 upgrade source
+        if: ${{ !inputs.details }}
         continue-on-error: true
         shell: pwsh
         env:
@@ -53,6 +58,7 @@ jobs:
         env:
           LI_CALENDAR_RUNNER: ${{ runner.environment }}
           LI_CALENDAR_CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          LI_CALENDAR_DESKTOP_DETAILS: ${{ inputs.details }}
         run: ./native-poc/packaging/windows/test-install.ps1
       - name: Save installer regression evidence
         if: always()

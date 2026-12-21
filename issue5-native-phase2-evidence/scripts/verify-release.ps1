@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day")][string]$Mode,
+param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs")][string]$Mode,
       [Parameter(Mandatory)][string]$InstalledExe,
       [Parameter(Mandatory)][Alias('CandidateHash')][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedHash,
       [string]$OutputDirectory = "$PSScriptRoot/../release-check/v0.1.1",
@@ -30,6 +30,8 @@ public static class CapUx {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc lp, IntPtr l);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, StringBuilder sb, int n);
@@ -183,6 +185,60 @@ if ($Mode -eq 'ui') {
       }
     }
   }
+}
+if ($Mode -eq 'dialogs') {
+  Add-Type -AssemblyName System.Windows.Forms
+  function Wait-Window([string]$class,[bool]$visible) {
+    $deadline=(Get-Date).AddSeconds(5)
+    do {
+      $handle=[CapUx]::FindByClass($p.Id,$class)
+      if ([CapUx]::IsWindowVisible($handle) -eq $visible) {return $handle}
+      Start-Sleep -Milliseconds 50
+    } until ((Get-Date) -ge $deadline)
+    throw "Window '$class' did not reach visibility $visible"
+  }
+  function Send-To([IntPtr]$window,[string]$keys) {
+    [void][CapUx]::SetForegroundWindow($window)
+    Start-Sleep -Milliseconds 100
+    if ([CapUx]::GetForegroundWindow() -ne $window) {throw 'Cannot send keys to an unfocused test window.'}
+    [Windows.Forms.SendKeys]::SendWait($keys)
+  }
+  Invoke-Case 'dialogs' $false $false {
+    [CapUx]::Cmd($hw,17,0)
+    $popup=Wait-Popup $true
+    $rec.dpi=[CapUx]::GetDpiForWindow($popup)
+    foreach ($theme in 'light','dark') {
+      if ($theme -eq 'dark') { [CapUx]::Cmd($hw,15,0); Start-Sleep -Milliseconds 200 }
+      [CapUx]::Cmd($hw,11,0)
+      $settings=Wait-Window 'LiCalendarNativeSettings' $true
+      [CapUx]::Capture($settings,"$outDir/settings-$theme.png")
+      [void][CapUx]::PostMessageW($settings,0x0010,[UIntPtr]::Zero,[IntPtr]::Zero)
+      $null=Wait-Window 'LiCalendarNativeSettings' $false
+      Send-To $popup '^g'
+      $jump=Wait-Window '#32770' $true
+      try {
+        [CapUx]::Capture($jump,"$outDir/date-$theme.png")
+        if ($theme -eq 'light') {
+          Send-To $jump '{END}+{HOME}2028-02-29{ENTER}'
+          $null=Wait-Window '#32770' $false
+          [CapUx]::Capture($popup,"$outDir/leap-day.png")
+        } else {
+          Send-To $jump '{END}+{HOME}2027-02-29{ENTER}'
+          if (!(Wait-Window '#32770' $true).ToInt64()) {throw 'Invalid date did not keep the dialog open.'}
+          [CapUx]::Capture($jump,"$outDir/invalid-date.png")
+          Send-To $jump '{ESC}'
+          $null=Wait-Window '#32770' $false
+          [CapUx]::Capture($popup,"$outDir/after-cancel.png")
+        }
+      } finally {
+        if ([CapUx]::IsWindowVisible($jump)) {
+          [void][CapUx]::PostMessageW($jump,0x0010,[UIntPtr]::Zero,[IntPtr]::Zero)
+        }
+      }
+    }
+  }
+  $jumps=@(Get-Content -LiteralPath $env:LI_CALENDAR_LIFECYCLE_LOG | Select-String 'jump_date')
+  if ($jumps.Count -ne 1 -or $jumps[0].Line -notmatch 'jump_date 2028-02-29$') {throw 'Unexpected date navigation history.'}
 }
 function Read-Memory {
   $p.Refresh()

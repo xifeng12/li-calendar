@@ -106,9 +106,19 @@ function Remove-Installation {
 
 try {
     Install-Setup $setup $candidate.version
+    $regression = "$PSScriptRoot/../../../issue5-native-phase2-evidence/scripts/verify-release.ps1"
+    if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'true') {
+        $failures = @()
+        foreach ($mode in 'dialogs','matrix') {
+            powershell.exe -NoProfile -File $regression -Mode $mode -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
+            if ($LASTEXITCODE) { $failures += $mode }
+        }
+        Remove-Installation
+        if ($failures) { throw "Desktop details failed: $($failures -join ', ')" }
+        return
+    }
     Write-Config $false
     Invoke-Installed $link $candidate.application_sha256 'clean-start-menu'
-    $regression = "$PSScriptRoot/../../../issue5-native-phase2-evidence/scripts/verify-release.ps1"
     powershell.exe -NoProfile -File $regression -Mode day -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
     $dayExitCode = $LASTEXITCODE
     $otherExe = "$env:SystemRoot\System32\notepad.exe"
