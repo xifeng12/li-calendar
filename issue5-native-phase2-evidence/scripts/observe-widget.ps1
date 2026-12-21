@@ -78,6 +78,24 @@ try {
     Start-Sleep -Milliseconds 650
     # A first tray open without a cached clock rectangle used to cover the widget.
     $takeover=$false
+    if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix' -and [Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Width -ge 1920) {
+        Invoke-Case 'widget-right' $false $false {
+            [CapUx]::Cmd($hw,17,0)
+            $popup=Wait-Popup $true
+            $rec.popupBefore=Read-WidgetRect $popup
+            [CapUx]::Cmd($hw,4,0)
+            Start-Sleep -Milliseconds 700
+            $rec.popupAfter=Read-WidgetRect $popup
+            $rec.dpi=[CapUx]::GetDpiForWindow((Read-Widget))
+            if ($rec.dpi -ne 144) {throw 'Expected 150% scaling'}
+            Test-Drag 'sunday' 504 434 -48 40 8
+            if ($rec.popupAfter[0] -lt $rec.sunday.before[2]) {throw 'Calendar covers Sunday'}
+        }
+        $result=Get-Content "$outDir/widget-right.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        if (!$result.sunday.passed -or $result.exit -ne 0 -or $result.remaining -or ($result.log -match 'taskbar_clock_enabled')) {
+            throw 'Last column drag, clock state or process cleanup mismatch'
+        }
+    }
     Invoke-Case 'widget-pinned' $false $false {
         [CapUx]::Cmd($hw,17,0)
         $popup=Wait-Popup $true
