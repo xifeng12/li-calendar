@@ -123,6 +123,11 @@ try {
             powershell.exe -NoProfile -File $regression -Mode $mode -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
             if ($LASTEXITCODE) { $failures += $mode }
         }
+        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50728587627') {
+            $display = "$PSScriptRoot/../../../issue5-native-phase2-evidence/scripts/hosted-display.ps1"
+            powershell.exe -NoProfile -File $display -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
+            if ($LASTEXITCODE) { $failures += 'display check' }
+        }
         Remove-Installation
         if ($failures) { throw "Desktop details failed: $($failures -join ', ')" }
         return
