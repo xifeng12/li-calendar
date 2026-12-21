@@ -107,23 +107,23 @@ function Remove-Installation {
 try {
     Install-Setup $setup $candidate.version
     $regression = "$PSScriptRoot/../../../issue5-native-phase2-evidence/scripts/verify-release.ps1"
-    if ($replay -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50728587627' -and
-        ($candidate.source -ne 'eb04083912899b2d3cb83202faa429c4333223d1' -or
-         $candidate.setup_sha256 -ne '7b63169b8fb52f71dbf97cda977000a56456850ca88f4b7077367b0f89596dec' -or
-         $candidate.application_sha256 -ne '7b5b690c3a066749975fc77ca2206a0d53ca6b92c24918800b033fd407b23247')) {
+    if ($replay -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50730658176' -and
+        ($candidate.source -ne '81f41d8a9088c543072908bc35f9725f51171124' -or
+         $candidate.setup_sha256 -ne '9f230747cbeeba56f46b829223202e246fb3948b76a9f80bb86a769875558e8d' -or
+         $candidate.application_sha256 -ne '660933d476ed95a5a79f1b737d6ac593dfa5268d7c8232acf3b7afcc7a7940ac')) {
         throw 'Frozen candidate identity mismatch.'
     }
     if ($env:LI_CALENDAR_DESKTOP_DETAILS -in 'dialogs-and-matrix','matrix') {
         $failures = @()
         $modes = if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix') { @('matrix') } else { @('dialogs','matrix') }
-        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'dialogs-and-matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50728587627') {
+        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'dialogs-and-matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50730658176') {
             $modes = @('dialogs','interaction','matrix')
         }
         foreach ($mode in $modes) {
             powershell.exe -NoProfile -File $regression -Mode $mode -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
             if ($LASTEXITCODE) { $failures += $mode }
         }
-        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50728587627') {
+        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50730658176') {
             $display = "$PSScriptRoot/../../../issue5-native-phase2-evidence/scripts/hosted-display.ps1"
             powershell.exe -NoProfile -File $display -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
             if ($LASTEXITCODE) { $failures += 'display check' }

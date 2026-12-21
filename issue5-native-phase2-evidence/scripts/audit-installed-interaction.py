@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
 
-EXE = "7b5b690c3a066749975fc77ca2206a0d53ca6b92c24918800b033fd407b23247"
+EXE = "660933d476ed95a5a79f1b737d6ac593dfa5268d7c8232acf3b7afcc7a7940ac"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("folder", type=Path)
 args = parser.parse_args()

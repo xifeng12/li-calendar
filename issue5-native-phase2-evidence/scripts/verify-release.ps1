@@ -7,7 +7,7 @@ $ErrorActionPreference="Stop"
 $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 $sha=(Get-FileHash -LiteralPath $exe).Hash
 if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
-if ($Mode -in 'interaction','dpi' -and $sha -ne '7b5b690c3a066749975fc77ca2206a0d53ca6b92c24918800b033fd407b23247') {
+if ($Mode -in 'interaction','dpi' -and $sha -ne '660933d476ed95a5a79f1b737d6ac593dfa5268d7c8232acf3b7afcc7a7940ac') {
   throw 'Expected the second-round frozen installation.'
 }
 if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
@@ -203,6 +203,7 @@ if ($Mode -eq 'day') {
   Invoke-Case 'markers' $false $false {
     [CapUx]::Cmd($hw,17,0)
     $popup=Wait-Popup $true
+    $rec.index=0
     foreach ($offset in 0,1,0) {
       $now=Get-Date
       [CapUx]::Cmd($hw,9,([long]$now.AddDays($offset).ToString('yyyyMMdd')))
@@ -222,7 +223,15 @@ if ($Mode -eq 'ui') {
       [CapUx]::Cmd($hw,17,0)
       $popup=Wait-Popup $true
       $rec.dpi=[CapUx]::GetDpiForWindow($popup)
-      if ($wx) {Start-Sleep -Seconds 4}
+      if ($wx) {
+        Start-Sleep -Seconds 12
+        [CapUx]::Capture($popup,"$outDir/forecast-first-request.png")
+        $startup="$env:APPDATA/li-calendar-native/startup.log"
+        if (!(Select-String -LiteralPath $startup -Pattern "pid=$($p.Id) .*weather_forecast_applied days=[1-9]" -Quiet)) {
+          Start-Sleep -Seconds 30
+          [CapUx]::Capture($popup,"$outDir/forecast-retry.png")
+        }
+      }
       foreach ($day in 20261219,20261224,20270101) {
         [CapUx]::Cmd($hw,10,$day)
         Start-Sleep -Milliseconds 600
@@ -276,6 +285,7 @@ if ($Mode -in 'dialogs','dpi') {
       [CapUx]::Cmd($hw,17,0)
       $popup=Wait-Popup $true
       $rec.views=@()
+      $rec.index=0
       Start-Sleep -Milliseconds 400
       Save-DpiView $popup 'first'
       $startup="$env:APPDATA/li-calendar-native/startup.log"

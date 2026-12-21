@@ -15,6 +15,17 @@ public static class UiInput {
         public IntPtr active,focus,capture,menu,move,caret;
         public Rect rect;
     }
+    [StructLayout(LayoutKind.Sequential)] struct ComboInfo {
+        public int size;
+        public Rect item,button;
+        public int state;
+        public IntPtr combo,edit,list;
+    }
+    [DllImport("user32.dll")] static extern bool GetComboBoxInfo(IntPtr h,ref ComboInfo info);
+    public static IntPtr DropList(IntPtr h) {
+        var info=new ComboInfo(); info.size=Marshal.SizeOf(info);
+        return GetComboBoxInfo(h,ref info) ? info.list : IntPtr.Zero;
+    }
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref Gui info);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Rect r);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point p);
@@ -97,6 +108,7 @@ function Read-Combo($window,$combo) {
     [ordered]@{
         text=[UiInput]::Text($combo); selection=[UiInput]::Send($combo,0x147,0,0)
         dropped=[UiInput]::Send($combo,0x157,0,0); focused=[UiInput]::Within($combo,[UiInput]::Focus())
+        top=[UiInput]::Send($combo,0x15b,0,0)
         page=[UiInput]::GetScrollPos($window,1); count=[UiInput]::Send($combo,0x146,0,0)
     }
 }
@@ -136,6 +148,11 @@ try {
                     $before=Read-Combo $window $combo
                     if ($before.focused -ne ($phase -ne 'hover') -or $before.dropped -ne [int]($phase -eq 'expanded') -or $before.count -lt 2) {
                         throw "Unverified initial state: $($before | ConvertTo-Json -Compress)"
+                    }
+                    if ($phase -eq 'expanded' -and $id -eq 2105) {
+                        $list=[UiInput]::DropList($combo)
+                        [UiInput]::Move($list,-1,0,$false)
+                        Start-Sleep -Milliseconds 150
                     }
                     [UiInput]::Wheel()
                     Start-Sleep -Milliseconds 250
@@ -333,7 +350,14 @@ try {
             [UiInput]::Move($popup,279,38,$true)
             $null=Wait-Popup $false
             Start-Sleep -Milliseconds 800
-            $rec.notificationForeground=[CapUx]::GetForegroundWindow().ToInt64()
+            $foreground=[CapUx]::GetForegroundWindow()
+            $rec.notificationForeground=$foreground.ToInt64()
+            [uint32]$ownerId=0
+            [void][CapUx]::GetWindowThreadProcessId($foreground,[ref]$ownerId)
+            $rec.foregroundApp=(Get-Process -Id $ownerId -ErrorAction SilentlyContinue).ProcessName
+            $class=New-Object Text.StringBuilder 128
+            [void][CapUx]::GetClassNameW($foreground,$class,128)
+            $rec.foregroundClass=$class.ToString()
             $rec.notificationPrompt=(Get-TestWindow '#32770').ToInt64()
             if ($rec.notificationPrompt) {Close-View ([IntPtr]$rec.notificationPrompt)}
             [Windows.Forms.SendKeys]::SendWait('{ESC}')
@@ -417,6 +441,12 @@ Invoke-Case 'weather-settings' $false $false {
     $popup=Wait-Popup $true
     Start-Sleep -Seconds 12
     Save-View $popup 'weather-today'
+    $rec.after12=(Get-Date).ToString('o')
+    $startup="$env:APPDATA/li-calendar-native/startup.log"
+    if (!(Select-String -LiteralPath $startup -Pattern "pid=$($p.Id) .*weather_forecast_applied days=[1-9]" -Quiet)) {
+        Start-Sleep -Seconds 30
+        Save-View $popup 'weather-after-retry'
+    }
     Confirm-Foreground $popup
     [Windows.Forms.SendKeys]::SendWait('^g')
     $jump=Wait-TestWindow '#32770'
@@ -460,7 +490,7 @@ Invoke-Case 'save-denied' $false $false {
         Save-View $message 'shortcut-write-denied'
         Close-View $message
         $window=Open-Settings
-        $rec.initialDark=[UiInput]::Send((Get-Control $window 2004),0xf0,0,0)
+        $rec.initialDark=[int][UiInput]::Send((Get-Control $window 2004),0xf0,0,0)
         Invoke-Button $window 2004
         Invoke-Button $window 2201
         $rec.window=[CapUx]::IsWindowVisible($window)
