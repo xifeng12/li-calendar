@@ -63,6 +63,8 @@ function Select-DisplayScale {
                 if ($item.Current.ProcessId -eq $settings.Id -and $item.Current.Name -match '^150\s*%') {
                     $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
                     Start-Sleep -Seconds 2
+                    (New-Object -ComObject Shell.Application).MinimizeAll()
+                    Start-Sleep -Milliseconds 700
                     return
                 }
             }
@@ -80,7 +82,7 @@ try {
     }
     $summary.modes=@($modes.Keys | Sort-Object)
     $summary.combos=@()
-    $sizes=@('1920x1200x32','1920x1080x32','1600x1200x32','2560x1440x32','1600x900x32' |
+    $sizes=@('1600x1200x32','1600x900x32','1920x1080x32','1680x1050x32','2560x1440x32' |
         Where-Object {$modes.ContainsKey($_)})
     if (!$sizes) {throw 'No suitable real resolution in the display adapter mode list'}
     $heights=@()

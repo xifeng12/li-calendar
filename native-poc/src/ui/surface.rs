@@ -176,9 +176,9 @@ impl Surface {
         let focused = GetFocus() == h;
         let radius = self.px(14);
         if focused {
-            round(0, 0, r.right, r.bottom, radius, p.accent);
+            round(0, 0, r.right, r.bottom, radius, if primary { p.text } else { p.accent });
         }
-        let inset = pad + if focused { self.px(1) } else { 0 };
+        let inset = pad + if focused && primary { self.px(2) } else if focused { self.px(1) } else { 0 };
         round(
             inset,
             inset,

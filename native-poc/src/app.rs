@@ -432,7 +432,7 @@ impl App {
                     message.push_str(&format!("\n时钟未恢复，请检查权限后重新启动。{e}"));
                 }
             }
-            if attempted_clock && !cfg.taskbar_enabled {
+            if attempted_clock && old.custom_tray_clock && (!cfg.taskbar_enabled || !cfg.custom_tray_clock) {
                 message.push_str("\n系统时钟格式恢复失败，已保留备份。请检查权限后重试。");
             }
             if attempted_startup && autostart::sync_autostart(old.autostart).is_err() {

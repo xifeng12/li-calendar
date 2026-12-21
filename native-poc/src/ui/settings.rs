@@ -422,11 +422,11 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
 
     heading(w!("任务栏时钟"), y)?;
     y += 27;
-    toggle(IDC_CUSTOM_CLOCK, w!("自定义任务栏时钟格式"), cfg.custom_tray_clock, margin, y, width)?;
-    y += 44;
     note(0, "仅接管时生效。保存会更改当前 Windows 账户的日期和", y)?;
     note(0, "时间格式，可能影响其他应用。取消勾选并保存可恢复。", y+22)?;
     y += 50;
+    toggle(IDC_CUSTOM_CLOCK, w!("自定义任务栏时钟格式"), cfg.custom_tray_clock, margin, y, width)?;
+    y += 44;
     for (id, title, value, presets) in [
         (IDC_TIME_FMT, w!("时间格式"), &cfg.time_format, TIME_PRESETS),
         (IDC_DATE_FMT, w!("日期格式"), &cfg.date_format, DATE_PRESETS),
@@ -460,6 +460,12 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
     let list = add(w!("LISTBOX"), PCWSTR::null(), IDC_RESULTS,
         WS_VSCROLL | WS_TABSTOP | WINDOW_STYLE(0x101), margin, y, width, 108)?;
     surface.control(list, false);
+    // Size after WM_SETFONT: a fractional last district is unreadable at 144 DPI.
+    let row = SendMessageW(list, LB_GETITEMHEIGHT, None, None).0 as i32;
+    if row > 0 {
+        let height = (px(108) / row).max(1) * row;
+        SetWindowPos(list, None, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)?;
+    }
     let current = locations::current(&cfg.weather_city);
     set_options(hwnd, IDC_PROVINCE, &locations::provinces(), current.map(|v| v.0));
     update_districts(hwnd, &*ptr, true, current.map(|v| v.1));

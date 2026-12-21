@@ -38,10 +38,23 @@ using System.Collections.Generic;
 public static class CapUx {
   public const uint WM_APP = 0x8000;
   public const uint WM_APP_COMMAND = WM_APP + 40;
+  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h); static CapUx() { SetProcessDPIAware(); }
   public delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
+  [StructLayout(LayoutKind.Sequential)] struct Point {public int x,y;}
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int delta, UIntPtr extra);
+  public static void FocusPopup(IntPtr h) {
+    RECT r;
+    if (!GetWindowRect(h, out r)) throw new Exception("No monthly calendar");
+    Point pt = new Point {x=r.left+45,y=r.top+25};
+    if(WindowFromPoint(pt)!=h || !SetCursorPos(pt.x,pt.y)) throw new Exception("Calendar header not accessible");
+    mouse_event(2,0,0,0,UIntPtr.Zero);
+    mouse_event(4,0,0,0,UIntPtr.Zero);
+  }
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -232,6 +245,10 @@ if ($Mode -in 'dialogs','dpi') {
   function Send-To([IntPtr]$window,[string]$keys) {
     [void][CapUx]::SetForegroundWindow($window)
     Start-Sleep -Milliseconds 100
+    if ($Mode -eq 'dpi' -and [CapUx]::GetForegroundWindow() -ne $window -and [CapUx]::FindPopup($p.Id) -eq $window) {
+      [CapUx]::FocusPopup($window)
+      Start-Sleep -Milliseconds 300
+    }
     if ([CapUx]::GetForegroundWindow() -ne $window) {throw 'Cannot send keys to an unfocused test window.'}
     [Windows.Forms.SendKeys]::SendWait($keys)
   }
@@ -246,11 +263,20 @@ if ($Mode -in 'dialogs','dpi') {
         bounds=@($rect.left,$rect.top,$rect.right,$rect.bottom)
         inside=($rect.left -ge $area.Left -and $rect.top -ge $area.Top -and $rect.right -le $area.Right -and $rect.bottom -le $area.Bottom)}
       [CapUx]::Capture($window,"$outDir/$name.png")
+      if ($name -in 'light-today','dark-settings-bottom' -and $env:GITHUB_ACTIONS -eq 'true' -and $env:LI_CALENDAR_RUNNER -eq 'github-hosted') {
+        $image=New-Object Drawing.Bitmap($area.Width,$area.Height)
+        $g=[Drawing.Graphics]::FromImage($image)
+        try {
+          $g.CopyFromScreen($area.Location,[Drawing.Point]::Empty,$area.Size)
+          $image.Save("$outDir/work-$name.png",[Drawing.Imaging.ImageFormat]::Png)
+        } finally { $g.Dispose(); $image.Dispose() }
+      }
     }
     Invoke-Case 'dpi' $true $false {
       [CapUx]::Cmd($hw,17,0)
       $popup=Wait-Popup $true
       $rec.views=@()
+      Start-Sleep -Milliseconds 400
       Save-DpiView $popup 'first'
       $startup="$env:APPDATA/li-calendar-native/startup.log"
       $end=(Get-Date).AddSeconds(45)
@@ -263,12 +289,18 @@ if ($Mode -in 'dialogs','dpi') {
         Save-DpiView $popup "$theme-today"
         [CapUx]::Cmd($hw,11,0)
         $settings=Wait-Window 'LiCalendarNativeSettings' $true
+        Start-Sleep -Milliseconds 350
         Save-DpiView $settings "$theme-settings-top"
         [void][CapUx]::PostMessageW($settings,0x115,[UIntPtr]::new(7),[IntPtr]::Zero)
         Start-Sleep -Milliseconds 250
         Save-DpiView $settings "$theme-settings-bottom"
-        [void][CapUx]::PostMessageW($settings,0x10,[UIntPtr]::Zero,[IntPtr]::Zero)
+        $button=if ($theme -eq 'light') {2201} else {2202}
+        $target=[CapUx]::GetDlgItem($settings,$button)
+        if (!$target.ToInt64()) {throw 'Missing settings button'}
+        [void][CapUx]::PostMessageW($target,0xf5,[UIntPtr]::Zero,[IntPtr]::Zero)
         $null=Wait-Window 'LiCalendarNativeSettings' $false
+        [CapUx]::Cmd($hw,17,0)
+        Start-Sleep -Milliseconds 250
         foreach ($date in '2028-02-29','2025-10-11','2026-12-23') {
           Send-To $popup '^g'
           $dialog=Wait-Window '#32770' $true
@@ -290,7 +322,7 @@ if ($Mode -in 'dialogs','dpi') {
     }
     $record=Get-Content "$outDir/dpi.json" -Raw | ConvertFrom-Json
     if (!$record.forecast) {throw 'BLOCKED: no valid forecast for the installed process.'}
-    if ($record.views | Where-Object { !$_.inside }) {Write-Warning 'Inspect out-of-work-area windows in dpi.json.'}
+    if ($record.views | Where-Object { !$_.inside }) {throw 'Out-of-work-area window in dpi.json.'}
     Write-Host 'Inspect all images, timing and bounds before assigning a visual result.'
     return
   }
