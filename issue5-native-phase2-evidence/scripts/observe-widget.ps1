@@ -71,6 +71,8 @@ function Test-Drag($name,$x,$y,$dx,$dy,$steps) {
         ($row.after -join ',') -eq ($row.reentered -join ','))
     if (!$row.passed) {throw "Drag $name failed: $($row | ConvertTo-Json -Compress)"}
 }
+# Initialize DPI awareness before Windows Forms caches the primary screen.
+[void][CapUx]::SetProcessDPIAware()
 $cursor=[Windows.Forms.Cursor]::Position
 $shell=New-Object -ComObject Shell.Application
 try {
@@ -78,7 +80,7 @@ try {
     Start-Sleep -Milliseconds 650
     # A first tray open without a cached clock rectangle used to cover the widget.
     $takeover=$false
-    if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix' -and [Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Width -ge 1920) {
+    if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix') {
         Invoke-Case 'widget-right' $false $false {
             [CapUx]::Cmd($hw,17,0)
             $popup=Wait-Popup $true
@@ -87,7 +89,10 @@ try {
             Start-Sleep -Milliseconds 700
             $rec.popupAfter=Read-WidgetRect $popup
             $rec.dpi=[CapUx]::GetDpiForWindow((Read-Widget))
-            if ($rec.dpi -ne 144) {throw 'Expected 150% scaling'}
+            $rec.work=[Windows.Forms.Screen]::PrimaryScreen.WorkingArea.ToString()
+            if ($rec.dpi -ne 144 -or [Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Width -lt 1920) {
+                throw "Expected a 150% wide desktop, got $($rec.dpi) DPI and $($rec.work)"
+            }
             Test-Drag 'sunday' 504 434 -48 40 8
             if ($rec.popupAfter[0] -lt $rec.sunday.before[2]) {throw 'Calendar covers Sunday'}
         }

@@ -100,14 +100,15 @@ try {
         if ($heights.Count -eq 2) {
             # Keep Sunday's column clear of unrelated dialogs in the center of the VM.
             $wide='1920x1080x32'
-            if ($modes.ContainsKey($wide)) {
-                [void][DisplayProbe]::GetMode($modes[$wide],$true)
-                Start-Sleep -Seconds 2
-            }
+            if (!$modes.ContainsKey($wide)) {throw 'Wide desktop unavailable for last column drag'}
+            [void][DisplayProbe]::GetMode($modes[$wide],$true)
+            Start-Sleep -Seconds 2
             $summary.widgetMode=[DisplayProbe]::GetMode(-1,$false)
+            if ($summary.widgetMode -ne $wide) {throw 'Wide mode not applied'}
             powershell.exe -NoProfile -File "$PSScriptRoot/verify-release.ps1" -Mode widget -InstalledExe $InstalledExe -ExpectedHash $ExpectedHash -OutputDirectory $OutputDirectory
             $summary.widgetExit=$LASTEXITCODE
             if ($LASTEXITCODE) {throw '150% widget drag failed'}
+            if (!(Test-Path "$OutputDirectory/widget-*/widget-right.json")) {throw 'Missing last column evidence'}
         }
     }
 } catch {
