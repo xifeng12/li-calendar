@@ -120,8 +120,14 @@ function Test-CustomDirectory {
     Install-Setup $setup $candidate.version -Wizard
     Write-Config $true
     Invoke-Installed $link $candidate.application_sha256 'custom-start-menu'
-    $shortcut=$shell.CreateShortcut($startupLink)
-    if ($shortcut.TargetPath -ne $exe -or $shortcut.Arguments -ne '--autostart') {throw 'Wrong custom startup target'}
+    if (!(Test-Path -LiteralPath $startupLink)) {throw 'Custom Startup shortcut missing'}
+    $shortcut=$shellNamespace.NameSpace($startup).ParseName('LiCalendarNative.lnk').GetLink
+    [ordered]@{target=$shortcut.Path; arguments=$shortcut.Arguments; expected=$exe
+        wscriptTarget=$shell.CreateShortcut($startupLink).TargetPath} |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'custom-shortcut.json')
+    if (!$shortcut.Path -or (Get-Item -LiteralPath $shortcut.Path).FullName -ne $exe -or
+        $shortcut.Arguments -ne '--autostart') {throw "Wrong custom startup target: $($shortcut.Path) $($shortcut.Arguments)"}
+    Invoke-Installed $startupLink $candidate.application_sha256 'custom-startup-shortcut'
     Install-Setup $setup $candidate.version -Wizard -Upgrade
     Invoke-Installed $startupLink $candidate.application_sha256 'custom-upgrade-shortcut'
     Remove-Installation
