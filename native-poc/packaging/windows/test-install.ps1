@@ -110,6 +110,14 @@ try {
     if ($env:LI_CALENDAR_DESKTOP_DETAILS -in 'dialogs-and-matrix','matrix') {
         $failures = @()
         $modes = if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix') { @('matrix') } else { @('dialogs','matrix') }
+        if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'dialogs-and-matrix' -and $env:LI_CALENDAR_CANDIDATE_RUN -eq '50714539329') {
+            if ($candidate.source -ne '160c86b965cea308b243eb7c9319bf58460d2a7e' -or
+                $candidate.setup_sha256 -ne '22d637b2f2523140048deebc9e6e1884b7ff5b85a44603caa8cfe0a6cdc1ceb0' -or
+                $candidate.application_sha256 -ne 'fff1628afbfe406d1df1a63c73f8b646b9347590075d6f1fc48f5540d2c4077d') {
+                throw 'Unexpected v0.1.1 candidate.'
+            }
+            $modes = @('dialogs','interaction','matrix')
+        }
         foreach ($mode in $modes) {
             powershell.exe -NoProfile -File $regression -Mode $mode -InstalledExe $exe -ExpectedHash $candidate.application_sha256 -OutputDirectory $evidence.FullName
             if ($LASTEXITCODE) { $failures += $mode }

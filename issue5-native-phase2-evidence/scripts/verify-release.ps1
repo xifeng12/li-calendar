@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs")][string]$Mode,
+param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs","interaction")][string]$Mode,
       [Parameter(Mandatory)][string]$InstalledExe,
       [Parameter(Mandatory)][Alias('CandidateHash')][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedHash,
       [string]$OutputDirectory = "$PSScriptRoot/../release-check/v0.1.1",
@@ -8,6 +8,11 @@ $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 $sha=(Get-FileHash -LiteralPath $exe).Hash
 if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
 if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
+if ($Mode -eq 'interaction' -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:LI_CALENDAR_RUNNER -ne 'github-hosted' -or
+    $exe -ne "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe" -or
+    $sha -ne 'fff1628afbfe406d1df1a63c73f8b646b9347590075d6f1fc48f5540d2c4077d')) {
+  throw 'Interaction and system format tests require the frozen installation on a disposable GitHub-hosted Windows runner.'
+}
 if (Get-Process li-calendar-native,liCalendar -ErrorAction SilentlyContinue) {throw 'An existing calendar process is running.'}
 if (Test-Path -LiteralPath "$env:LOCALAPPDATA/li-calendar-native/clock-original.json") {throw 'Existing clock recovery pending.'}
 $outDir=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) "$Mode-$([guid]::NewGuid())"
@@ -117,11 +122,12 @@ function Wait-Popup($visible) {
   } while ($timer.Elapsed.TotalSeconds -lt 5)
   throw "popup timeout $visible"
 }
-function Invoke-Case($label,$wx,$desk,[scriptblock]$action) {
+function Invoke-Case($label,$wx,$desk,[scriptblock]$action,[scriptblock]$prepare) {
   if ([CapUx]::FindHost().ToInt64()) {throw 'existing instance'}
   $env:APPDATA=Join-Path $outDir "$label-config"
   $env:LI_CALENDAR_LIFECYCLE_LOG=Join-Path $outDir "$label-lifecycle.log"
   Write-Config @{weather_enabled=$wx;weather_city='Beijing';weather_lat=39.9042;weather_lon=116.4074;desktop_enabled=$desk}
+  if ($prepare) { & $prepare }
   $t=[Diagnostics.Stopwatch]::StartNew()
   $p=Start-Process $exe -PassThru
   $hw=[IntPtr]::Zero
@@ -342,6 +348,9 @@ function Read-Formats {
     $values[$name]=$k.GetValue($name)
   }
   return $values
+}
+if ($Mode -eq 'interaction') {
+  . "$PSScriptRoot/observe-interaction.ps1"
 }
 if ($Mode -eq 'ops' -or $Mode -eq 'burst') {
   Add-Type @"
