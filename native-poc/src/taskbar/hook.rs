@@ -174,8 +174,17 @@ fn a_window_over_the_taskbar_keeps_its_clicks() -> Result<()> {
         let cover = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("BUTTON"),
             PCWSTR::null(), WS_POPUP | WS_VISIBLE, pt.x - 8, pt.y - 8, 16, 16, None, None, None, None)?;
         let _ = SetWindowPos(cover, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        // Do not infer occlusion from HWND_TOPMOST alone. The shell can still
+        // be above a non-activating test window while composition catches up.
+        let _ = windows::Win32::Graphics::Gdi::UpdateWindow(cover);
+        let until = Instant::now() + Duration::from_millis(300);
+        while WindowFromPoint(pt) != cover && Instant::now() < until {
+            thread::sleep(Duration::from_millis(10));
+        }
+        let hit = WindowFromPoint(pt);
         let covered = taskbar_at(pt);
         DestroyWindow(cover)?;
+        assert_eq!(hit, cover, "test window did not cover taskbar at {pt:?}, rect={r:?}");
         assert!(!covered);
     }
     Ok(())

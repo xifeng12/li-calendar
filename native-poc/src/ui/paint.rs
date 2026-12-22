@@ -555,7 +555,6 @@ pub unsafe fn paint_month(
                 view,
                 cx,
                 cy + radius + 1.0,
-                cell.is_today,
                 &palette,
             )?;
         }
@@ -687,6 +686,10 @@ impl Palette {
     }
 }
 
+fn memorial_color(dark: bool) -> D2D1_COLOR_F {
+    if dark { color(1.0, 0.63, 0.60, 1.0) } else { color(0.70, 0.17, 0.14, 1.0) }
+}
+
 /// The captions are 10 DIP, so they get no large-text allowance from WCAG AA.
 #[test]
 fn small_captions_stay_readable() {
@@ -704,6 +707,11 @@ fn small_captions_stay_readable() {
         assert!(contrast(&p.lunar, &p.bg) >= 4.5 && contrast(&p.other, &p.bg) >= 4.5, "opaque dark={dark}");
         let mix = |v: f32| v * tint + acrylic * (1.0 - tint);
         let glass = color(mix(p.bg.r), mix(p.bg.g), mix(p.bg.b), 1.0);
+        for base in [p.bg, glass] {
+            let over = |v: f32| v * (1.0 - p.footer_bg.a) + p.footer_bg.r * p.footer_bg.a;
+            let footer = color(over(base.r), over(base.g), over(base.b), 1.0);
+            assert!(contrast(&memorial_color(dark), &footer) >= 4.5, "memorial dark={dark}");
+        }
         assert!(contrast(&p.lunar, &glass) >= 4.5, "lunar on glass dark={dark}");
         assert!(contrast(&p.other, &glass) >= 3.0, "other month on glass dark={dark}");
     }
@@ -961,7 +969,6 @@ unsafe fn paint_dual_event_marks(
     view: &PaintView<'_>,
     cx: f32,
     cy: f32,
-    on_accent: bool,
     palette: &Palette,
 ) -> Result<()> {
     let kinds = dual_mark_kinds(&cell.events);
@@ -985,7 +992,8 @@ unsafe fn paint_dual_event_marks(
             }
             None => 1.0,
         };
-        let (r, g, b) = kind_rgb(*kind, on_accent, palette);
+        // The marks sit below the circle, on the calendar background.
+        let (r, g, b) = kind_rgb(*kind, view.dark, palette);
         let brush = rt.CreateSolidColorBrush(&color(r, g, b, alpha), None)?;
         draw_event_kind_icon(rt, *kind, start_x + i as f32 * gap, cy, 9.0, &brush)?;
     }
@@ -1009,16 +1017,12 @@ fn dual_mark_kinds(events: &[crate::calendar::DayEvent]) -> Vec<DayEventKind> {
     out
 }
 
-fn kind_rgb(kind: DayEventKind, on_accent: bool, palette: &Palette) -> (f32, f32, f32) {
-    if on_accent {
-        return (
-            palette.on_accent.r,
-            palette.on_accent.g,
-            palette.on_accent.b,
-        );
-    }
+fn kind_rgb(kind: DayEventKind, dark: bool, palette: &Palette) -> (f32, f32, f32) {
     match kind {
-        DayEventKind::Memorial => (0.75, 0.22, 0.18),
+        DayEventKind::Memorial => {
+            let c = memorial_color(dark);
+            (c.r, c.g, c.b)
+        }
         DayEventKind::JieQi => (palette.jieqi.r, palette.jieqi.g, palette.jieqi.b),
         DayEventKind::Festival | DayEventKind::Other => {
             (palette.accent.r, palette.accent.g, palette.accent.b)
@@ -1136,7 +1140,7 @@ unsafe fn paint_footer(
             for item in &detail.festivals {
                 let icon_brush = match item.kind {
                     DayEventKind::Memorial => {
-                        rt.CreateSolidColorBrush(&color(0.75, 0.22, 0.18, 1.0), None)?
+                        rt.CreateSolidColorBrush(&memorial_color(view.dark), None)?
                     }
                     DayEventKind::JieQi => {
                         rt.CreateSolidColorBrush(&color(0.180, 0.490, 0.196, 1.0), None)?

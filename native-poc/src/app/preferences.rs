@@ -28,6 +28,11 @@ fn decode<T: serde::de::DeserializeOwned>(raw: &[u8], path: &Path) -> Result<T, 
 }
 
 impl Preferences {
+    #[cfg(test)]
+    pub(super) fn for_calendar_test() -> Self {
+        Self { path: PathBuf::new(), bytes: None }
+    }
+
     pub fn load() -> Result<(Self, Config), String> {
         let base = std::env::var_os("APPDATA").filter(|p| !p.is_empty())
             .ok_or("无法定位用户配置目录。请检查 APPDATA 后重新启动。")?;

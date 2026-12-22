@@ -26,6 +26,11 @@ public static class UiInput {
         var info=new ComboInfo(); info.size=Marshal.SizeOf(info);
         return GetComboBoxInfo(h,ref info) ? info.list : IntPtr.Zero;
     }
+    public static void OpenArrow(IntPtr h) {
+        var info=new ComboInfo(); info.size=Marshal.SizeOf(info);
+        if (!GetComboBoxInfo(h,ref info)) throw new Exception("No combo button");
+        Move(h,(info.button.l+info.button.r)/2,(info.button.t+info.button.b)/2,true);
+    }
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref Gui info);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Rect r);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point p);
@@ -45,6 +50,18 @@ public static class UiInput {
         var b=new StringBuilder(512);
         SendMessageW(h,13,(IntPtr)b.Capacity,b);
         return b.ToString();
+    }
+    public static string[] Results(IntPtr list) {
+        int count=(int)Send(list,0x18b,0,0);
+        var rows=new string[count];
+        for(int i=0;i<count;i++) {
+            int n=(int)Send(list,0x18a,i,0);
+            if(n<0) throw new Exception("Missing result");
+            var b=new StringBuilder(n+1);
+            if(SendMessageW(list,0x189,(IntPtr)i,b).ToInt64()!=n) throw new Exception("Result changed");
+            rows[i]=b.ToString();
+        }
+        return rows;
     }
     public static IntPtr Focus() {
         var g=new Gui(); g.size=Marshal.SizeOf(g);
@@ -112,6 +129,19 @@ function Read-Combo($window,$combo) {
         page=[UiInput]::GetScrollPos($window,1); count=[UiInput]::Send($combo,0x146,0,0)
     }
 }
+function Select-Preview($window,$combo,$original) {
+    $current=Read-Combo $window $combo
+    if (!$current.dropped -or $current.count -lt 2) {throw 'No alternative in open combo'}
+    $key=if ($current.selection -eq $current.count-1) {'{UP}'} else {'{DOWN}'}
+    Confirm-Foreground $window
+    [Windows.Forms.SendKeys]::SendWait($key)
+    Start-Sleep -Milliseconds 150
+    $preview=Read-Combo $window $combo
+    if (!$preview.dropped -or $preview.selection -lt 0 -or $preview.selection -eq $original.selection) {
+        throw 'Preview did not select a different item'
+    }
+    return $preview
+}
 function Save-View($window,$name) {
     [CapUx]::Capture($window,"$outDir/$name.png")
 }
@@ -140,9 +170,14 @@ try {
                     $other=if ($id -ge 2105) {2100} else {2004}
                     [UiInput]::Move((Get-Control $window $other),-1,0,$true)
                     Start-Sleep -Milliseconds 100
-                    [UiInput]::Move($combo,-1,0,($phase -ne 'hover'))
+                    $original=Read-Combo $window $combo
+                    if ($phase -eq 'expanded') {
+                        [UiInput]::OpenArrow($combo)
+                    } else {
+                        [UiInput]::Move($combo,-1,0,($phase -eq 'focus'))
+                    }
                     Start-Sleep -Milliseconds 120
-                    [void][UiInput]::Send($combo,0x14f,[int]($phase -eq 'expanded'),0)
+                    if ($phase -eq 'focus') {[void][UiInput]::Send($combo,0x14f,0,0)}
                     Start-Sleep -Milliseconds 150
                     Confirm-Foreground $window
                     $before=Read-Combo $window $combo
@@ -161,11 +196,10 @@ try {
                     [UiInput]::Wheel()
                     Start-Sleep -Milliseconds 250
                     $second=Read-Combo $window $combo
-                    $row=@{id=$id;phase=$phase;before=$before;after=$after;second=$second}
+                    $row=@{id=$id;phase=$phase;original=$original;before=$before;after=$after;second=$second}
                     if ($phase -eq 'expanded') {
-                        [Windows.Forms.SendKeys]::SendWait('{DOWN}')
-                        Start-Sleep -Milliseconds 150
-                        $row.keyboard=Read-Combo $window $combo
+                        $row.keyboard=Select-Preview $window $combo $original
+                        Confirm-Foreground $window
                         [Windows.Forms.SendKeys]::SendWait('{ESC}')
                         Start-Sleep -Milliseconds 150
                         $row.esc=Read-Combo $window $combo
@@ -407,6 +441,116 @@ function Select-FirstPlace($window) {
     [void][UiInput]::SendMessageW($window,0x111,[IntPtr](65536+2104),$list)
     Start-Sleep -Milliseconds 150
 }
+function Read-Draft($window) {
+    $draft=[ordered]@{}
+    foreach ($id in 2103,2101,2102,2105,2106) {
+        $state=Read-Combo $window (Get-Control $window $id)
+        $draft["$id"]=@{text=$state.text;selection=$state.selection;count=$state.count}
+    }
+    $draft.query=[UiInput]::Text((Get-Control $window 2100))
+    $draft.pending=[UiInput]::Text((Get-Control $window 2107))
+    $draft.district=[UiInput]::Send((Get-Control $window 2104),0x188,0,0)
+    $draft.results=[UiInput]::Results((Get-Control $window 2104))
+    $draft.motion=[UiInput]::Send((Get-Control $window 2010),0xf0,0,0)
+    return $draft
+}
+function Focus-Combo($window,$combo) {
+    for ($i=0;$i -lt 32;$i++) {
+        Confirm-Foreground $window
+        if ([UiInput]::Within($combo,[UiInput]::Focus())) {return}
+        [Windows.Forms.SendKeys]::SendWait('{TAB}')
+        Start-Sleep -Milliseconds 60
+    }
+    throw 'Combo not reachable by Tab'
+}
+function Send-ComboKey($window,$key) {
+    Confirm-Foreground $window
+    [Windows.Forms.SendKeys]::SendWait($key)
+    Start-Sleep -Milliseconds 150
+}
+Invoke-Case 'esc' $false $false {
+    $rec.initial=Read-Config
+    $rec.formats=Read-Formats
+    $rec.rows=@()
+    foreach ($method in 'mouse','keyboard') {
+        $window=Open-Settings
+        Invoke-Button $window 2010
+        Set-Region $window 2
+        Select-FirstPlace $window
+        foreach ($id in 2103,2101,2102,2105,2106) {
+            $combo=Get-Control $window $id
+            Focus-Combo $window $combo
+            $row=@{id=$id;method=$method;original=(Read-Draft $window)}
+            if ($method -eq 'mouse') {
+                [UiInput]::OpenArrow($combo)
+                Start-Sleep -Milliseconds 180
+            } else {Send-ComboKey $window '{F4}'}
+            $row.open=Read-Combo $window $combo
+            $row.preview=Select-Preview $window $combo $row.original["$id"]
+            Send-ComboKey $window '{ESC}'
+            $row.closed=Read-Combo $window $combo
+            $row.restored=Read-Draft $window
+            $rec.rows+=$row
+        }
+        Send-ComboKey $window '{ESC}'
+        $rec[$method]=@{visible=[CapUx]::IsWindowVisible($window);disk=(Read-Config);formats=(Read-Formats)}
+    }
+    $window=Open-Settings
+    $rec.saveRows=@()
+    foreach ($id in 2103,2101,2102,2105,2106) {
+        $combo=Get-Control $window $id
+        Focus-Combo $window $combo
+        $row=@{id=$id;original=(Read-Combo $window $combo)}
+        Send-ComboKey $window '{F4}'
+        $row.preview=Select-Preview $window $combo $row.original
+        Send-ComboKey $window '{ESC}'
+        $row.closed=Read-Combo $window $combo
+        $rec.saveRows+=$row
+    }
+    Invoke-Button $window 2010
+    Invoke-Button $window 2201
+    $rec.saved=Read-Config
+    $rec.afterFormats=Read-Formats
+} {
+    # Tangshan has sibling cities. Keep this file ASCII for Windows PowerShell 5.1.
+    $city=-join [char[]](0x5510,0x5c71,0x5e02)
+    Write-Config @{window_effect='mica';time_format='H:mm:ss';date_format='yyyy-MM-dd';weather_city=$city;weather_lat=39.62937;weather_lon=118.17387}
+}
+Invoke-Case 'esc-restart' $false $false {
+    $window=Open-Settings
+    $rec.reopened=Read-Draft $window
+    $rec.disk=Read-Config
+    $rec.formats=Read-Formats
+    $combo=Get-Control $window 2101
+    Focus-Combo $window $combo
+    Send-ComboKey $window '{F4}'
+    $rec.enterPreview=Select-Preview $window $combo $rec.reopened['2101']
+    Send-ComboKey $window '{ENTER}'
+    $rec.enter=Read-Combo $window $combo
+    $combo=Get-Control $window 2102
+    Focus-Combo $window $combo
+    [UiInput]::OpenArrow($combo)
+    Start-Sleep -Milliseconds 180
+    $list=[UiInput]::DropList($combo)
+    [UiInput]::Move($list,20,7,$true)
+    Start-Sleep -Milliseconds 180
+    $rec.click=Read-Combo $window $combo
+    Invoke-Button $window 2201
+    $rec.confirmed=Read-Config
+    $window=Open-Settings
+    Set-Region $window 2
+    Select-FirstPlace $window
+    foreach ($id in 2105,2106) {
+        $combo=Get-Control $window $id
+        Focus-Combo $window $combo
+        $before=Read-Combo $window $combo
+        Send-ComboKey $window '{F4}'
+        $null=Select-Preview $window $combo $before
+        Send-ComboKey $window '{ESC}'
+    }
+    Invoke-Button $window 2201
+    $rec.pendingSaved=Read-Config
+} {Copy-Item -LiteralPath "$outDir/esc-config/li-calendar-native/config.json" -Destination "$env:APPDATA/li-calendar-native/config.json" -Force}
 Invoke-Case 'weather-settings' $false $false {
     $window=Open-Settings
     Set-Region $window 2

@@ -88,11 +88,16 @@ impl Config {
 fn retired_effects_map_to_the_two_that_remain() {
     for (old, new, on) in [
         ("acrylic", "acrylic", true), ("blur", "acrylic", true), ("mica", "mica", true),
-        ("mica-dark", "mica", true), ("tabbed-light", "mica", true), ("none", "acrylic", false),
+        ("mica-dark", "mica", true), ("mica-light", "mica", true), ("tabbed", "mica", true),
+        ("tabbed-dark", "mica", true), ("tabbed-light", "mica", true), ("none", "acrylic", false),
     ] {
         let mut cfg = Config { window_effect: old.into(), window_effect_enabled: true, ..Config::default() };
         cfg.unify_effect();
         assert_eq!((cfg.window_effect.as_str(), cfg.window_effect_enabled), (new, on), "{old}");
+        cfg.window_effect = old.into();
+        cfg.window_effect_enabled = false;
+        cfg.unify_effect();
+        assert_eq!((cfg.window_effect.as_str(), cfg.window_effect_enabled), (new, false), "{old} off");
     }
 }
 
@@ -850,6 +855,49 @@ fn follow_midnight(selected: NaiveDate, panel: NaiveDate, old: NaiveDate, today:
     } else {
         (today, panel)
     }
+}
+
+#[test]
+fn rollover_keeps_forecast_and_browsed_month_independent() {
+    let d = |y, m, day| NaiveDate::from_ymd_opt(y, m, day).unwrap();
+    let old = d(2026, 11, 30);
+    let next = d(2026, 12, 1);
+    let far = d(2028, 2, 1);
+    let mut s = SharedState {
+        preferences: Preferences::for_calendar_test(),
+        config: Config { weather_enabled: true, ..Config::default() },
+        panel_month: far, selected: old, processed_date: old,
+        month: MonthModel::build(2028, 2, old, old), desktop_month: today_month(old),
+        popup: None, desktop: None, settings: None,
+        weather_by_date: HashMap::new(), weather_temps: HashMap::new(),
+        weather_status: "", weather_generation: 1, weather_tick_counter: 0,
+        dual_anim: DualEventAnim::default(), lifecycle_log: Vec::new(),
+    };
+    assert!(!s.refresh_date(old));
+    assert!(!s.refresh_date(old));
+    assert_eq!(s.forecast_span(), (old, d(2026, 12, 15)));
+    let state = Arc::new(Mutex::new(s));
+    *PENDING_WEATHER.lock() = Some(PendingWeather {
+        generation: 1, map: HashMap::from([(next, WeatherIcon::Clear)]),
+        temps: HashMap::from([(next, (9.0, 2.0))]), status: "", ok: true, message: String::new(),
+    });
+    App::apply_pending_weather(&state);
+    let mut s = state.lock();
+    assert!(s.refresh_date(next));
+    assert!(!s.refresh_date(next));
+    assert_eq!((s.selected, s.panel_month, s.month.month), (next, far, 2));
+    assert_eq!(s.desktop_month.month, 12);
+    assert!(s.desktop_month.cell_for(next).unwrap().is_today);
+    assert_eq!(s.month.selected_title, s.desktop_month.selected_title);
+    assert_eq!(s.month.selected_detail.countdown.as_ref().unwrap().days, 31);
+    assert!(matches!(s.weather_by_date.get(&next), Some(WeatherIcon::Clear)));
+    assert_eq!(s.weather_temps[&next], (9.0, 2.0));
+    s.selected = d(2028, 2, 29);
+    assert!(s.refresh_date(d(2026, 12, 31)));
+    assert!(s.refresh_date(d(2027, 1, 1)));
+    assert_eq!((s.selected, s.panel_month), (d(2028, 2, 29), far));
+    assert_eq!((s.desktop_month.year, s.desktop_month.month), (2027, 1));
+    assert_eq!(s.month.selected_detail.countdown.as_ref().unwrap().days, 35);
 }
 
 #[test]

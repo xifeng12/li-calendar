@@ -92,7 +92,12 @@ def audit(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--candidate", type=Path, help="Frozen candidate.json for the new installation")
     args = parser.parse_args()
+    if args.candidate:
+        EXE = json.loads(args.candidate.read_text(encoding="utf-8-sig"))["application_sha256"].lower()
+        if not re.fullmatch("[0-9a-f]{64}", EXE):
+            parser.error("invalid candidate hash")
     report = audit(args.folder)
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if report["valid_points"] == 72 else 1)

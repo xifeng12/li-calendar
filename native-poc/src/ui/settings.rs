@@ -158,6 +158,7 @@ impl SettingsWindow {
             let ctx = Box::new(SettingsCtx {
                 surface, initial, state, host: parent, cities: RefCell::new(Vec::new()),
                 selected: RefCell::new(None), search: RefCell::new(None),
+                dropdown: RefCell::new(None),
             });
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(ctx) as isize);
             populate_controls(hwnd)?;
@@ -188,7 +189,15 @@ impl SettingsWindow {
         for id in COMBOS {
             if let Ok(combo) = GetDlgItem(Some(hwnd), id) {
                 if SendMessageW(combo, CB_GETDROPPEDSTATE, None, None).0 != 0 {
-                    if key == VK_ESCAPE.0 { return false; } // native cancel restores the selection
+                    if key == VK_ESCAPE.0 {
+                        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const SettingsCtx;
+                        let original = ptr.as_ref().and_then(|ctx| ctx.dropdown.borrow_mut().take());
+                        SendMessageW(combo, CB_SHOWDROPDOWN, Some(WPARAM(0)), None);
+                        if let Some(saved) = original.filter(|s| s.combo == combo) {
+                            saved.restore();
+                        }
+                        return true;
+                    }
                     SendMessageW(combo, CB_SHOWDROPDOWN, Some(WPARAM(0)), None);
                 }
             }
@@ -233,6 +242,55 @@ struct SettingsCtx {
     cities: RefCell<Vec<weather::GeocodeResult>>,
     selected: RefCell<Option<weather::GeocodeResult>>,
     search: RefCell<Option<Search>>,
+    dropdown: RefCell<Option<Dropdown>>,
+}
+
+struct Dropdown {
+    combo: HWND,
+    index: isize,
+    text: String,
+}
+
+impl Dropdown {
+    unsafe fn capture(combo: HWND) -> Self {
+        let index = SendMessageW(combo, CB_GETCURSEL, None, None).0;
+        Self { combo, index, text: get_edit_text(combo) }
+    }
+
+    unsafe fn restore(self) {
+        SendMessageW(self.combo, CB_SETCURSEL, Some(WPARAM(self.index as usize)), None);
+        // Editable combos may have custom text without a selected list item.
+        if self.index < 0 || get_edit_text(self.combo) != self.text {
+            set_edit_text(self.combo, &self.text);
+        }
+    }
+}
+
+#[test]
+fn dropdown_restores_native_selection_and_unlisted_text() -> Result<()> {
+    unsafe {
+        for style in [CBS_DROPDOWN, CBS_DROPDOWNLIST] {
+            let combo = CreateWindowExW(WINDOW_EX_STYLE::default(), w!("COMBOBOX"), PCWSTR::null(),
+                WS_POPUP | WINDOW_STYLE(style as u32), 0, 0, 180, 120, None, None, None, None)?;
+            for label in [w!("HH:mm"), w!("HH:mm:ss")] {
+                SendMessageW(combo, CB_ADDSTRING, None, Some(LPARAM(label.as_ptr() as isize)));
+            }
+            for index in [0, -1] {
+                SendMessageW(combo, CB_SETCURSEL, Some(WPARAM(index as usize)), None);
+                if index < 0 && style == CBS_DROPDOWN { set_edit_text(combo, "自定 H:mm:ss"); }
+                let saved = Dropdown::capture(combo);
+                assert_eq!(saved.index, index);
+                let text = saved.text.clone();
+                SendMessageW(combo, CB_SETCURSEL, Some(WPARAM(1)), None);
+                assert_ne!(get_edit_text(combo), text);
+                saved.restore();
+                assert_eq!(Dropdown::capture(combo).index, index);
+                assert_eq!(get_edit_text(combo), text);
+            }
+            DestroyWindow(combo)?;
+        }
+    }
+    Ok(())
 }
 
 type Search = std::sync::mpsc::Receiver<(String, Vec<weather::GeocodeResult>, String)>;
@@ -602,8 +660,27 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                 return DefWindowProcW(hwnd, msg, wp, lp);
             }
             let ctx = &*ptr;
+            let notification = (wp.0 >> 16) as u32;
+            if COMBOS.contains(&id) {
+                let combo = HWND(lp.0 as *mut _);
+                match notification {
+                    CBN_DROPDOWN => {
+                        ctx.dropdown.replace(Some(Dropdown::capture(combo)));
+                    }
+                    // Previewing a region must not clear the pending location or search.
+                    CBN_SELCHANGE if ctx.dropdown.borrow().is_some() => return LRESULT(0),
+                    CBN_CLOSEUP => {
+                        let saved = ctx.dropdown.borrow_mut().take();
+                        if !saved.is_some_and(|s| s.combo == combo &&
+                            s.index != SendMessageW(combo, CB_GETCURSEL, None, None).0) {
+                            return LRESULT(0);
+                        }
+                    }
+                    _ => {}
+                }
+            }
             match id {
-                IDC_PROVINCE | IDC_PREFECTURE if (wp.0 >> 16) as u32 == CBN_SELCHANGE => {
+                IDC_PROVINCE | IDC_PREFECTURE if matches!(notification, CBN_SELCHANGE | CBN_CLOSEUP) => {
                     if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_CITY) { set_edit_text(edit, ""); }
                     update_districts(hwnd, ctx, id == IDC_PROVINCE, None);
                     scroll(hwnd, SB_BOTTOM, 0);
