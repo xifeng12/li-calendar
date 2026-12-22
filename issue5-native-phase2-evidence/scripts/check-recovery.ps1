@@ -1,7 +1,7 @@
 ﻿param([Parameter(Mandatory)][string]$InstalledExe,
       [Parameter(Mandatory)][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedHash,
       [string]$OutputDirectory="$PSScriptRoot/../release-check/v0.1.1",
-      [switch]$CrashTest, [switch]$IsolatedWindowsAccount,
+      [switch]$CrashTest, [switch]$IsolatedWindowsAccount, [switch]$CurrentAccount, [string]$BackupDirectory,
       [string]$TestUserSid, [string]$ProtectedSidFile, [string]$RecoveryReference)
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/installed-guard.ps1"
@@ -10,7 +10,7 @@ $testSession=(Get-Process -Id $PID).SessionId
 $testSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 if ((Get-FileHash -LiteralPath $exe).Hash -ne $ExpectedHash) {throw 'Unexpected installed EXE hash'}
-if ($CrashTest -and !$IsolatedWindowsAccount) {throw 'CrashTest requires an isolated Windows account.'}
+if (($CurrentAccount -and $hosted) -or ($CrashTest -and (!$IsolatedWindowsAccount -or $CurrentAccount))) {throw 'CrashTest requires an isolated Windows account.'}
 $registration=Initialize-InstalledTest
 $out=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) "recovery-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $out | Out-Null
@@ -99,6 +99,7 @@ try {
  $pop=Open-Calendar
  [void][Probe]::SetForegroundWindow($pop)
  Start-Sleep -Milliseconds 200
+ if([Probe]::GetForegroundWindow() -ne $pop){[CapUx]::FocusPopup($pop)}
  if([Probe]::GetForegroundWindow() -ne $pop){throw 'popup not foreground'}
  Add-Type -AssemblyName System.Windows.Forms
  [Windows.Forms.SendKeys]::SendWait('%{F4}')

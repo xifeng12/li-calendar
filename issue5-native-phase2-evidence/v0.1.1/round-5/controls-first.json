@@ -1,0 +1,889 @@
+{
+  "cores": 16,
+  "sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "pid": 6384,
+  "host_ms": 94,
+  "start": "2026-12-22T21:54:33.0941173+08:00",
+  "weather": false,
+  "desktop": false,
+  "install_location": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative",
+  "display_icon": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "version": "0.1.1",
+  "installed_sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "owner_verified": true,
+  "local_isolated": false,
+  "account_mode": "current",
+  "original_machine": false,
+  "session": 1,
+  "manualPopup": 0,
+  "wheel": [
+    {
+      "id": 2103,
+      "second": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 168,
+        "count": 2
+      },
+      "after": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 96,
+        "count": 2
+      },
+      "before": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      },
+      "phase": "hover",
+      "original": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      }
+    },
+    {
+      "id": 2103,
+      "second": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 168,
+        "count": 2
+      },
+      "after": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 96,
+        "count": 2
+      },
+      "before": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      },
+      "phase": "focus",
+      "original": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      }
+    },
+    {
+      "id": 2103,
+      "original": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      },
+      "after": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      },
+      "before": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      },
+      "second": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      },
+      "keyboard": {
+        "text": "磨砂玻璃",
+        "selection": 0,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      },
+      "phase": "expanded",
+      "esc": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 2
+      }
+    },
+    {
+      "id": 2101,
+      "second": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 168,
+        "count": 3
+      },
+      "after": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 96,
+        "count": 3
+      },
+      "before": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      },
+      "phase": "hover",
+      "original": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      }
+    },
+    {
+      "id": 2101,
+      "second": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 168,
+        "count": 3
+      },
+      "after": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 96,
+        "count": 3
+      },
+      "before": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      },
+      "phase": "focus",
+      "original": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      }
+    },
+    {
+      "id": 2101,
+      "original": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      },
+      "after": {
+        "text": "tt h:mm:ss",
+        "selection": 1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      },
+      "before": {
+        "text": "tt h:mm:ss",
+        "selection": 1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      },
+      "second": {
+        "text": "tt h:mm:ss",
+        "selection": 1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      },
+      "keyboard": {
+        "text": "HH:mm:ss",
+        "selection": 2,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      },
+      "phase": "expanded",
+      "esc": {
+        "text": "tt h:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 3
+      }
+    },
+    {
+      "id": 2102,
+      "second": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 168,
+        "count": 4
+      },
+      "after": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 96,
+        "count": 4
+      },
+      "before": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      },
+      "phase": "hover",
+      "original": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      }
+    },
+    {
+      "id": 2102,
+      "second": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 168,
+        "count": 4
+      },
+      "after": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 96,
+        "count": 4
+      },
+      "before": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      },
+      "phase": "focus",
+      "original": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      }
+    },
+    {
+      "id": 2102,
+      "original": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      },
+      "after": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      },
+      "before": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      },
+      "second": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      },
+      "keyboard": {
+        "text": "ddd yyyy-M-d",
+        "selection": 0,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      },
+      "phase": "expanded",
+      "esc": {
+        "text": "M/d/yyyy",
+        "selection": -1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 24,
+        "count": 4
+      }
+    },
+    {
+      "id": 2105,
+      "second": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": false,
+        "top": 2,
+        "page": 400,
+        "count": 33
+      },
+      "after": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": false,
+        "top": 2,
+        "page": 400,
+        "count": 33
+      },
+      "before": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": false,
+        "top": 2,
+        "page": 328,
+        "count": 33
+      },
+      "phase": "hover",
+      "original": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": false,
+        "top": 2,
+        "page": 328,
+        "count": 33
+      }
+    },
+    {
+      "id": 2105,
+      "second": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": true,
+        "top": 2,
+        "page": 400,
+        "count": 33
+      },
+      "after": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": true,
+        "top": 2,
+        "page": 400,
+        "count": 33
+      },
+      "before": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": true,
+        "top": 2,
+        "page": 328,
+        "count": 33
+      },
+      "phase": "focus",
+      "original": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": false,
+        "top": 2,
+        "page": 328,
+        "count": 33
+      }
+    },
+    {
+      "id": 2105,
+      "original": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": false,
+        "top": 2,
+        "page": 328,
+        "count": 33
+      },
+      "after": {
+        "text": "上海市",
+        "selection": 8,
+        "dropped": 1,
+        "focused": true,
+        "top": 7,
+        "page": 328,
+        "count": 33
+      },
+      "before": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 1,
+        "focused": true,
+        "top": 2,
+        "page": 328,
+        "count": 33
+      },
+      "second": {
+        "text": "上海市",
+        "selection": 8,
+        "dropped": 1,
+        "focused": true,
+        "top": 12,
+        "page": 328,
+        "count": 33
+      },
+      "keyboard": {
+        "text": "江苏省",
+        "selection": 9,
+        "dropped": 1,
+        "focused": true,
+        "top": 9,
+        "page": 328,
+        "count": 33
+      },
+      "phase": "expanded",
+      "esc": {
+        "text": "河北省",
+        "selection": 2,
+        "dropped": 0,
+        "focused": true,
+        "top": 2,
+        "page": 328,
+        "count": 33
+      }
+    },
+    {
+      "id": 2106,
+      "second": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 400,
+        "count": 11
+      },
+      "after": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 400,
+        "count": 11
+      },
+      "before": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      },
+      "phase": "hover",
+      "original": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      }
+    },
+    {
+      "id": 2106,
+      "second": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 400,
+        "count": 11
+      },
+      "after": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 400,
+        "count": 11
+      },
+      "before": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      },
+      "phase": "focus",
+      "original": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      }
+    },
+    {
+      "id": 2106,
+      "original": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      },
+      "after": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      },
+      "before": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      },
+      "second": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      },
+      "keyboard": {
+        "text": "秦皇岛市",
+        "selection": 2,
+        "dropped": 1,
+        "focused": true,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      },
+      "phase": "expanded",
+      "esc": {
+        "text": "唐山市",
+        "selection": 1,
+        "dropped": 0,
+        "focused": true,
+        "top": 0,
+        "page": 328,
+        "count": 11
+      }
+    }
+  ],
+  "focusBefore": 2004,
+  "focusAfterTab": 2010,
+  "focusReverse": 2004,
+  "tabs": [
+    {
+      "id": 2010,
+      "page": 0
+    },
+    {
+      "id": 2013,
+      "page": 0
+    },
+    {
+      "id": 2103,
+      "page": 0
+    },
+    {
+      "id": 2005,
+      "page": 0
+    },
+    {
+      "id": 2006,
+      "page": 0
+    },
+    {
+      "id": 2007,
+      "page": 0
+    },
+    {
+      "id": 2008,
+      "page": 0
+    },
+    {
+      "id": 2003,
+      "page": 0
+    },
+    {
+      "id": 1001,
+      "page": 0
+    },
+    {
+      "id": 1001,
+      "page": 0
+    },
+    {
+      "id": 2009,
+      "page": 0
+    },
+    {
+      "id": 2100,
+      "page": 117
+    },
+    {
+      "id": 2200,
+      "page": 121
+    },
+    {
+      "id": 2105,
+      "page": 171
+    },
+    {
+      "id": 2106,
+      "page": 171
+    },
+    {
+      "id": 2104,
+      "page": 329
+    },
+    {
+      "id": 2201,
+      "page": 453
+    }
+  ],
+  "visibleAfterEsc": false,
+  "before": {
+    "desktop_enabled": false,
+    "taskbar_enabled": false,
+    "desktop_x": 80,
+    "desktop_y": 80,
+    "theme": "light",
+    "calendar_pinned": true,
+    "footer_visible": true,
+    "footer_festival": true,
+    "footer_yiji": true,
+    "footer_countdown": true,
+    "custom_tray_clock": false,
+    "time_format": "tt h:mm:ss",
+    "date_format": "M/d/yyyy",
+    "weather_enabled": false,
+    "weather_city": "",
+    "weather_lat": 0,
+    "weather_lon": 0,
+    "reduce_motion": false,
+    "autostart": false,
+    "window_effect": "mica",
+    "window_effect_enabled": false
+  },
+  "external": {
+    "desktop_enabled": true,
+    "taskbar_enabled": false,
+    "desktop_x": 80,
+    "desktop_y": 80,
+    "theme": "dark",
+    "calendar_pinned": false,
+    "footer_visible": true,
+    "footer_festival": true,
+    "footer_yiji": true,
+    "footer_countdown": true,
+    "custom_tray_clock": false,
+    "time_format": "tt h:mm:ss",
+    "date_format": "M/d/yyyy",
+    "weather_enabled": false,
+    "weather_city": "",
+    "weather_lat": 0.0,
+    "weather_lon": 0.0,
+    "reduce_motion": false,
+    "autostart": false,
+    "window_effect": "mica",
+    "window_effect_enabled": false
+  },
+  "desktopBeforeSave": 0,
+  "saved": {
+    "desktop_enabled": true,
+    "taskbar_enabled": false,
+    "desktop_x": 80,
+    "desktop_y": 80,
+    "theme": "dark",
+    "calendar_pinned": false,
+    "footer_visible": true,
+    "footer_festival": true,
+    "footer_yiji": true,
+    "footer_countdown": true,
+    "custom_tray_clock": false,
+    "time_format": "tt h:mm:ss",
+    "date_format": "M/d/yyyy",
+    "weather_enabled": false,
+    "weather_city": "",
+    "weather_lat": 0.0,
+    "weather_lon": 0.0,
+    "reduce_motion": true,
+    "autostart": false,
+    "window_effect": "mica",
+    "window_effect_enabled": false
+  },
+  "desktopAfterSave": 6492642,
+  "exit": 0,
+  "remaining": 0,
+  "log": [
+    "21:54:33.128 tray_ready",
+    "21:54:33.128 host_created",
+    "21:54:34.591 settings_opened",
+    "21:54:36.049 settings_opened",
+    "21:54:37.783 settings_opened",
+    "21:54:39.780 settings_opened",
+    "21:54:41.344 settings_opened",
+    "21:54:42.930 settings_opened",
+    "21:54:44.934 settings_opened",
+    "21:54:46.546 settings_opened",
+    "21:54:48.135 settings_opened",
+    "21:54:50.105 settings_opened",
+    "21:54:51.893 settings_opened",
+    "21:54:53.819 settings_opened",
+    "21:54:56.596 settings_opened",
+    "21:54:58.592 settings_opened",
+    "21:55:00.745 settings_opened",
+    "21:55:03.134 settings_opened",
+    "21:55:06.759 settings_opened",
+    "21:55:07.211 settings_applied",
+    "21:55:07.227 settings_applied",
+    "21:55:07.319 desktop_created_and_pinned",
+    "21:55:07.339 desktop_shown",
+    "21:55:07.339 settings_applied",
+    "21:55:07.683 settings_applied",
+    "21:55:08.018 gui_exit_requested",
+    "21:55:08.039 desktop_destroyed_on_exit",
+    "21:55:08.039 taskbar_restored_and_exit"
+  ]
+}

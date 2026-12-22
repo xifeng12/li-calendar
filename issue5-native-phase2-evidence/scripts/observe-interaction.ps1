@@ -1,6 +1,6 @@
 # Dot-sourced only by verify-release.ps1 after the installed path and hash checks.
 if ($Mode -notin 'interaction','clock' -or !$registration -or !$outDir -or
-    (!$hosted -and (!$IsolatedWindowsAccount -or $testSid -ne $TestUserSid))) {
+    (!$hosted -and ((!$IsolatedWindowsAccount -and !$CurrentAccount) -or $testSid -ne $TestUserSid))) {
     throw 'Use the guarded verify-release.ps1 entry point.'
 }
 Add-Type -AssemblyName System.Windows.Forms
@@ -43,6 +43,7 @@ public static class UiInput {
     [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
     [DllImport("user32.dll")] public static extern int GetScrollPos(IntPtr h,int bar);
     [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h,int msg,IntPtr w,IntPtr l);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageW")] public static extern IntPtr SendText(IntPtr h,int msg,IntPtr w,string text);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h,int msg,IntPtr w,StringBuilder l);
     public static long Send(IntPtr h,int msg,int w,int l) {
         return SendMessageW(h,msg,(IntPtr)w,(IntPtr)l).ToInt64();
@@ -107,9 +108,15 @@ function Open-Settings {
     $window=Wait-TestWindow 'LiCalendarNativeSettings'
     [void][CapUx]::SetForegroundWindow($window)
     Start-Sleep -Milliseconds 200
+    if ($Mode -eq 'interaction' -and [CapUx]::GetForegroundWindow() -ne $window) {
+        [CapUx]::FocusPopup($window)
+    }
     return $window
 }
 function Confirm-Foreground($window) {
+    if ([CapUx]::GetForegroundWindow() -ne $window -and $window -eq [CapUx]::FindPopup($p.Id)) {
+        [CapUx]::FocusPopup($window)
+    }
     if ([CapUx]::GetForegroundWindow() -ne $window) {throw 'Lost foreground'}
 }
 function Invoke-Button($window,$id) {
@@ -151,6 +158,13 @@ function Close-View($window) {
     Start-Sleep -Milliseconds 300
 }
 if ($Mode -eq 'interaction') {
+function Select-FirstPlace($window) {
+    $list=Get-Control $window 2104
+    if ([UiInput]::Send($list,0x186,0,0) -ne 0) {throw 'Empty districts'}
+    [void][UiInput]::SendMessageW($window,0x111,[IntPtr](65536+2104),$list)
+    Start-Sleep -Milliseconds 150
+}
+if (!$SearchOnly) {
 $cursor=[Windows.Forms.Cursor]::Position
 try {
     Invoke-Case 'controls' $false $false {
@@ -244,9 +258,8 @@ try {
         [CapUx]::Cmd($hw,15,0)
         [CapUx]::Cmd($hw,16,0)
         [CapUx]::Cmd($hw,4,0)
-        Start-Sleep -Milliseconds 400
+        $rec.desktopBeforeSave=(Wait-TestWindow 'LiCalendarNativeDesktop').ToInt64()
         $rec.external=Read-Config
-        $rec.desktopBeforeSave=(Get-TestWindow 'LiCalendarNativeDesktop').ToInt64()
         Invoke-Button $window 2010
         Invoke-Button $window 2201
         $rec.saved=Read-Config
@@ -397,7 +410,10 @@ try {
             $rec.foregroundClass=$class.ToString()
             $rec.notificationPrompt=(Get-TestWindow '#32770').ToInt64()
             if ($rec.notificationPrompt) {Close-View ([IntPtr]$rec.notificationPrompt)}
-            [Windows.Forms.SendKeys]::SendWait('{ESC}')
+            if (!$CurrentAccount -or ($rec.foregroundApp -in 'ShellExperienceHost','ShellHost','StartMenuExperienceHost' -and
+                [CapUx]::GetForegroundWindow() -eq $foreground)) {
+                [Windows.Forms.SendKeys]::SendWait('{ESC}')
+            }
         } {Write-Config @{theme=$theme}}
     }
     Invoke-Case 'reduced' $false $false {
@@ -439,12 +455,6 @@ try {
     } {Write-Config @{reduce_motion=$true}}
 } finally { [Windows.Forms.Cursor]::Position=$cursor }
 
-function Select-FirstPlace($window) {
-    $list=Get-Control $window 2104
-    if ([UiInput]::Send($list,0x186,0,0) -ne 0) {throw 'Empty districts'}
-    [void][UiInput]::SendMessageW($window,0x111,[IntPtr](65536+2104),$list)
-    Start-Sleep -Milliseconds 150
-}
 function Read-Draft($window) {
     $draft=[ordered]@{}
     foreach ($id in 2103,2101,2102,2105,2106) {
@@ -608,29 +618,44 @@ Invoke-Case 'weather-settings' $false $false {
     Save-View $popup 'weather-out-of-range'
     [CapUx]::Cmd($hw,3,0)
     $null=Wait-Popup $false
+}
+}
+Invoke-Case 'search' $false $false {
     $window=Open-Settings
     [void][UiInput]::Send($window,0x115,7,0)
     Confirm-Foreground $window
     [UiInput]::Move((Get-Control $window 2100),-1,0,$true)
     Start-Sleep -Milliseconds 150
     Confirm-Foreground $window
-    [Windows.Forms.SendKeys]::SendWait('^azzzyyyxxxnonexistentplace')
+    $edit=Get-Control $window 2100
+    $rec.setText=[UiInput]::SendText($edit,12,[IntPtr]::Zero,'zzzyyyxxxnonexistentplace').ToInt64()
+    Start-Sleep -Milliseconds 200
+    $rec.query=[UiInput]::Text((Get-Control $window 2100))
+    Save-View $window 'weather-query'
+    if ($rec.query -cne 'zzzyyyxxxnonexistentplace') {throw 'Query mismatch'}
     Invoke-Button $window 2200
     for ($i=0;$i -lt 80;$i++) {
         $message=Get-TestWindow '#32770'
         if ($message.ToInt64()) {
             Save-View $message 'search-result'
+            $rec.searchText=[UiInput]::Text([CapUx]::GetDlgItem($message,65535))
             Close-View $message
             break
         }
         Start-Sleep -Milliseconds 250
     }
     $rec.searchDialog=$message.ToInt64()
+    $rec.searchResults=[UiInput]::Results((Get-Control $window 2104))
+    Save-View $window 'weather-result'
     Set-Region $window 2
     Select-FirstPlace $window
     Save-View $window 'weather-recovery'
+    $rec.recovered=[UiInput]::Text((Get-Control $window 2107))
     Close-View $window
 }
+if ($SearchOnly) {return}
+}
+if ($Mode -eq 'interaction' -or $CurrentAccount) {
 Invoke-Case 'save-denied' $false $false {
     $path="$env:APPDATA/li-calendar-native/config.json"
     $rec.before=Read-Config
@@ -716,16 +741,27 @@ function Test-ClockClick {
     $y=[int](($r.top+$r.bottom)/2)
     $pos=[Windows.Forms.Cursor]::Position
     try {
+        if (![CapUx]::OnTaskbar($x,$y)) {return $null}
         [Windows.Forms.Cursor]::Position=[Drawing.Point]::new($x,$y)
+        if (![CapUx]::OnTaskbar($x,$y)) {return $null}
         [UiInput]::Click()
         Start-Sleep -Milliseconds 550
         $opened=(Get-TestWindow 'LiCalendarNativePopup').ToInt64()
         if ($opened) {
+            if (![CapUx]::OnTaskbar($x,$y)) {throw 'BLOCKED: clock covered during click'}
+            [Windows.Forms.Cursor]::Position=[Drawing.Point]::new($x,$y)
             [UiInput]::Click()
             $null=Wait-Popup $false
         } else {
-            # Dismiss the system clock flyout before the next assertion.
-            [Windows.Forms.SendKeys]::SendWait('{ESC}')
+            # Avoid sending Escape to an unrelated foreground application.
+            $flyout=[CapUx]::GetForegroundWindow()
+            [uint32]$flyoutPid=0
+            [void][CapUx]::GetWindowThreadProcessId($flyout,[ref]$flyoutPid)
+            $app=(Get-Process -Id $flyoutPid -ErrorAction SilentlyContinue).ProcessName
+            if (!$CurrentAccount -or ($app -in 'ShellExperienceHost','ShellHost','StartMenuExperienceHost' -and
+                [CapUx]::GetForegroundWindow() -eq $flyout)) {
+                [Windows.Forms.SendKeys]::SendWait('{ESC}')
+            }
             Start-Sleep -Milliseconds 350
         }
         return [bool]$opened
@@ -763,6 +799,7 @@ foreach ($initial in $true,$false) {
         }
     }
 }
+if ($CurrentAccount) {return}
 foreach ($end in 'tick','disable','exit') {
     try {
         Invoke-Case "external-$end" $false $false {

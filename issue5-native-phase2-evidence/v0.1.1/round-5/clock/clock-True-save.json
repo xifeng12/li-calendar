@@ -1,0 +1,95 @@
+{
+  "cores": 16,
+  "sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "pid": 32316,
+  "host_ms": 42,
+  "start": "2026-12-22T21:47:31.8043274+08:00",
+  "weather": false,
+  "desktop": false,
+  "install_location": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative",
+  "display_icon": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "version": "0.1.1",
+  "installed_sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "owner_verified": true,
+  "local_isolated": false,
+  "account_mode": "current",
+  "original_machine": false,
+  "session": 1,
+  "baseline": {
+    "sShortTime": true,
+    "sTimeFormat": true,
+    "sLongTime": true,
+    "sShortDate": true,
+    "sLongDate": true
+  },
+  "initial": {
+    "time": "2026-12-22T21:47:33.6882016+08:00",
+    "backup": true,
+    "onDisk": true,
+    "alert": 0,
+    "matches_baseline": {
+      "sShortTime": true,
+      "sTimeFormat": false,
+      "sLongTime": false,
+      "sShortDate": false,
+      "sLongDate": false
+    }
+  },
+  "toggled": {
+    "time": "2026-12-22T21:47:34.3906013+08:00",
+    "backup": true,
+    "onDisk": true,
+    "alert": 0,
+    "matches_baseline": {
+      "sShortTime": true,
+      "sTimeFormat": false,
+      "sLongTime": false,
+      "sShortDate": false,
+      "sLongDate": false
+    }
+  },
+  "after32": {
+    "time": "2026-12-22T21:48:06.4120967+08:00",
+    "backup": true,
+    "onDisk": true,
+    "alert": 0,
+    "matches_baseline": {
+      "sShortTime": true,
+      "sTimeFormat": false,
+      "sLongTime": false,
+      "sShortDate": false,
+      "sLongDate": false
+    }
+  },
+  "checkAfter32": 0,
+  "clickBefore": true,
+  "closed": {
+    "time": "2026-12-22T21:48:08.0514082+08:00",
+    "backup": false,
+    "onDisk": false,
+    "alert": 0,
+    "matches_baseline": {
+      "sShortTime": true,
+      "sTimeFormat": true,
+      "sLongTime": true,
+      "sShortDate": true,
+      "sLongDate": true
+    }
+  },
+  "clickAfter": false,
+  "exit": 0,
+  "remaining": 0,
+  "log": [
+    "21:47:31.843 tray_ready",
+    "21:47:31.843 host_created",
+    "21:47:31.950 taskbar_clock_enabled",
+    "21:47:33.970 settings_opened",
+    "21:48:06.491 popup_created",
+    "21:48:06.576 popup_shown",
+    "21:48:07.078 popup_destroyed_on_hide",
+    "21:48:07.115 settings_applied",
+    "21:48:09.062 gui_exit_requested",
+    "21:48:09.063 taskbar_restored_and_exit"
+  ]
+}

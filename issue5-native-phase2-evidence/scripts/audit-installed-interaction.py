@@ -13,6 +13,7 @@ scope.add_argument("--clock-folder", type=Path, help="Separate protected clock r
 scope.add_argument("--historical-replay", action="store_true", help="Only re-evaluate the archived field test")
 scope.add_argument("--smoke", action="store_true", help="Check launch, capture and exit only")
 scope.add_argument("--ordinary-only", action="store_true")
+scope.add_argument("--clock-only", action="store_true", help="Audit the separate current-account clock directory")
 args = parser.parse_args()
 if args.historical_replay:
     historical = Path(__file__).resolve().parents[1] / "v0.1.1/field-test/install/candidate.json"
@@ -69,15 +70,17 @@ check(item["alert"] and item["window"] and item["before"] == item["disk"] and
       item["afterRetry"]["theme"] == "dark" and item["memoryDark"] == case("restart")["dark"] == 1,
       "write failure / retry")
 
+blocked = []
+
+
 def audit_clock():
+    account_modes = set()
     if not args.historical_replay:
         initial_account = read("account-before")
         clock_root = args.clock_folder or args.folder
         denied = clock_root / "denied-dacl.txt"
         check(read("cleanup") == dict(formats=True, permissions=True, pending=False, remaining=0)
-              and initial_account == read("account-after") and denied.is_file() and
-              denied.read_text(encoding="utf-8-sig").strip() not in ("", initial_account["dacl"]),
-              "account cleanup or missing denial evidence")
+              and initial_account == read("account-after"), "account cleanup")
     for name in ("read-denied", "bad-config"):
         item = read(name)
         check((args.historical_replay or installed(item, candidate)) and
@@ -87,9 +90,15 @@ def audit_clock():
         for action in ("save", "cancel", "close"):
             name = f"clock-{initial}-{action}"
             item = case(name)
+            if not args.historical_replay:
+                account_modes.add(item["account_mode"])
             after = not initial if action == "save" else initial
-            check(item["checkAfter32"] == int(not initial) and item["clickBefore"] is initial and
-                  item["clickAfter"] is after, name + " actual click or draft")
+            check(item["checkAfter32"] == int(not initial), name + " draft")
+            for key, expected in (("clickBefore", initial), ("clickAfter", after)):
+                if item[key] is None:
+                    blocked.append(name + " " + key + " covered")
+                else:
+                    check(item[key] is expected, name + " " + key)
             elapsed = (datetime.fromisoformat(item["after32"]["time"]) -
                        datetime.fromisoformat(item["toggled"]["time"])).total_seconds()
             check(elapsed >= 32, name + " duration")
@@ -101,6 +110,14 @@ def audit_clock():
                 check(state["backup"] is enabled and state["onDisk"] is enabled and
                       state["formats"] == (custom if enabled else item["baseline"]) and not state["alert"],
                       name + " " + step)
+    if not args.historical_replay:
+        if len(account_modes) != 1:
+            raise SystemExit("Mixed clock account modes")
+        if account_modes == {"current"}:
+            blocked.extend(["external edits", "denied recovery and retry"])
+            return
+        check(denied.is_file() and denied.read_text(encoding="utf-8-sig").strip()
+              not in ("", initial_account["dacl"]), "missing denial evidence")
     for ending in ("tick", "disable", "exit"):
         name = "external-" + ending
         item = case(name)
@@ -114,6 +131,9 @@ def audit_clock():
 
 if not args.ordinary_only:
     audit_clock()
+if args.clock_only:
+    print(json.dumps(dict(scope="clock", application_sha256=EXE, issues=failures, blocked=blocked), indent=2))
+    raise SystemExit(1 if failures else 2 if blocked else 0)
 
 item = case("controls")
 check(len(item["wheel"]) == 15 and {(r["id"], r["phase"]) for r in item["wheel"]} ==
@@ -214,5 +234,5 @@ item = case("navigation")
 check(item["clickText"] and not item["escDialog"] and not item["afterCollapse"] and
       item["frames"][-1] >= 3200, "navigation and capture duration")
 mode = "historical" if args.historical_replay else "ordinary" if args.ordinary_only else "full"
-print(json.dumps({"scope": mode, "application_sha256": EXE, "issues": failures}, ensure_ascii=False, indent=2))
-raise SystemExit(bool(failures))
+print(json.dumps({"scope": mode, "application_sha256": EXE, "issues": failures, "blocked": blocked}, ensure_ascii=False, indent=2))
+raise SystemExit(1 if failures else 2 if blocked else 0)

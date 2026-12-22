@@ -18,7 +18,8 @@ def record(prefix=r"D:\验收 用例\日历"):
     path = prefix + r"\li-calendar-native.exe"
     return dict(path=path, display_icon=path, install_location=prefix, pid=1, session=1,
                 version="0.1.1", owner_verified=True, installed_sha256=CANDIDATE["application_sha256"],
-                sha256=CANDIDATE["application_sha256"], local_isolated=True)
+                sha256=CANDIDATE["application_sha256"], local_isolated=False,
+                account_mode="current", original_machine=True)
 
 
 class AuditTest(unittest.TestCase):
@@ -73,6 +74,9 @@ class AuditTest(unittest.TestCase):
             report = matrix.audit(folder, CANDIDATE, True)
             self.assertEqual((report["valid_points"], report["status"]), (72, "PASS"))
             self.assertEqual(len(report["comparison"]), 8)
+            for key in ("local_isolated", "original_machine"):
+                path.write_text(json.dumps(dict(data, **{key: not data[key]})))
+                self.assertEqual(matrix.audit(folder, CANDIDATE, True)["status"], "BLOCKED")
             rows[0]["pws"] = 600*2**20
             path.write_text(json.dumps(data))
             self.assertEqual(matrix.audit(folder, CANDIDATE, True)["status"], "FAIL")

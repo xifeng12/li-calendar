@@ -1,0 +1,32 @@
+{
+  "cores": 16,
+  "sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "pid": 24884,
+  "host_ms": 52,
+  "start": "2026-12-22T21:41:40.9400823+08:00",
+  "weather": true,
+  "desktop": false,
+  "install_location": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative",
+  "display_icon": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "version": "0.1.1",
+  "installed_sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "owner_verified": true,
+  "local_isolated": false,
+  "account_mode": "current",
+  "original_machine": true,
+  "session": 1,
+  "exit": 0,
+  "remaining": 0,
+  "log": [
+    "21:41:40.983 tray_ready",
+    "21:41:40.983 host_created",
+    "21:41:41.889 weather_forecast_applied days=16 temps=16",
+    "21:41:42.031 popup_created",
+    "21:41:42.300 popup_shown",
+    "21:41:42.302 weather_forecast_applied days=16 temps=16",
+    "21:41:54.085 gui_exit_requested",
+    "21:41:54.111 popup_destroyed_on_exit",
+    "21:41:54.111 taskbar_restored_and_exit"
+  ]
+}

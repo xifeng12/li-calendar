@@ -46,7 +46,8 @@ def inspect(path, weather, desktop, candidate):
     else:
         require(not any("weather_" in line for line in data["log"]), "weather active")
     return dict(file=path.stem, pid=pid, start=data["start"], desktop_visible=data["desktop_visible"],
-                session=data["session"], path=data["path"], local=data["local_isolated"],
+                session=data["session"], path=data["path"], isolated=data["local_isolated"],
+                mode=data["account_mode"], original=data["original_machine"],
                 forecast=applied, points=[[r[k] for k in ("time", "pb", "pws", "cpu_ms")] for r in rows])
 
 
@@ -87,7 +88,9 @@ def audit(folder, candidate, original_machine=False):
             result["groups"][group] = item
     runs = [run for group in result["groups"].values() for run in group["runs"]]
     comparable = (original_machine and result["valid_points"] == 72 and
-                  all(run["local"] is True for run in runs) and
+                  len({run["mode"] for run in runs}) == 1 and
+                  all(run["original"] is True and run["mode"] in ("current", "isolated") and
+                      run["isolated"] is (run["mode"] == "isolated") for run in runs) and
                   len({(run["session"], run["path"].casefold()) for run in runs}) == 1)
     baselines = json.loads((Path(__file__).resolve().parents[1] / "RESOURCE-SUMMARY.json")
                            .read_text(encoding="utf-8-sig"))["scenarios"]

@@ -1,0 +1,146 @@
+{
+  "cores": 16,
+  "sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "pid": 41196,
+  "host_ms": 51,
+  "start": "2026-12-22T21:59:54.9798974+08:00",
+  "weather": false,
+  "desktop": false,
+  "install_location": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative",
+  "display_icon": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "version": "0.1.1",
+  "installed_sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "owner_verified": true,
+  "local_isolated": false,
+  "account_mode": "current",
+  "original_machine": false,
+  "session": 1,
+  "wheel": [
+    {
+      "before": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 0,
+        "count": 2
+      },
+      "id": 2103,
+      "after": {
+        "text": "云母",
+        "selection": 1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 72,
+        "count": 2
+      }
+    },
+    {
+      "before": {
+        "text": "H:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 72,
+        "count": 3
+      },
+      "id": 2101,
+      "after": {
+        "text": "H:mm:ss",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 144,
+        "count": 3
+      }
+    },
+    {
+      "before": {
+        "text": "yyyy-MM-dd",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 144,
+        "count": 4
+      },
+      "id": 2102,
+      "after": {
+        "text": "yyyy-MM-dd",
+        "selection": -1,
+        "dropped": 0,
+        "focused": false,
+        "top": 0,
+        "page": 216,
+        "count": 4
+      }
+    }
+  ],
+  "saved": {
+    "desktop_enabled": false,
+    "taskbar_enabled": false,
+    "desktop_x": 80,
+    "desktop_y": 80,
+    "theme": "light",
+    "calendar_pinned": true,
+    "footer_visible": true,
+    "footer_festival": true,
+    "footer_yiji": true,
+    "footer_countdown": true,
+    "custom_tray_clock": false,
+    "time_format": "H:mm:ss",
+    "date_format": "yyyy-MM-dd",
+    "weather_enabled": false,
+    "weather_city": "",
+    "weather_lat": 0,
+    "weather_lon": 0,
+    "reduce_motion": false,
+    "autostart": false,
+    "window_effect": "mica",
+    "window_effect_enabled": false
+  },
+  "reopened": [
+    {
+      "text": "云母",
+      "selection": 1,
+      "dropped": 0,
+      "focused": false,
+      "top": 0,
+      "page": 0,
+      "count": 2
+    },
+    {
+      "text": "H:mm:ss",
+      "selection": -1,
+      "dropped": 0,
+      "focused": false,
+      "top": 0,
+      "page": 0,
+      "count": 3
+    },
+    {
+      "text": "yyyy-MM-dd",
+      "selection": -1,
+      "dropped": 0,
+      "focused": false,
+      "top": 0,
+      "page": 0,
+      "count": 4
+    }
+  ],
+  "exit": 0,
+  "remaining": 0,
+  "log": [
+    "21:59:55.020 tray_ready",
+    "21:59:55.020 host_created",
+    "21:59:56.443 settings_opened",
+    "21:59:58.333 settings_opened",
+    "21:59:58.878 gui_exit_requested",
+    "21:59:58.879 taskbar_restored_and_exit"
+  ]
+}

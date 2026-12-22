@@ -1,6 +1,6 @@
 # Invoked from verify-release.ps1 only after installed-path, version, hash and process checks.
 if ($Mode -ne 'widget' -or !$registration -or !$outDir -or
-    (!$hosted -and (!$IsolatedWindowsAccount -or $testSid -ne $TestUserSid))) {
+    (!$hosted -and ((!$IsolatedWindowsAccount -and !$CurrentAccount) -or $testSid -ne $TestUserSid))) {
     throw 'Use the guarded verify-release.ps1 entry point.'
 }
 Add-Type -AssemblyName System.Windows.Forms
@@ -13,10 +13,13 @@ public static class WidgetMouse {
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int x,int y,uint data,UIntPtr extra);
     public static void Go(int x,int y) { if (!SetCursorPos(x,y)) throw new Exception("Cursor unavailable"); }
+    public static void RequireTarget(IntPtr h,int x,int y) {
+        if(WindowFromPoint(new Pt{X=x,Y=y})!=h) throw new Exception("Desktop widget does not receive input at the requested point.");
+    }
     public static void Drag(IntPtr h,int x,int y,int dx,int dy,int steps) {
         Go(x,y);
         System.Threading.Thread.Sleep(130);
-        if(WindowFromPoint(new Pt{X=x,Y=y})!=h) throw new Exception("Desktop widget does not receive input at the requested point.");
+        RequireTarget(h,x,y);
         mouse_event(2,0,0,0,UIntPtr.Zero);
         try {
             System.Threading.Thread.Sleep(120);
@@ -35,6 +38,10 @@ function Read-WidgetRect($window) {
     return @($r.left,$r.top,$r.right,$r.bottom)
 }
 function Save-WidgetView($name) {
+    if ($CurrentAccount) {
+        [CapUx]::Capture((Read-Widget),"$outDir/$name.png")
+        return
+    }
     $size=[Windows.Forms.Screen]::PrimaryScreen.WorkingArea
     $bitmap=[Drawing.Bitmap]::new($size.Width,$size.Height)
     $graphics=[Drawing.Graphics]::FromImage($bitmap)
@@ -77,7 +84,27 @@ function Test-Drag($name,$x,$y,$dx,$dy,$steps) {
 $cursor=[Windows.Forms.Cursor]::Position
 $shell=New-Object -ComObject Shell.Application
 try {
+    if ($CurrentAccount -and ![CapUx]::OnTaskbar(10,([Windows.Forms.Screen]::PrimaryScreen.Bounds.Bottom-5))) {
+        throw 'BLOCKED: taskbar covered or hidden'
+    }
+    if ($CurrentAccount) {
+        Invoke-Case 'widget-show-desktop' $false $true {
+            $window=Read-Widget
+            $rec.before=Read-WidgetRect $window
+            $shell.ToggleDesktop()
+            try {
+                Start-Sleep -Milliseconds 900
+                $rec.shown=Read-WidgetRect (Read-Widget)
+                [WidgetMouse]::RequireTarget($window,($rec.shown[0]+60),($rec.shown[1]+24))
+                $rec.hit=$true
+                Save-WidgetView 'show-desktop'
+            } finally { $shell.ToggleDesktop() }
+            Start-Sleep -Milliseconds 900
+            $rec.after=Read-WidgetRect (Read-Widget)
+        }
+    }
     $shell.MinimizeAll()
+    $minimized=$true
     Start-Sleep -Milliseconds 650
     # A first tray open without a cached clock rectangle used to cover the widget.
     $takeover=$false
@@ -138,5 +165,5 @@ try {
     }
 } finally {
     [Windows.Forms.Cursor]::Position=$cursor
-    $shell.UndoMinimizeALL()
+    if ($minimized) {$shell.UndoMinimizeALL()}
 }

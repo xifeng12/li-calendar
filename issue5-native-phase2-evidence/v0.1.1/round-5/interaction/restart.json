@@ -1,0 +1,29 @@
+{
+  "cores": 16,
+  "sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "pid": 34676,
+  "host_ms": 44,
+  "start": "2026-12-22T22:01:57.7042347+08:00",
+  "weather": false,
+  "desktop": false,
+  "install_location": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative",
+  "display_icon": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "version": "0.1.1",
+  "installed_sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "owner_verified": true,
+  "local_isolated": false,
+  "account_mode": "current",
+  "original_machine": false,
+  "session": 1,
+  "dark": 1,
+  "exit": 0,
+  "remaining": 0,
+  "log": [
+    "22:01:57.741 tray_ready",
+    "22:01:57.741 host_created",
+    "22:01:59.069 settings_opened",
+    "22:01:59.488 gui_exit_requested",
+    "22:01:59.488 taskbar_restored_and_exit"
+  ]
+}

@@ -1,7 +1,7 @@
 # Fresh 64-bit Windows PowerShell 5.1 process per invocation (WinForms/System.Drawing).
 param(
-    [Parameter(Mandatory)][ValidateSet('check','install','smoke','interaction','clock','widget','dpi','day','dialogs','ui','ops','life','burst','matrix','recovery','crash')][string]$Mode,
-    [Parameter(Mandatory)][switch]$IsolatedWindowsAccount,
+    [Parameter(Mandatory)][ValidateSet('check','install','smoke','interaction','clock','widget','dpi','day','dialogs','ui','ops','life','burst','matrix','recovery','crash','effects','hit')][string]$Mode,
+    [switch]$IsolatedWindowsAccount, [switch]$CurrentAccount,
     [string]$Artifacts,
     [string]$OutputDirectory="$env:LOCALAPPDATA\LiCalendarAcceptance",
     [string]$RecoveryReference,
@@ -16,9 +16,11 @@ $testSession=(Get-Process -Id $PID).SessionId
 $testSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $TestUserSid=$testSid
 $ProtectedSidFile=Join-Path $Artifacts 'round4/protected.sid'
+$BackupDirectory=Join-Path $Artifacts 'round5'
+if ($CurrentAccount) {$RecoveryReference=$BackupDirectory}
 Assert-TestDesktop
 if ($PSVersionTable.PSEdition -ne 'Desktop') {throw 'Use powershell.exe -NoProfile -File for the Windows UI harness'}
-$stage=Join-Path $Artifacts 'round4/candidate-19abd13'
+$stage=Join-Path $Artifacts $(if ($CurrentAccount) {'round5/candidate-19abd13'} else {'round4/candidate-19abd13'})
 $manifest=Join-Path $stage 'candidate.json'
 foreach ($path in (Join-Path $Artifacts 'candidate-19abd13/candidate.json'),$manifest) {
     python -B "$PSScriptRoot/frozen_candidate.py" --candidate $path
@@ -44,8 +46,10 @@ if ($Mode -eq 'install') {return}
 $root=Join-Path $OutputDirectory ([guid]::NewGuid().ToString())
 $params=@{InstalledExe=$exe;ExpectedHash=$ExpectedHash;OutputDirectory=$root
           TestUserSid=$testSid;ProtectedSidFile=$ProtectedSidFile;IsolatedWindowsAccount=$IsolatedWindowsAccount
+          CurrentAccount=$CurrentAccount;BackupDirectory=$BackupDirectory;OriginalMachine=$OriginalMachine
           RecoveryReference=$RecoveryReference}
 if ($Mode -in 'crash','recovery') {
+    $params.Remove('OriginalMachine')
     & "$PSScriptRoot/check-recovery.ps1" @params -CrashTest:($Mode -eq 'crash')
     return
 }

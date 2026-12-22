@@ -3,6 +3,28 @@ function Assert-TestDesktop {
     if (![Environment]::Is64BitProcess -or ![Environment]::UserInteractive) {throw 'Interactive x64 desktop required'}
     $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
     $sid=$identity.User.Value
+    if ($CurrentAccount) {
+        if ($IsolatedWindowsAccount -or $Mode -eq 'crash' -or $CrashTest -or !$BackupDirectory -or $sid -ne $TestUserSid) {throw 'Invalid current-account mode'}
+        $snapshot=Get-Content -LiteralPath "$BackupDirectory/backup.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($snapshot.sid -ne $sid -or $snapshot.session -ne $testSession -or !$snapshot.files.Count) {throw 'Wrong backup identity'}
+        foreach ($required in 'session.json','state.json','links.txt','running.exe','menu.lnk','startup.lnk',
+            'autostart.exe','roaming\config.json','install\li-calendar-native.exe','install\Uninstall.exe') {
+            if ($snapshot.files.path -notcontains $required) {throw "Missing backup: $required"}
+        }
+        foreach ($file in $snapshot.files) {
+            if ((Get-FileHash -LiteralPath "$BackupDirectory/backup/$($file.path)").Hash -ne $file.hash) {throw 'Invalid backup'}
+        }
+        $base=Get-Content -LiteralPath "$BackupDirectory/after-exit.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        $live=Read-AccountState
+        if ($base.pending -or $base.dacl -cne $live.dacl -or $base.formats.Count -ne 5) {throw 'Invalid exit baseline'}
+        $intl=Get-Item -LiteralPath 'HKCU:\Control Panel\International'
+        foreach ($name in $live.formats.Keys) {
+            $f=@($base.formats | Where-Object name -eq $name)
+            if ($f.Count -ne 1 -or $f[0].exists -ne ($intl.GetValueNames() -contains $name) -or
+                ($f[0].exists -and [string]$intl.GetValueKind($name) -ne $f[0].type) -or
+                $live.formats[$name] -cne $f[0].value) {throw 'Account formats changed'}
+        }
+    } else {
     $protected=(Get-Content -LiteralPath $ProtectedSidFile -Raw).Trim()
     $owner=(Get-Acl -LiteralPath $ProtectedSidFile).GetOwner([Security.Principal.SecurityIdentifier]).Value
     if (!$IsolatedWindowsAccount -or $protected -eq $sid -or $protected -ne $owner -or
@@ -13,6 +35,7 @@ function Assert-TestDesktop {
         !(Get-LocalUser -SID ([Security.Principal.SecurityIdentifier]$protected)).Enabled -or
         ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
         throw 'Use a separate, non-elevated local test login'
+    }
     }
     if ($env:LOCALAPPDATA -ne [Environment]::GetFolderPath('LocalApplicationData') -or
         $env:APPDATA -ne [Environment]::GetFolderPath('ApplicationData') -or $env:LI_CALENDAR_TEST_MODE) {
@@ -36,9 +59,9 @@ public static class CalendarDesktop {
 }
 '@
     }
-    $shellId=[CalendarDesktop]::Shell($testSession)
-    if (!$shellId) {throw 'Active unlocked console with Explorer required'}
-    $shell=Get-CimInstance Win32_Process -Filter "ProcessId=$shellId"
+    $explorerId=[CalendarDesktop]::Shell($testSession)
+    if (!$explorerId) {throw 'Active unlocked console with Explorer required'}
+    $shell=Get-CimInstance Win32_Process -Filter "ProcessId=$explorerId"
     if ($shell.Name -ne 'explorer.exe' -or $shell.SessionId -ne $testSession -or
         (Invoke-CimMethod -InputObject $shell -MethodName GetOwnerSid).Sid -ne $sid) {
         throw 'Explorer identity mismatch'
@@ -102,7 +125,7 @@ function Save-AccountBaseline($directory) {
     if (!$hosted -and [string]::IsNullOrWhiteSpace($RecoveryReference)) {throw 'Provide the verified rollback point for this disposable account'}
     $state=Read-AccountState
     if (!$state.dacl) {throw 'Cannot read original DACL'}
-    if ($Mode -eq 'clock' -or ($hosted -and $Mode -eq 'interaction')) {
+    if (!$CurrentAccount -and ($Mode -eq 'clock' -or ($hosted -and $Mode -eq 'interaction'))) {
         $handle=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Control Panel\International',
             [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree,
             [Security.AccessControl.RegistryRights]'ReadPermissions,ChangePermissions,SetValue')

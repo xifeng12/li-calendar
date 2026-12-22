@@ -1,10 +1,10 @@
-param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs","interaction","dpi","widget","clock","smoke")][string]$Mode,
+param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs","interaction","dpi","widget","clock","smoke","effects","hit")][string]$Mode,
       [Parameter(Mandatory)][string]$InstalledExe,
       [Parameter(Mandatory)][Alias('CandidateHash')][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedHash,
       [string]$OutputDirectory = "$PSScriptRoot/../release-check/v0.1.1",
-      [switch]$IsolatedWindowsAccount,
+      [switch]$IsolatedWindowsAccount, [switch]$CurrentAccount, [string]$BackupDirectory, [switch]$OriginalMachine,
       [string]$TestUserSid, [string]$ProtectedSidFile, [string]$RecoveryReference,
-      [ValidateSet(96,144)][int]$ExpectedDpi=144, [switch]$WideWidget)
+      [ValidateSet(96,144)][int]$ExpectedDpi=144, [switch]$WideWidget, [switch]$SearchOnly)
 $ErrorActionPreference="Stop"
 . "$PSScriptRoot/installed-guard.ps1"
 $hosted=$env:GITHUB_ACTIONS -eq 'true' -and $env:LI_CALENDAR_RUNNER -eq 'github-hosted'
@@ -13,8 +13,8 @@ $testSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 $sha=(Get-FileHash -LiteralPath $exe).Hash
 if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
-if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
-if ($Mode -eq 'dpi' -and !$IsolatedWindowsAccount) {throw 'DPI requires isolation'}
+if ($CurrentAccount -and $hosted) {throw 'Conflicting account modes'}
+if ($Mode -in 'ops','dpi' -and !$CurrentAccount -and !$IsolatedWindowsAccount) {throw 'Explicit account mode required'}
 $registration=Initialize-InstalledTest
 $originalEnv=@($env:APPDATA,$env:LOCALAPPDATA,$env:LI_CALENDAR_TEST_MODE,$env:LI_CALENDAR_LIFECYCLE_LOG)
 $cursorBefore=$null
@@ -47,17 +47,30 @@ public static class CapUx {
   [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
   [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int delta, UIntPtr extra);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
+  [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h,int index);
   public static void FocusPopup(IntPtr h) {
     RECT r;
     if (!GetWindowRect(h, out r)) throw new Exception("No monthly calendar");
-    Point pt = new Point {x=r.left+45,y=r.top+25};
-    if(WindowFromPoint(pt)!=h || !SetCursorPos(pt.x,pt.y)) throw new Exception("Calendar header not accessible");
-    mouse_event(2,0,0,0,UIntPtr.Zero);
-    mouse_event(4,0,0,0,UIntPtr.Zero);
+    Point pt = new Point {x=r.left+85,y=r.top+25};
+    bool raise=(GetWindowLongW(h,-20)&8)==0;
+    try {
+      if(raise) SetWindowPos(h,(IntPtr)(-1),0,0,0,0,0x13);
+      System.Threading.Thread.Sleep(100);
+      if(WindowFromPoint(pt)!=h || !SetCursorPos(pt.x,pt.y) || WindowFromPoint(pt)!=h) throw new Exception("Calendar header not accessible");
+      mouse_event(2,0,0,0,UIntPtr.Zero);
+      mouse_event(4,0,0,0,UIntPtr.Zero);
+      System.Threading.Thread.Sleep(180);
+    } finally { if(raise) SetWindowPos(h,(IntPtr)(-2),0,0,0,0,0x13); }
   }
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window,int flag);
+  public static bool OnTaskbar(int x,int y) {
+    IntPtr root=GetAncestor(WindowFromPoint(new Point{x=x,y=y}),2);
+    return root!=IntPtr.Zero && root==FindWindowW("Shell_TrayWnd",null);
+  }
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc lp, IntPtr l);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, StringBuilder sb, int n);
@@ -102,7 +115,7 @@ public static class CapUx {
 }
 "@ -ReferencedAssemblies System.Drawing
 
-if ($Mode -in 'interaction','clock','ops','dpi','widget','dialogs') {
+if ($Mode -in 'interaction','clock','ops','dpi','widget','dialogs','effects','hit') {
   [void][CapUx]::SetProcessDPIAware()
   Add-Type -AssemblyName System.Windows.Forms
   $cursorBefore=[Windows.Forms.Cursor]::Position
@@ -167,6 +180,14 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action,[scriptblock]$prepare
       if (!$hw.ToInt64()) {Start-Sleep -Milliseconds 10}
     } until ($hw.ToInt64())
     $hostMs=$t.ElapsedMilliseconds
+    if ($Mode -eq 'burst') {
+      # Time the PID-bound host before CIM queries. Publish only after full verification.
+      if ($p.HasExited -or $p.SessionId -ne $testSession -or $p.MainModule.FileName -ne $exe) {throw 'Unexpected image'}
+      [Probe]::Ping($hw)
+      $hostRespondMs=$t.ElapsedMilliseconds
+      $networkStart=[datetime]::Now.ToString('o')
+      $networkSamples=@(Measure-Burst $p 4000)
+    }
     Confirm-TestImage $p
     $running=$p.MainModule.FileName
     $runningHash=(Get-FileHash -LiteralPath $running).Hash
@@ -177,7 +198,9 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action,[scriptblock]$prepare
     $rec.version=$registration.DisplayVersion
     $rec.installed_sha256=$sha
     $rec.owner_verified=$true
-    $rec.local_isolated=!$hosted
+    $rec.local_isolated=(!$hosted -and [bool]$IsolatedWindowsAccount)
+    $rec.account_mode=if ($hosted) {'hosted'} elseif ($CurrentAccount) {'current'} else {'isolated'}
+    $rec.original_machine=(!$hosted -and [bool]$OriginalMachine)
     $rec.session=$p.SessionId
     & $action
   } finally {
@@ -207,6 +230,10 @@ if ($Mode -eq 'smoke') {
   }
   return
 }
+if ($Mode -in 'effects','hit') {
+  . "$PSScriptRoot/observe-surface.ps1"
+  return
+}
 if ($Mode -eq 'widget') {
   . "$PSScriptRoot/observe-widget.ps1"
   return
@@ -232,7 +259,15 @@ if ($Mode -eq 'day') {
     Start-Sleep -Milliseconds 300
     [CapUx]::Capture($popup,"$outDir/browsing-restored.png")
   }
-  Invoke-Case 'markers' $false $false {
+  Invoke-Case 'markers' $true $true {
+    $desktop=[CapUx]::FindByClass($p.Id,'LiCalendarNativeDesktop')
+    if (![CapUx]::IsWindowVisible($desktop)) {throw 'missing desktop'}
+    $startup="$env:APPDATA/li-calendar-native/startup.log"
+    $deadline=(Get-Date).AddSeconds(45)
+    while (!(Select-String -LiteralPath $startup -Pattern "pid=$($p.Id) .*weather_forecast_applied days=[1-9]" -Quiet)) {
+      if ((Get-Date) -ge $deadline) {throw 'BLOCKED: missing forecast'}
+      Start-Sleep -Milliseconds 250
+    }
     [CapUx]::Cmd($hw,17,0)
     $popup=Wait-Popup $true
     $rec.index=0
@@ -241,6 +276,7 @@ if ($Mode -eq 'day') {
       [CapUx]::Cmd($hw,9,([long]$now.AddDays($offset).ToString('yyyyMMdd')))
       Start-Sleep -Milliseconds 350
       [CapUx]::Capture($popup,"$outDir/marker-$($rec.index)-$offset.png")
+      [CapUx]::Capture($desktop,"$outDir/desktop-$($rec.index)-$offset.png")
       $rec.index=1+[int]$rec.index
     }
   }
@@ -299,7 +335,7 @@ if ($Mode -in 'dialogs','dpi') {
   function Send-To([IntPtr]$window,[string]$keys) {
     [void][CapUx]::SetForegroundWindow($window)
     Start-Sleep -Milliseconds 100
-    if ($Mode -eq 'dpi' -and [CapUx]::GetForegroundWindow() -ne $window -and [CapUx]::FindPopup($p.Id) -eq $window) {
+    if ([CapUx]::GetForegroundWindow() -ne $window -and [CapUx]::FindPopup($p.Id) -eq $window) {
       [CapUx]::FocusPopup($window)
       Start-Sleep -Milliseconds 300
     }
@@ -331,7 +367,7 @@ if ($Mode -in 'dialogs','dpi') {
         bounds=@($rect.left,$rect.top,$rect.right,$rect.bottom)
         inside=($rect.left -ge $area.Left -and $rect.top -ge $area.Top -and $rect.right -le $area.Right -and $rect.bottom -le $area.Bottom)}
       [CapUx]::Capture($window,"$outDir/$name.png")
-      if ($name -in 'light-today','light-jump','dark-settings-bottom') {
+      if (!$CurrentAccount -and $name -in 'light-today','light-jump','dark-settings-bottom') {
         $image=New-Object Drawing.Bitmap($area.Width,$area.Height)
         $g=[Drawing.Graphics]::FromImage($image)
         try {
@@ -611,6 +647,7 @@ if ($Mode -eq 'ops') {
     $pos=[Windows.Forms.Cursor]::Position
     try {
       if ($r.right -le $r.left -or $r.bottom -le $r.top) {throw 'clock bounds'}
+      if (![CapUx]::OnTaskbar(($r.left+$r.right)/2,($r.top+$r.bottom)/2)) {throw 'BLOCKED: clock covered'}
       if (![Probe]::SetCursorPos(($r.left+$r.right)/2,($r.top+$r.bottom)/2)) {throw 'cursor'}
       [Probe]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
       [Probe]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
@@ -650,23 +687,20 @@ if ($Mode -eq 'ops') {
   if (($ops.after_exit | ConvertTo-Json -Compress) -ne ($ops.before | ConvertTo-Json -Compress)) {throw 'Clock formats were not restored on exit.'}
 }
 if ($Mode -eq 'burst') {
-  try { Invoke-Case 'burst' $true $false {
-    [Probe]::Ping($hw)
-    $rec.host_respond_ms=$t.ElapsedMilliseconds
-    $rec.network=@()
-    $rec.animation=@()
-    $rec.opens=@()
-    $handle=$p.Handle
-    function Measure-Burst($ms) {
+    function Measure-Burst($process,$ms) {
       $sw=[Diagnostics.Stopwatch]::StartNew()
       do {
-        $mem=[Probe]::Mem($handle,$p.Id)
+        $mem=[Probe]::Mem($process.Handle,$process.Id)
         [ordered]@{ms=$sw.ElapsedMilliseconds;pb=$mem[0];pws=$mem[1]}
         Start-Sleep -Milliseconds 18
       } while ($sw.ElapsedMilliseconds -lt $ms)
     }
-    $rec.network_start=[datetime]::Now.ToString('o')
-    $rec.network=@(Measure-Burst 4000)
+  try { Invoke-Case 'burst' $true $false {
+    $rec.host_respond_ms=$hostRespondMs
+    $rec.network_start=$networkStart
+    $rec.network=$networkSamples
+    $rec.opens=@()
+    $handle=$p.Handle
     foreach ($i in 1..4) {
       $sw=[Diagnostics.Stopwatch]::StartNew()
       [CapUx]::Cmd($hw,17,0)
@@ -677,7 +711,7 @@ if ($Mode -eq 'burst') {
         Start-Sleep -Milliseconds 300
         $rec.animation_start=[datetime]::Now.ToString('o')
         [CapUx]::Cmd($hw,10,20261224)
-        $rec.animation=@(Measure-Burst 700)
+        $rec.animation=@(Measure-Burst $p 700)
         $rec.open=Read-Memory
         $rec.crosscheck=[Probe]::Mem($handle,$p.Id)
         $gpu=Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction SilentlyContinue | Where-Object {$_.Name -like "pid_$($p.Id)_*"}
