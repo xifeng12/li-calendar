@@ -1,9 +1,11 @@
 # Run on the isolated desktop at each login boundary. No registration, process or HKCU writes.
-param([Parameter(Mandatory)][ValidateSet('before','old','upgraded','login-on','shell-rebuilt','login-off')][string]$Phase)
+param([Parameter(Mandatory)][ValidateSet('before','old','upgraded','login-on','shell-rebuilt','login-off','start-menu','uninstalled')][string]$Phase)
 $ErrorActionPreference='Stop'
 $session=(Get-Process -Id $PID).SessionId
 $exe=Join-Path $env:LOCALAPPDATA 'Programs\LiCalendarNative\li-calendar-native.exe'
-$expected='1ad5f9d9326d2a79c74ade8e053fefb23e8ff331ff4e83f9a70494152657503f'
+$candidate=Get-Content -LiteralPath ([IO.Path]::GetFullPath("$PSScriptRoot\..\v0.1.1\round-3\candidate.json")) -Raw | ConvertFrom-Json
+$expected=$candidate.application_sha256
+$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $link=Join-Path ([Environment]::GetFolderPath('Startup','DoNotVerify')) 'LiCalendarNative.lnk'
 $log=Join-Path $env:APPDATA 'li-calendar-native\startup.log'
 $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion'
@@ -17,9 +19,14 @@ $formats=[ordered]@{}
 foreach ($name in 'sShortTime','sTimeFormat','sLongTime','sShortDate','sLongDate') {
     $formats[$name]=$intl.GetValue($name)
 }
+$installedHash=if (Test-Path -LiteralPath $exe) {(Get-FileHash -LiteralPath $exe).Hash}
+$registered=($installed.InstallLocation -and $installed.DisplayIcon -eq $exe -and
+    $installed.DisplayVersion -eq $candidate.version -and $installedHash -eq $expected)
 $processes=@(Get-Process -Name li-calendar-native -ErrorAction SilentlyContinue |
     Where-Object SessionId -eq $session | ForEach-Object {
         $process=$_
+        $instance=Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)"
+        $owned=(Invoke-CimMethod -InputObject $instance -MethodName GetOwnerSid).Sid -eq $sid
         $path=$process.MainModule.FileName
         $hash=(Get-FileHash -LiteralPath $path).Hash
         $start=$process.StartTime
@@ -30,7 +37,8 @@ $processes=@(Get-Process -Name li-calendar-native -ErrorAction SilentlyContinue 
             }
         }
         [ordered]@{pid=$process.Id; start=$start.ToString('o'); path=$path; hash=$hash
-            expected=($path -eq $exe -and $hash -eq $expected); events=@($events)}
+            owner_verified=$owned; session=$process.SessionId
+            expected=($registered -and $owned -and $path -eq $exe -and $hash -eq $expected); events=@($events)}
     })
 $shortcut=if (Test-Path -LiteralPath $link) {
     $folder=(New-Object -ComObject Shell.Application).NameSpace((Split-Path -LiteralPath $link))
@@ -38,12 +46,12 @@ $shortcut=if (Test-Path -LiteralPath $link) {
     [ordered]@{target=$item.Path; arguments=$item.Arguments
         expected=($item.Path -eq $exe -and $item.Arguments -eq '--autostart')}
 }
-$installedHash=if (Test-Path -LiteralPath $exe) {(Get-FileHash -LiteralPath $exe).Hash}
 [ordered]@{
     phase=$Phase; observed=(Get-Date).ToString('o'); session=$session
     explorer=@(Get-Process -Name explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session |
         ForEach-Object { @{pid=$_.Id; start=$_.StartTime.ToString('o')} })
-    version=$installed.DisplayVersion; installedHash=$installedHash
+    version=$installed.DisplayVersion; installedHash=$installedHash; registered=$registered
+    install_location=$installed.InstallLocation; display_icon=$installed.DisplayIcon
     legacyRun=$run.LiCalendarNative; startup=$shortcut; processes=$processes
     formats=$formats; pendingRecovery=(Test-Path -LiteralPath "$env:LOCALAPPDATA\li-calendar-native\clock-original.json")
 } | ConvertTo-Json -Depth 6

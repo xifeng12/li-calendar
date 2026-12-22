@@ -1,0 +1,11 @@
+{
+  "scope": "historical",
+  "application_sha256": "50ae4f83206c0606e5a11bc7dd2776ef0cdc929f49385c345aaad04b9a8d03ce",
+  "issues": [
+    "2103 expanded Esc did not restore text and selection",
+    "2101 expanded Esc did not restore text and selection",
+    "2102 expanded Esc did not restore text and selection",
+    "2105 expanded Esc did not restore text and selection",
+    "2106 expanded Esc did not restore text and selection"
+  ]
+}

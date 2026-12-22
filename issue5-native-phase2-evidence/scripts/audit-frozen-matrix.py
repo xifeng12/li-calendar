@@ -3,11 +3,9 @@ import argparse
 import json
 import re
 from datetime import datetime
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from statistics import mean
-
-EXE = "50ae4f83206c0606e5a11bc7dd2776ef0cdc929f49385c345aaad04b9a8d03ce"
-SUFFIX = ("appdata", "local", "programs", "licalendarnative", "li-calendar-native.exe")
+from frozen_candidate import installed, manifest
 
 
 def require(condition, reason):
@@ -15,11 +13,10 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def inspect(path, weather, desktop):
+def inspect(path, weather, desktop, candidate):
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     pid = data["pid"]
-    require(data["sha256"].lower() == EXE and pid > 0 and
-            PureWindowsPath(data["path"].lower()).parts[-5:] == SUFFIX, "wrong identity")
+    require(installed(data, candidate), "wrong identity")
     require(data["exit"] == data["remaining"] == 0 and
             data["log"][-1].endswith("taskbar_restored_and_exit"), "unclean exit")
     require(data["weather"] is weather and data["desktop"] is desktop, "wrong scenario")
@@ -30,6 +27,7 @@ def inspect(path, weather, desktop):
     start = datetime.fromisoformat(data["start"])
     require(start < times[0] and all(a < b for a, b in zip(times, times[1:])), "bad times")
     require(all(row["pb"] > 0 and row["pws"] > 0 and row["children"] == row["popup"] == 0
+                and row["desktop_visible"] is desktop
                 for row in rows), "invalid memory or idle state")
     log = path.parent / (path.stem + "-config") / "li-calendar-native" / "startup.log"
     events = log.read_text(encoding="utf-8-sig").splitlines()
@@ -48,11 +46,12 @@ def inspect(path, weather, desktop):
     else:
         require(not any("weather_" in line for line in data["log"]), "weather active")
     return dict(file=path.stem, pid=pid, start=data["start"], desktop_visible=data["desktop_visible"],
+                session=data["session"], path=data["path"], local=data["local_isolated"],
                 forecast=applied, points=[[r[k] for k in ("time", "pb", "pws", "cpu_ms")] for r in rows])
 
 
-def audit(folder):
-    result = dict(application_sha256=EXE, columns=["time", "pb_bytes", "pws_bytes", "cpu_ms"],
+def audit(folder, candidate, original_machine=False):
+    result = dict(application_sha256=candidate["application_sha256"], columns=["time", "pb_bytes", "pws_bytes", "cpu_ms"],
                   groups={}, rejected={}, valid_points=0)
     identities = set()
     for desktop in (False, True):
@@ -67,7 +66,7 @@ def audit(folder):
                     if not path.exists():
                         continue
                     try:
-                        choices.append(inspect(path, weather, desktop))
+                        choices.append(inspect(path, weather, desktop, candidate))
                     except (ValueError, KeyError, OSError, TypeError, IndexError) as exc:
                         result["rejected"][path.stem] = str(exc)
                 if len(choices) != 1:
@@ -86,18 +85,37 @@ def audit(folder):
                     values = [p[col] / 2**20 for p in points]
                     item[name + "_MiB"] = [round(f(values), 4) for f in (min, mean, max)]
             result["groups"][group] = item
+    runs = [run for group in result["groups"].values() for run in group["runs"]]
+    comparable = (original_machine and result["valid_points"] == 72 and
+                  all(run["local"] is True for run in runs) and
+                  len({(run["session"], run["path"].casefold()) for run in runs}) == 1)
+    baselines = json.loads((Path(__file__).resolve().parents[1] / "RESOURCE-SUMMARY.json")
+                           .read_text(encoding="utf-8-sig"))["scenarios"]
+    result["comparison"] = {}
+    for group, item in result["groups"].items():
+        surface, weather = group.split("_")
+        key = ("desk" if surface == "desktop" else "tray") + "_weather_" + str(weather == "on")
+        for column, metric in enumerate(("pb", "pws"), 1):
+            baseline = baselines[key]["baseline"][metric]
+            value = reduction = None
+            status = "BLOCKED"
+            if comparable:
+                value = mean(p[column] for run in item["runs"] for p in run["points"]) / 2**20
+                reduction = 100 * (1 - value / baseline)
+                status = "PASS" if reduction >= 50 else "FAIL"
+            result["comparison"][group + "_" + metric] = dict(
+                baseline_MiB=baseline, candidate_MiB=value, reduction_pct=reduction, status=status)
+    result["status"] = ("BLOCKED" if not comparable else "PASS" if all(
+        row["status"] == "PASS" for row in result["comparison"].values()) else "FAIL")
     return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--candidate", type=Path, help="Frozen candidate.json for the new installation")
+    parser.add_argument("--candidate", type=Path, required=True)
+    parser.add_argument("--original-machine", action="store_true", help="Only for verified c742501 baseline hardware")
     args = parser.parse_args()
-    if args.candidate:
-        EXE = json.loads(args.candidate.read_text(encoding="utf-8-sig"))["application_sha256"].lower()
-        if not re.fullmatch("[0-9a-f]{64}", EXE):
-            parser.error("invalid candidate hash")
-    report = audit(args.folder)
+    report = audit(args.folder, manifest(args.candidate), args.original_machine)
     print(json.dumps(report, indent=2))
-    raise SystemExit(0 if report["valid_points"] == 72 else 1)
+    raise SystemExit({"PASS": 0, "FAIL": 1, "BLOCKED": 2}[report["status"]])

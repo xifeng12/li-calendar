@@ -1,13 +1,22 @@
 ﻿param([Parameter(Mandatory)][string]$InstalledExe,
       [Parameter(Mandatory)][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedHash,
       [string]$OutputDirectory="$PSScriptRoot/../release-check/v0.1.1",
-      [switch]$CrashTest, [switch]$IsolatedWindowsAccount)
+      [switch]$CrashTest, [switch]$IsolatedWindowsAccount,
+      [string]$TestUserSid, [string]$ProtectedSidFile, [string]$RecoveryReference)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/installed-guard.ps1"
+$hosted=$env:GITHUB_ACTIONS -eq 'true' -and $env:LI_CALENDAR_RUNNER -eq 'github-hosted'
+$testSession=(Get-Process -Id $PID).SessionId
+$testSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 if ((Get-FileHash -LiteralPath $exe).Hash -ne $ExpectedHash) {throw 'Unexpected installed EXE hash'}
 if ($CrashTest -and !$IsolatedWindowsAccount) {throw 'CrashTest requires an isolated Windows account.'}
-if (Test-Path -LiteralPath "$env:LOCALAPPDATA/li-calendar-native/clock-original.json") {throw 'Existing clock recovery pending'}
+$registration=Initialize-InstalledTest
 $out=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) "recovery-$([guid]::NewGuid())"
+New-Item -ItemType Directory -Path $out | Out-Null
+$accountBefore=if ($CrashTest) {Save-AccountBaseline $out}
+$originalEnv=@($env:APPDATA,$env:LOCALAPPDATA,$env:LI_CALENDAR_TEST_MODE,$env:LI_CALENDAR_LIFECYCLE_LOG)
+try {
 $env:APPDATA=Join-Path $out 'roaming'
 $env:LOCALAPPDATA=Join-Path $out 'local'
 $env:LI_CALENDAR_TEST_MODE='1'
@@ -22,9 +31,11 @@ function Read-Startup {
  if($run -or $hash){"$run|$hash"}
 }
 function Start-Trial {
- if(Get-Process li-calendar-native,liCalendar -ErrorAction SilentlyContinue){throw 'instance already running'}
+ if(Get-CalendarConflict){throw 'instance already running'}
+ $null=Get-VerifiedInstall
  $env:LI_CALENDAR_LIFECYCLE_LOG=Join-Path $out "$([guid]::NewGuid()).log"
  $script:proc=Start-Process $exe -PassThru
+ Confirm-TestImage $proc
  for($i=0;$i -lt 90;$i++){
   Start-Sleep -Milliseconds 100
   $script:hw=[CapUx]::FindByClass($proc.Id,'LiCalendarNativeHost')
@@ -112,6 +123,7 @@ if($CrashTest) {
  try {
   if(!(Test-Path $backup) -or (Read-Formats) -eq $before){throw 'clock backup or change missing'}
   $originalHash=(Get-FileHash -LiteralPath $backup).Hash
+  Confirm-TestImage $proc
   $crashed=$true
   $proc.Kill()
   if(!$proc.WaitForExit(5000)){throw 'test process still alive'}
@@ -134,3 +146,7 @@ if($CrashTest) {
 }
 if((Read-Startup) -ne $startup){throw 'autostart changed'}
 (Get-FileHash $exe).Hash
+} finally {
+ $env:APPDATA,$env:LOCALAPPDATA,$env:LI_CALENDAR_TEST_MODE,$env:LI_CALENDAR_LIFECYCLE_LOG=$originalEnv
+ if ($accountBefore) {Confirm-AccountCleanup $out $accountBefore}
+}

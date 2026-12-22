@@ -1,33 +1,33 @@
-param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs","interaction","dpi","widget")][string]$Mode,
+param([Parameter(Mandatory)][ValidateSet("ui","life","matrix","ops","burst","day","dialogs","interaction","dpi","widget","clock","smoke")][string]$Mode,
       [Parameter(Mandatory)][string]$InstalledExe,
       [Parameter(Mandatory)][Alias('CandidateHash')][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedHash,
       [string]$OutputDirectory = "$PSScriptRoot/../release-check/v0.1.1",
-      [switch]$IsolatedWindowsAccount)
+      [switch]$IsolatedWindowsAccount,
+      [string]$TestUserSid, [string]$ProtectedSidFile, [string]$RecoveryReference,
+      [ValidateSet(96,144)][int]$ExpectedDpi=144, [switch]$WideWidget)
 $ErrorActionPreference="Stop"
+. "$PSScriptRoot/installed-guard.ps1"
+$hosted=$env:GITHUB_ACTIONS -eq 'true' -and $env:LI_CALENDAR_RUNNER -eq 'github-hosted'
+$testSession=(Get-Process -Id $PID).SessionId
+$testSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 $sha=(Get-FileHash -LiteralPath $exe).Hash
 if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
-if ($Mode -in 'interaction','dpi' -and $sha -ne '1ad5f9d9326d2a79c74ade8e053fefb23e8ff331ff4e83f9a70494152657503f') {
-  throw 'Expected the third-round frozen installation.'
-}
 if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
-if ($Mode -eq 'dpi' -and (!$IsolatedWindowsAccount -or
-    $exe -ne "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe" -or
-    (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne '0.1.1')) {
-  throw 'DPI input checks require the original installed candidate and an isolated Windows account.'
-}
-if ($Mode -in 'interaction','widget' -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:LI_CALENDAR_RUNNER -ne 'github-hosted' -or
-    $exe -ne "$env:LOCALAPPDATA\Programs\LiCalendarNative\li-calendar-native.exe" -or
-    (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne '0.1.1')) {
-  throw 'Interaction and system format tests require the frozen installation on a disposable GitHub-hosted Windows runner.'
-}
-if (Get-Process li-calendar-native,liCalendar -ErrorAction SilentlyContinue) {throw 'An existing calendar process is running.'}
-if (Test-Path -LiteralPath "$env:LOCALAPPDATA/li-calendar-native/clock-original.json") {throw 'Existing clock recovery pending.'}
+if ($Mode -eq 'dpi' -and !$IsolatedWindowsAccount) {throw 'DPI requires isolation'}
+$registration=Initialize-InstalledTest
+$originalEnv=@($env:APPDATA,$env:LOCALAPPDATA,$env:LI_CALENDAR_TEST_MODE,$env:LI_CALENDAR_LIFECYCLE_LOG)
+$cursorBefore=$null
+$accountBefore=$null
+try {
 $outDir=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) "$Mode-$([guid]::NewGuid())"
 $env:LOCALAPPDATA=Join-Path $outDir 'local'
 $env:LI_CALENDAR_TEST_MODE="1"
 New-Item -ItemType Directory -Force $outDir | Out-Null
 Write-Host "Evidence: $outDir"
+if ($Mode -in 'clock','ops' -or ($hosted -and $Mode -eq 'interaction')) {
+  $accountBefore=Save-AccountBaseline $outDir
+}
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -102,6 +102,12 @@ public static class CapUx {
 }
 "@ -ReferencedAssemblies System.Drawing
 
+if ($Mode -in 'interaction','clock','ops','dpi','widget','dialogs') {
+  [void][CapUx]::SetProcessDPIAware()
+  Add-Type -AssemblyName System.Windows.Forms
+  $cursorBefore=[Windows.Forms.Cursor]::Position
+}
+
 function Write-Config([hashtable]$extra) {
   $dir = Join-Path $env:APPDATA 'li-calendar-native'
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -144,13 +150,15 @@ function Wait-Popup($visible) {
   throw "popup timeout $visible"
 }
 function Invoke-Case($label,$wx,$desk,[scriptblock]$action,[scriptblock]$prepare) {
-  if ([CapUx]::FindHost().ToInt64()) {throw 'existing instance'}
+  if ([CapUx]::FindHost().ToInt64() -or (Get-CalendarConflict)) {throw 'existing instance'}
+  $rec=$null
   $env:APPDATA=Join-Path $outDir "$label-config"
   $env:LI_CALENDAR_LIFECYCLE_LOG=Join-Path $outDir "$label-lifecycle.log"
   Write-Config @{weather_enabled=$wx;weather_city='Beijing';weather_lat=39.9042;weather_lon=116.4074;desktop_enabled=$desk}
   if ($prepare) { & $prepare }
+  $registration=Get-VerifiedInstall
   $t=[Diagnostics.Stopwatch]::StartNew()
-  $p=Start-Process $exe -PassThru
+  $p=Start-Process -FilePath $exe -PassThru
   $hw=[IntPtr]::Zero
   try {
     do {
@@ -158,19 +166,29 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action,[scriptblock]$prepare
       if ($t.Elapsed.TotalSeconds -gt 5 -or $p.HasExited) {throw 'host unavailable'}
       if (!$hw.ToInt64()) {Start-Sleep -Milliseconds 10}
     } until ($hw.ToInt64())
+    $hostMs=$t.ElapsedMilliseconds
+    Confirm-TestImage $p
     $running=$p.MainModule.FileName
     $runningHash=(Get-FileHash -LiteralPath $running).Hash
     if ($running -ne $exe -or $runningHash -ne $ExpectedHash) {throw 'Running EXE mismatch'}
-    $rec=[ordered]@{cores=[Environment]::ProcessorCount;sha256=$runningHash;path=$running;pid=$p.Id;host_ms=$t.ElapsedMilliseconds;start=$p.StartTime.ToString('o');weather=$wx;desktop=$desk}
+    $rec=[ordered]@{cores=[Environment]::ProcessorCount;sha256=$runningHash;path=$running;pid=$p.Id;host_ms=$hostMs;start=$p.StartTime.ToString('o');weather=$wx;desktop=$desk}
+    $rec.install_location=$registration.InstallLocation
+    $rec.display_icon=$registration.DisplayIcon
+    $rec.version=$registration.DisplayVersion
+    $rec.installed_sha256=$sha
+    $rec.owner_verified=$true
+    $rec.local_isolated=!$hosted
+    $rec.session=$p.SessionId
     & $action
   } finally {
-    if (!$p.HasExited -and $hw.ToInt64()) {
+    if (!$p.HasExited -and $hw.ToInt64() -and [CapUx]::FindByClass($p.Id,'LiCalendarNativeHost') -eq $hw) {
       [CapUx]::Cmd($hw,8,0)
       if (!$p.WaitForExit(6000)) {throw 'exit timeout'}
     }
     if ($rec) {
+      if (!$p.HasExited) {throw 'Test PID is still running; inspect before continuing'}
       $rec.exit=$p.ExitCode
-      $rec.remaining=@(Get-Process li-calendar-native -ErrorAction SilentlyContinue).Count
+      $rec.remaining=@(Get-CalendarConflict).Count
       if ($Mode -eq 'ops') {$rec.after_exit=Read-Formats}
       $logFile = $env:LI_CALENDAR_LIFECYCLE_LOG
       $rec.log=[IO.File]::ReadAllLines($logFile)
@@ -178,6 +196,16 @@ function Invoke-Case($label,$wx,$desk,[scriptblock]$action,[scriptblock]$prepare
       "$label $($rec.log -match 'weather')"
     }
   }
+}
+if ($Mode -eq 'smoke') {
+  Invoke-Case 'smoke' $false $false {
+    [CapUx]::Cmd($hw,17,0)
+    $popup=Wait-Popup $true
+    Start-Sleep -Milliseconds 400
+    $rec.dpi=[CapUx]::GetDpiForWindow($popup)
+    [CapUx]::Capture($popup,"$outDir/smoke.png")
+  }
+  return
 }
 if ($Mode -eq 'widget') {
   . "$PSScriptRoot/observe-widget.ps1"
@@ -295,7 +323,7 @@ if ($Mode -in 'dialogs','dpi') {
   if ($Mode -eq 'dpi') {
     function Save-DpiView($window,$name) {
       $dpi=[CapUx]::GetDpiForWindow($window)
-      if ($dpi -ne 144) {throw "BLOCKED: $name has DPI $dpi, expected 144"}
+      if ($dpi -ne $ExpectedDpi) {throw "BLOCKED: $name has DPI $dpi, expected $ExpectedDpi"}
       $rect=New-Object CapUx+RECT
       if (![CapUx]::GetWindowRect($window,[ref]$rect)) {throw "No bounds for $name"}
       $area=[Windows.Forms.Screen]::FromHandle($window).WorkingArea
@@ -303,7 +331,7 @@ if ($Mode -in 'dialogs','dpi') {
         bounds=@($rect.left,$rect.top,$rect.right,$rect.bottom)
         inside=($rect.left -ge $area.Left -and $rect.top -ge $area.Top -and $rect.right -le $area.Right -and $rect.bottom -le $area.Bottom)}
       [CapUx]::Capture($window,"$outDir/$name.png")
-      if ($name -in 'light-today','light-jump','dark-settings-bottom' -and $env:GITHUB_ACTIONS -eq 'true' -and $env:LI_CALENDAR_RUNNER -eq 'github-hosted') {
+      if ($name -in 'light-today','light-jump','dark-settings-bottom') {
         $image=New-Object Drawing.Bitmap($area.Width,$area.Height)
         $g=[Drawing.Graphics]::FromImage($image)
         try {
@@ -340,7 +368,7 @@ if ($Mode -in 'dialogs','dpi') {
         [void][CapUx]::PostMessageW($settings,0x115,[UIntPtr]::new(7),[IntPtr]::Zero)
         Start-Sleep -Milliseconds 250
         Save-DpiView $settings "$theme-settings-bottom"
-        if (!$rec["placement_$theme"]['clear']) {throw 'Pinned popup covers settings at 150%'}
+        if (!$rec["placement_$theme"]['clear']) {throw "Pinned popup covers settings at $ExpectedDpi DPI"}
         $button=if ($theme -eq 'light') {2201} else {2202}
         $target=[CapUx]::GetDlgItem($settings,$button)
         if (!$target.ToInt64()) {throw 'Missing settings button'}
@@ -384,7 +412,7 @@ if ($Mode -in 'dialogs','dpi') {
       Start-Sleep -Milliseconds 250
       Test-SettingsPlacement $popup $settings
       [CapUx]::Capture($settings,"$outDir/settings-$theme.png")
-      if ($env:GITHUB_ACTIONS -eq 'true' -and $env:LI_CALENDAR_RUNNER -eq 'github-hosted') {
+      if ($hosted -or $IsolatedWindowsAccount) {
         $area=[Windows.Forms.Screen]::FromHandle($settings).WorkingArea
         $image=New-Object Drawing.Bitmap($area.Width,$area.Height)
         $g=[Drawing.Graphics]::FromImage($image)
@@ -497,6 +525,8 @@ if ($Mode -eq 'matrix') {
           $rec.sample_start=[datetime]::Now.ToString("o")
           foreach ($i in 1..6) {
             $row=Read-Memory
+            $row.desktop_visible=[CapUx]::IsWindowVisible([CapUx]::FindByClass($p.Id,'LiCalendarNativeDesktop'))
+            if ($row.desktop_visible -ne $desk) {throw 'desktop visibility changed while sampling'}
             if ($row.popup) {throw 'popup in idle sample'}
             $children=@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)")
             $row.children=$children.Count
@@ -530,7 +560,7 @@ function Read-Formats {
   }
   return $values
 }
-if ($Mode -eq 'interaction') {
+if ($Mode -in 'interaction','clock') {
   . "$PSScriptRoot/observe-interaction.ps1"
 }
 if ($Mode -eq 'ops' -or $Mode -eq 'burst') {
@@ -589,7 +619,7 @@ if ($Mode -eq 'ops') {
   }
   Invoke-Case 'ops' $false $false {
     $rec.before=Read-Formats
-    if (Get-Process liCalendar -ErrorAction SilentlyContinue) {throw "original calendar running"}
+    if (Get-CalendarConflict | Where-Object ProcessId -ne $p.Id) {throw "unexpected calendar running"}
     [CapUx]::Cmd($hw,5,0)
     Start-Sleep -Milliseconds 1200
     $rec.during=Read-Formats
@@ -603,7 +633,7 @@ if ($Mode -eq 'ops') {
     if (!$second.WaitForExit(5000)) {throw 'second instance'}
     Start-Sleep -Milliseconds 300
     $rec.second_exit=$second.ExitCode
-    $rec.instances=@(Get-Process li-calendar-native).Count
+    $rec.instances=@(Get-CalendarConflict).Count
     $rec.after_second=(Wait-Popup $true).ToInt64()
     $rec.host_visible=[CapUx]::IsWindowVisible($hw)
     $null=Invoke-ClockClick
@@ -659,4 +689,9 @@ if ($Mode -eq 'burst') {
     }
   }
   } finally { [Probe]::Release() }
+}
+} finally {
+  $env:APPDATA,$env:LOCALAPPDATA,$env:LI_CALENDAR_TEST_MODE,$env:LI_CALENDAR_LIFECYCLE_LOG=$originalEnv
+  if ($accountBefore) {Confirm-AccountCleanup $outDir $accountBefore}
+  if ($null -ne $cursorBefore) {[Windows.Forms.Cursor]::Position=$cursorBefore}
 }

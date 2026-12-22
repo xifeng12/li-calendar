@@ -3,16 +3,25 @@ import argparse
 import json
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
+from frozen_candidate import installed, manifest
 
-EXE = "50ae4f83206c0606e5a11bc7dd2776ef0cdc929f49385c345aaad04b9a8d03ce"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("folder", type=Path)
-parser.add_argument("--candidate", type=Path, help="Frozen candidate.json for the new installation")
+parser.add_argument("--candidate", required=True, type=Path)
+scope = parser.add_mutually_exclusive_group()
+scope.add_argument("--clock-folder", type=Path, help="Separate protected clock run for full audit")
+scope.add_argument("--historical-replay", action="store_true", help="Only re-evaluate the archived field test")
+scope.add_argument("--smoke", action="store_true", help="Check launch, capture and exit only")
+scope.add_argument("--ordinary-only", action="store_true")
 args = parser.parse_args()
-if args.candidate:
-    EXE = json.loads(args.candidate.read_text(encoding="utf-8-sig"))["application_sha256"].lower()
-    if len(EXE) != 64 or any(c not in "0123456789abcdef" for c in EXE):
-        parser.error("invalid candidate hash")
+if args.historical_replay:
+    historical = Path(__file__).resolve().parents[1] / "v0.1.1/field-test/install/candidate.json"
+    if args.candidate.read_bytes() != historical.read_bytes():
+        parser.error("wrong historical manifest")
+    candidate = json.loads(historical.read_text(encoding="utf-8-sig"))
+else:
+    candidate = manifest(args.candidate)
+EXE = candidate["application_sha256"]
 failures = []
 
 
@@ -22,60 +31,94 @@ def check(ok, description):
 
 
 def read(label):
-    return json.loads((args.folder / (label + ".json")).read_text(encoding="utf-8-sig"))
+    protected = label.startswith(("clock-", "external-", "restore-")) or label in (
+        "read-denied", "bad-config", "restoration", "cleanup", "account-before", "account-after")
+    root = args.clock_folder if protected and args.clock_folder else args.folder
+    try:
+        return json.loads((root / (label + ".json")).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        print(f"BLOCKED: missing or invalid {label}.json")
+        raise SystemExit(2)
 
 
 def case(label):
     record = read(label)
-    check(record["sha256"].lower() == EXE and record["pid"] > 0 and
-          PureWindowsPath(record["path"].lower()).parts[-5:] == (
-              "appdata", "local", "programs", "licalendarnative", "li-calendar-native.exe"),
-          label + " image")
+    if args.historical_replay:
+        check(record["sha256"].lower() == EXE and record["pid"] > 0 and
+              PureWindowsPath(record["path"].lower()).parts[-5:] == (
+                  "appdata", "local", "programs", "licalendarnative", "li-calendar-native.exe"), label + " image")
+    else:
+        if not installed(record, candidate):
+            raise SystemExit(label + " image mismatch")
     check(record["remaining"] == record["exit"] == 0, label + " exit")
     return record
 
 
-for name in ("read-denied", "bad-config"):
-    item = read(name)
-    check(item["sha256"].lower() == EXE and item["pid"] > 0 and item["exit"] != 0 and
-          item["before"] == item["after"] and item["original"] == item["formats"], name)
+if args.smoke:
+    smoke = case("smoke")
+    image = args.folder / "smoke.png"
+    check(smoke["dpi"] in (96, 144) and image.is_file() and
+          image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") and
+          smoke["log"][-1].endswith("taskbar_restored_and_exit"), "capture or exit")
+    print(json.dumps(dict(scope="smoke", application_sha256=EXE, issues=failures)))
+    raise SystemExit(bool(failures))
+
 item = case("save-denied")
 check(item["alert"] and item["window"] and item["before"] == item["disk"] and
       item["initialDark"] == 0 and item["draftDark"] == 1 and item["closed"] and
       item["afterRetry"]["theme"] == "dark" and item["memoryDark"] == case("restart")["dark"] == 1,
       "write failure / retry")
 
-for initial in (True, False):
-    for action in ("save", "cancel", "close"):
-        name = f"clock-{initial}-{action}"
+def audit_clock():
+    if not args.historical_replay:
+        initial_account = read("account-before")
+        clock_root = args.clock_folder or args.folder
+        denied = clock_root / "denied-dacl.txt"
+        check(read("cleanup") == dict(formats=True, permissions=True, pending=False, remaining=0)
+              and initial_account == read("account-after") and denied.is_file() and
+              denied.read_text(encoding="utf-8-sig").strip() not in ("", initial_account["dacl"]),
+              "account cleanup or missing denial evidence")
+    for name in ("read-denied", "bad-config"):
+        item = read(name)
+        check((args.historical_replay or installed(item, candidate)) and
+              item["sha256"].lower() == EXE and item["pid"] > 0 and item["exit"] != 0 and
+              item["before"] == item["after"] and item["original"] == item["formats"], name)
+    for initial in (True, False):
+        for action in ("save", "cancel", "close"):
+            name = f"clock-{initial}-{action}"
+            item = case(name)
+            after = not initial if action == "save" else initial
+            check(item["checkAfter32"] == int(not initial) and item["clickBefore"] is initial and
+                  item["clickAfter"] is after, name + " actual click or draft")
+            elapsed = (datetime.fromisoformat(item["after32"]["time"]) -
+                       datetime.fromisoformat(item["toggled"]["time"])).total_seconds()
+            check(elapsed >= 32, name + " duration")
+            custom = dict(sShortTime="HH:mm", sTimeFormat="HH:mm", sLongTime="HH:mm",
+                          sShortDate="ddd yyyy-M-d", sLongDate="ddd yyyy-M-d")
+            for step in ("initial", "toggled", "after32", "closed"):
+                enabled = after if step == "closed" else initial
+                state = item[step]
+                check(state["backup"] is enabled and state["onDisk"] is enabled and
+                      state["formats"] == (custom if enabled else item["baseline"]) and not state["alert"],
+                      name + " " + step)
+    for ending in ("tick", "disable", "exit"):
+        name = "external-" + ending
         item = case(name)
-        after = not initial if action == "save" else initial
-        check(item["checkAfter32"] == int(not initial) and item["clickBefore"] is initial and
-              item["clickAfter"] is after, name + " actual click or draft")
-        elapsed = (datetime.fromisoformat(item["after32"]["time"]) -
-                   datetime.fromisoformat(item["toggled"]["time"])).total_seconds()
-        check(elapsed >= 32, name + " duration")
-        custom = dict(sShortTime="HH:mm", sTimeFormat="HH:mm", sLongTime="HH:mm",
-                      sShortDate="ddd yyyy-M-d", sLongDate="ddd yyyy-M-d")
-        for step in ("initial", "toggled", "after32", "closed"):
-            enabled = after if step == "closed" else initial
-            state = item[step]
-            check(state["backup"] is enabled and state["onDisk"] is enabled and
-                  state["formats"] == (custom if enabled else item["baseline"]) and not state["alert"],
-                  name + " " + step)
-for ending in ("tick", "disable", "exit"):
-    name = "external-" + ending
-    item = case(name)
-    for formats in (item["after"]["formats"], read(name + "-exited")):
-        check(formats["sShortTime"] == "H:mm:ss" and formats["sShortDate"] == "yyyy.MM.dd", name)
-item = case("restore-denied")
-restored = read("restoration")
-check(item["backupBefore"] == item["backupDuring"] and item["denied"]["alert"] and
-      item["beforeExit"]["backup"] and not restored["backup"] and
-      restored["original"] == restored["afterExit"], "denial / restore")
+        for formats in (item["after"]["formats"], read(name + "-exited")):
+            check(formats["sShortTime"] == "H:mm:ss" and formats["sShortDate"] == "yyyy.MM.dd", name)
+    item = case("restore-denied")
+    restored = read("restoration")
+    check(item["backupBefore"] == item["backupDuring"] and item["denied"]["alert"] and
+          item["beforeExit"]["backup"] and not restored["backup"] and
+          restored["original"] == restored["afterExit"], "denial / restore")
+
+if not args.ordinary_only:
+    audit_clock()
 
 item = case("controls")
-check(len(item["wheel"]) == 15, "missing wheel cases")
+check(len(item["wheel"]) == 15 and {(r["id"], r["phase"]) for r in item["wheel"]} ==
+      {(i, p) for i in (2103, 2101, 2102, 2105, 2106) for p in ("hover", "focus", "expanded")},
+      "missing wheel cases")
 for row in item["wheel"]:
     label = f"{row['id']} {row['phase']}"
     if "blocked" in row:
@@ -90,6 +133,12 @@ for row in item["wheel"]:
         check(before["dropped"] and not row["esc"]["dropped"] and
               row["keyboard"]["selection"] != row["second"]["selection"], label)
         original = row.get("original", before)
+        if not args.historical_replay:
+            check("original" in row and row["keyboard"]["dropped"] and
+                  row["keyboard"]["selection"] >= 0 and row["keyboard"]["selection"] != original["selection"],
+                  label + " no temporary selection")
+            if row["id"] == 2105:
+                check(row["second"]["top"] != before["top"], label + " province list did not scroll")
         check(all(row["esc"][k] == original[k] for k in ("text", "selection")),
               label + " Esc did not restore text and selection")
 check(item["focusBefore"] == item["focusReverse"] != item["focusAfterTab"] and
@@ -98,7 +147,7 @@ check(item["focusBefore"] == item["focusReverse"] != item["focusAfterTab"] and
 check(item["desktopBeforeSave"] and item["desktopAfterSave"] and item["saved"]["reduce_motion"] and
       all(item["before"][k] != item["external"][k] == item["saved"][k]
           for k in ("theme", "calendar_pinned", "desktop_enabled")), "concurrent changes")
-if args.candidate or (args.folder / "esc.json").exists() or any("original" in row for row in item["wheel"]):
+if not args.historical_replay:
     esc = case("esc")
     restart = case("esc-restart")
     check(len(esc["rows"]) == 10 and
@@ -125,8 +174,8 @@ if args.candidate or (args.folder / "esc.json").exists() or any("original" in ro
               row["preview"]["selection"] >= 0 and row["preview"]["selection"] != row["original"]["selection"] and
               all(row["original"][k] == row["closed"][k] == reopened[k] for k in ("selection", "text")),
               f'{row["id"]} Esc before save')
-    for key in ("window_effect", "time_format", "date_format", "weather_city", "weather_lat", "weather_lon"):
-        check(esc["initial"][key] == esc["saved"][key] == restart["disk"][key], "Esc save " + key)
+    check(dict(esc["initial"], reduce_motion=True) == esc["saved"] == restart["disk"],
+          "Esc save changed more than reduce_motion")
     check(not esc["initial"]["reduce_motion"] and esc["saved"]["reduce_motion"] and
           restart["reopened"]["motion"] and esc["formats"] == esc["afterFormats"] == restart["formats"] and
           [restart["reopened"][str(i)]["text"] for i in (2103, 2101, 2102)] ==
@@ -139,6 +188,10 @@ if args.candidate or (args.folder / "esc.json").exists() or any("original" in ro
         check(not result["dropped"] and result["selection"] >= 0 and
               result["text"] == restart["confirmed"][key] != restart["disk"][key], method + " confirm")
 item = case("custom-wheel")
+if not args.historical_replay:
+    check(len(item["wheel"]) == 3 and all(
+        all(row["before"][key] == row["after"][key] for key in ("selection", "text", "dropped"))
+        for row in item["wheel"]), "custom wheel change")
 check([item["saved"][k] for k in ("window_effect", "time_format", "date_format")] ==
       ["mica", "H:mm:ss", "yyyy-MM-dd"] and
       [r["text"] for r in item["reopened"]] == [r["before"]["text"] for r in item["wheel"]],
@@ -160,5 +213,6 @@ for theme in ("light", "dark"):
 item = case("navigation")
 check(item["clickText"] and not item["escDialog"] and not item["afterCollapse"] and
       item["frames"][-1] >= 3200, "navigation and capture duration")
-print(json.dumps({"application_sha256": EXE, "issues": failures}, ensure_ascii=False, indent=2))
+mode = "historical" if args.historical_replay else "ordinary" if args.ordinary_only else "full"
+print(json.dumps({"scope": mode, "application_sha256": EXE, "issues": failures}, ensure_ascii=False, indent=2))
 raise SystemExit(bool(failures))

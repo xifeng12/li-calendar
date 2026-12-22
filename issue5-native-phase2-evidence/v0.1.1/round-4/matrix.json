@@ -1,0 +1,89 @@
+{
+  "application_sha256": "1ad5f9d9326d2a79c74ade8e053fefb23e8ff331ff4e83f9a70494152657503f",
+  "columns": [
+    "time",
+    "pb_bytes",
+    "pws_bytes",
+    "cpu_ms"
+  ],
+  "groups": {
+    "tray_off": {
+      "runs": []
+    },
+    "tray_on": {
+      "runs": []
+    },
+    "desktop_off": {
+      "runs": []
+    },
+    "desktop_on": {
+      "runs": []
+    }
+  },
+  "rejected": {
+    "r1-wFalse-dFalse/round": "0 eligible attempts",
+    "r2-wFalse-dFalse/round": "0 eligible attempts",
+    "r3-wFalse-dFalse/round": "0 eligible attempts",
+    "r1-wTrue-dFalse/round": "0 eligible attempts",
+    "r2-wTrue-dFalse/round": "0 eligible attempts",
+    "r3-wTrue-dFalse/round": "0 eligible attempts",
+    "r1-wFalse-dTrue/round": "0 eligible attempts",
+    "r2-wFalse-dTrue/round": "0 eligible attempts",
+    "r3-wFalse-dTrue/round": "0 eligible attempts",
+    "r1-wTrue-dTrue/round": "0 eligible attempts",
+    "r2-wTrue-dTrue/round": "0 eligible attempts",
+    "r3-wTrue-dTrue/round": "0 eligible attempts"
+  },
+  "valid_points": 0,
+  "comparison": {
+    "tray_off_pb": {
+      "baseline_MiB": 285.43,
+      "candidate_MiB": null,
+      "reduction_pct": null,
+      "status": "BLOCKED"
+    },
+    "tray_off_pws": {
+      "baseline_MiB": 210.31,
+      "candidate_MiB": null,
+      "reduction_pct": null,
+      "status": "BLOCKED"
+    },
+    "tray_on_pb": {
+      "baseline_MiB": 285.43,
+      "candidate_MiB": null,
+      "reduction_pct": null,
+      "status": "BLOCKED"
+    },
+    "tray_on_pws": {
+      "baseline_MiB": 210.31,
+      "candidate_MiB": null,
+      "reduction_pct": null,
+      "status": "BLOCKED"
+    },
+    "desktop_off_pb": {
+      "baseline_MiB": 290.02,
+      "candidate_MiB": null,
+      "reduction_pct": null,
+      "status": "BLOCKED"
+    },
+    "desktop_off_pws": {
+      "baseline_MiB": 202.08,
+      "candidate_MiB": null,
+      "reduction_pct": null,
+      "status": "BLOCKED"
+    },
+    "desktop_on_pb": {
+      "baseline_MiB": 290.02,
+      "candidate_MiB": null,
+      "reduction_pct": null,
+      "status": "BLOCKED"
+    },
+    "desktop_on_pws": {
+      "baseline_MiB": 202.08,
+      "candidate_MiB": null,
+      "reduction_pct": null,
+      "status": "BLOCKED"
+    }
+  },
+  "status": "BLOCKED"
+}

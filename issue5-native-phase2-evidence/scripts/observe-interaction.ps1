@@ -1,6 +1,7 @@
 # Dot-sourced only by verify-release.ps1 after the installed path and hash checks.
-if ($Mode -ne 'interaction' -or $env:GITHUB_ACTIONS -ne 'true' -or $env:LI_CALENDAR_RUNNER -ne 'github-hosted') {
-    throw 'Requires the disposable hosted interaction harness.'
+if ($Mode -notin 'interaction','clock' -or !$registration -or !$outDir -or
+    (!$hosted -and (!$IsolatedWindowsAccount -or $testSid -ne $TestUserSid))) {
+    throw 'Use the guarded verify-release.ps1 entry point.'
 }
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
@@ -149,6 +150,7 @@ function Close-View($window) {
     [void][CapUx]::PostMessageW($window,0x10,[UIntPtr]::Zero,[IntPtr]::Zero)
     Start-Sleep -Milliseconds 300
 }
+if ($Mode -eq 'interaction') {
 $cursor=[Windows.Forms.Cursor]::Position
 try {
     Invoke-Case 'controls' $false $false {
@@ -353,35 +355,36 @@ try {
             [CapUx]::Cmd($hw,17,0)
             $popup=Wait-Popup $true
             Start-Sleep -Milliseconds 450
+            $scale=[CapUx]::GetDpiForWindow($popup)/96.0
             foreach ($x in 219,249,279,309,339) {
                 Confirm-Foreground $popup
-                [UiInput]::Move($popup,$x,38,$false)
+                [UiInput]::Move($popup,($x*$scale),(38*$scale),$false)
                 Start-Sleep -Milliseconds 180
                 Save-View $popup "toolbar-$theme-$x"
             }
             foreach ($x in 219,249) {
-                [UiInput]::Move($popup,$x,38,$true)
+                [UiInput]::Move($popup,($x*$scale),(38*$scale),$true)
                 Start-Sleep -Milliseconds 250
                 $rec["clicked$x"]=Read-Config
                 Save-View $popup "$theme-after-$x"
-                [UiInput]::Move($popup,$x,38,$true)
+                [UiInput]::Move($popup,($x*$scale),(38*$scale),$true)
                 Start-Sleep -Milliseconds 250
             }
-            [UiInput]::Move($popup,309,38,$true)
+            [UiInput]::Move($popup,(309*$scale),(38*$scale),$true)
             $window=Wait-TestWindow 'LiCalendarNativeSettings'
             Save-View $window "$theme-settings-click"
             Close-View $window
             [CapUx]::Cmd($hw,17,0)
             Start-Sleep -Milliseconds 350
             Confirm-Foreground $popup
-            [UiInput]::Move($popup,339,38,$true)
+            [UiInput]::Move($popup,(339*$scale),(38*$scale),$true)
             $null=Wait-Popup $false
             $rec.hostAfterCollapse=[CapUx]::FindByClass($p.Id,'LiCalendarNativeHost').ToInt64()
             [CapUx]::Cmd($hw,17,0)
             $popup=Wait-Popup $true
             Start-Sleep -Milliseconds 350
             Confirm-Foreground $popup
-            [UiInput]::Move($popup,279,38,$true)
+            [UiInput]::Move($popup,(279*$scale),(38*$scale),$true)
             $null=Wait-Popup $false
             Start-Sleep -Milliseconds 800
             $foreground=[CapUx]::GetForegroundWindow()
@@ -400,6 +403,7 @@ try {
     Invoke-Case 'reduced' $false $false {
         [CapUx]::Cmd($hw,17,0)
         $popup=Wait-Popup $true
+        $scale=[CapUx]::GetDpiForWindow($popup)/96.0
         Start-Sleep -Milliseconds 300
         foreach ($date in '2028-02-29','2026-12-24') {
             Confirm-Foreground $popup
@@ -411,16 +415,16 @@ try {
             Start-Sleep -Milliseconds 300
             foreach ($x in 35,112,139,184) {
                 Confirm-Foreground $popup
-                [UiInput]::Move($popup,$x,94,$false)
+                [UiInput]::Move($popup,($x*$scale),(94*$scale),$false)
                 Start-Sleep -Milliseconds 130
                 if ($x -eq 184) {Save-View $popup "jump-end-$date"}
-                [UiInput]::Move($popup,$x,94,$true)
+                [UiInput]::Move($popup,($x*$scale),(94*$scale),$true)
                 $jump=Wait-TestWindow '#32770'
                 $rec["$date-$x"]=$jump.ToInt64()
                 Close-View $jump
             }
         }
-        [UiInput]::Move($popup,76,42,$false)
+        [UiInput]::Move($popup,(76*$scale),(42*$scale),$false)
         [CapUx]::Cmd($hw,10,20261224)
         $timer=[Diagnostics.Stopwatch]::StartNew()
         $rec.frames=@()
@@ -429,7 +433,7 @@ try {
             $rec.frames+=$timer.ElapsedMilliseconds
             Save-View $popup "reduced-$offset"
         }
-        [UiInput]::Move($popup,274,94,$true)
+        [UiInput]::Move($popup,(274*$scale),(94*$scale),$true)
         Start-Sleep -Milliseconds 350
         Save-View $popup 'clicked-today'
     } {Write-Config @{reduce_motion=$true}}
@@ -486,10 +490,13 @@ Invoke-Case 'esc' $false $false {
                 Start-Sleep -Milliseconds 180
             } else {Send-ComboKey $window '{F4}'}
             $row.open=Read-Combo $window $combo
+            Save-View $window "esc-$method-$id-open"
             $row.preview=Select-Preview $window $combo $row.original["$id"]
+            Save-View $window "esc-$method-$id-preview"
             Send-ComboKey $window '{ESC}'
             $row.closed=Read-Combo $window $combo
             $row.restored=Read-Draft $window
+            Save-View $window "esc-$method-$id-restored"
             $rec.rows+=$row
         }
         Send-ComboKey $window '{ESC}'
@@ -660,6 +667,9 @@ Invoke-Case 'restart' $false $false {
     Save-View $window 'after-restart'
     Close-View $window
 } {Copy-Item -LiteralPath "$outDir/save-denied-config/li-calendar-native/config.json" -Destination "$env:APPDATA/li-calendar-native/config.json" -Force}
+}
+if ($Mode -ne 'clock' -and !$hosted) {return}
+if (!$accountBefore) {throw 'No account rollback record'}
 foreach ($label in 'read-denied','bad-config') {
     $env:APPDATA=Join-Path $outDir "$label-config"
     $path="$env:APPDATA/li-calendar-native/config.json"
@@ -670,7 +680,10 @@ foreach ($label in 'read-denied','bad-config') {
     $lock=$null
     try {
         if ($label -eq 'read-denied') {$lock=[IO.File]::Open($path,'Open','Read','None')}
+        if (Get-CalendarConflict) {throw 'Conflicting instance'}
+        $registration=Get-VerifiedInstall
         $p=Start-Process $exe -PassThru
+        Confirm-TestImage $p
         $message=Wait-TestWindow '#32770'
         $running=$p.MainModule.FileName
         if ($running -ne $exe -or (Get-FileHash $running).Hash -ne $ExpectedHash) {throw 'Wrong PID image'}
@@ -680,13 +693,14 @@ foreach ($label in 'read-denied','bad-config') {
         if (!$p.WaitForExit(5000)) {throw 'Expected safe exit'}
         $after=(Get-FileHash $path).Hash
         $formats=Read-Formats
-        @{before=$before;after=$after;original=$baseline;formats=$formats;exit=$p.ExitCode;pid=$p.Id;sha256=$ExpectedHash} |
+        @{before=$before;after=$after;original=$baseline;formats=$formats;exit=$p.ExitCode;pid=$p.Id;sha256=$ExpectedHash
+          path=$running;install_location=$registration.InstallLocation;display_icon=$registration.DisplayIcon
+          version=$registration.DisplayVersion;session=$testSession;owner_verified=$true;installed_sha256=$sha} |
             ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 "$outDir/$label.json"
         if ($before -ne $after -or !$p.ExitCode -or ($baseline | ConvertTo-Json) -ne ($formats | ConvertTo-Json)) {throw 'Unsafe startup'}
     } finally { if ($lock) {$lock.Dispose()} }
 }
 
-# Only the disposable runner's HKCU. No change to the system time or network.
 $international='HKCU:\Control Panel\International'
 $backup="$env:LOCALAPPDATA/li-calendar-native/clock-original.json"
 $baseline=Read-Formats
@@ -791,6 +805,8 @@ Invoke-Case 'restore-denied' $false $false {
         $acl.AddAccessRule([Security.AccessControl.RegistryAccessRule]::new($sid,'SetValue','Deny'))
         try {
             $key.SetAccessControl($acl)
+            (Read-AccountState).dacl |
+                Set-Content -LiteralPath "$outDir/denied-dacl.txt" -Encoding UTF8
             [CapUx]::Cmd($hw,5,0)
             $message=Wait-TestWindow '#32770'
             Start-Sleep -Milliseconds 300
@@ -800,6 +816,7 @@ Invoke-Case 'restore-denied' $false $false {
         } finally {
             $acl.SetSecurityDescriptorBinaryForm($original,[Security.AccessControl.AccessControlSections]::Access)
             $key.SetAccessControl($acl)
+            if ((Read-AccountState).dacl -cne $accountBefore.dacl) {throw 'Original DACL not restored'}
         }
     } finally { $key.Dispose() }
     Close-View $message

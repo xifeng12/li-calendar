@@ -1,6 +1,7 @@
 # Invoked from verify-release.ps1 only after installed-path, version, hash and process checks.
-if ($Mode -ne 'widget' -or $env:GITHUB_ACTIONS -ne 'true' -or $env:LI_CALENDAR_RUNNER -ne 'github-hosted') {
-    throw 'Desktop input requires a disposable GitHub-hosted Windows runner.'
+if ($Mode -ne 'widget' -or !$registration -or !$outDir -or
+    (!$hosted -and (!$IsolatedWindowsAccount -or $testSid -ne $TestUserSid))) {
+    throw 'Use the guarded verify-release.ps1 entry point.'
 }
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @'
@@ -80,7 +81,7 @@ try {
     Start-Sleep -Milliseconds 650
     # A first tray open without a cached clock rectangle used to cover the widget.
     $takeover=$false
-    if ($env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix') {
+    if ($WideWidget -or ($hosted -and $env:LI_CALENDAR_DESKTOP_DETAILS -eq 'matrix')) {
         Invoke-Case 'widget-right' $false $false {
             [CapUx]::Cmd($hw,17,0)
             $popup=Wait-Popup $true
@@ -121,7 +122,7 @@ try {
             Test-Drag 'header' 60 24 108 60 12
             $width=(Read-WidgetRect $window)[2]-(Read-WidgetRect $window)[0]
             Test-Drag 'edge' ($width-10) 190 104 52 1
-            Test-Drag 'cell' 135 198 -160 -80 10
+            Test-Drag 'cell' (135*$rec.dpi/96) (198*$rec.dpi/96) -160 -80 10
             [CapUx]::Cmd($hw,4,0)
             Start-Sleep -Milliseconds 350
             if ([CapUx]::FindByClass($p.Id,'LiCalendarNativeDesktop').ToInt64()) {throw 'Widget remained visible'}
