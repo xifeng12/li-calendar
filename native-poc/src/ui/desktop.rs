@@ -205,12 +205,13 @@ unsafe extern "system" fn desktop_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
                 }
                 let snap = {
                     let s = ctx.state.lock();
-                    (s.month.clone(), s.config.theme == "dark", s.weather_by_date.clone())
+                    (s.desktop_month.clone(), s.config.theme == "dark", s.weather_by_date.clone())
                 };
                 let (dip_w, dip_h) = ctx.d2d.dip_size(w as f32, h as f32);
                 let view = PaintView {
                     dark: snap.1,
                     interactive: false,
+                    translucent: false,
                     pinned: false,
                     hover: paint::Hover::None,
                     footer_visible: false,

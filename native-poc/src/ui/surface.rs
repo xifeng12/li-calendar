@@ -205,7 +205,7 @@ impl Surface {
                 right,
                 y + d,
                 d,
-                if on { p.accent } else { p.other },
+                if on { p.accent } else { p.track },
             );
             let x = if on { right - d } else { left };
             let gap = self.px(3);

@@ -56,20 +56,8 @@ const DATE_PRESETS: &[&str] = &[
     "M月d日 ddd",
     "M月d日 dddd",
 ];
-const EFFECT_PRESETS: &[&str] = &[
-    "acrylic",
-    "blur",
-    "mica",
-    "mica-dark",
-    "mica-light",
-    "tabbed",
-    "tabbed-dark",
-    "tabbed-light",
-];
-
-const EFFECT_LABELS: &[&str] = &[
-    "磨砂玻璃", "模糊", "云母", "深色云母", "浅色云母", "分层背景", "深色分层", "浅色分层",
-];
+const EFFECT_PRESETS: &[&str] = &["acrylic", "mica"];
+const EFFECT_LABELS: &[&str] = &["磨砂玻璃", "云母"];
 const COMBOS: [i32; 5] = [IDC_EFFECT_KIND, IDC_TIME_FMT, IDC_DATE_FMT, IDC_PROVINCE, IDC_PREFECTURE];
 
 pub struct SettingsWindow {
@@ -443,10 +431,11 @@ unsafe fn populate_controls(hwnd: HWND) -> Result<()> {
             let x = margin + (i % 2) as i32 * (half + gap);
             toggle(id, label, checked, x, y, half)?;
             if id == IDC_WIN_EFFECT {
-                let name = EFFECT_PRESETS.iter().position(|v| *v == cfg.window_effect)
-                    .map(|i| EFFECT_LABELS[i]).unwrap_or(&cfg.window_effect);
-                edit_or_combo(hwnd, hinst, IDC_EFFECT_KIND, name, EFFECT_LABELS,
-                    margin + half + gap, px(y+5), half, surface)?;
+                let h = add(w!("COMBOBOX"), PCWSTR::null(), IDC_EFFECT_KIND,
+                    WS_TABSTOP | WINDOW_STYLE(CBS_DROPDOWNLIST as u32), margin + half + gap, y+5, half, 180)?;
+                surface.combo(h);
+                let name = EFFECT_PRESETS.iter().position(|v| *v == cfg.window_effect).map(|i| EFFECT_LABELS[i]);
+                set_options(hwnd, IDC_EFFECT_KIND, EFFECT_LABELS, name);
             }
             if i % 2 == 1 || i + 1 == rows.len() { y += 44; }
             if id == IDC_PIN {
@@ -710,12 +699,8 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                             cfg.date_format = t;
                         }
                     }
-                    if let Ok(edit) = GetDlgItem(Some(hwnd), IDC_EFFECT_KIND) {
-                        let t = get_edit_text(edit);
-                        if !t.trim().is_empty() {
-                            cfg.window_effect = EFFECT_LABELS.iter().position(|v| *v == t.trim())
-                                .map(|i| EFFECT_PRESETS[i]).unwrap_or(t.trim()).to_owned();
-                        }
+                    if let Some(effect) = region_selection(hwnd, IDC_EFFECT_KIND, EFFECT_PRESETS) {
+                        cfg.window_effect = effect.into();
                     }
                     let current = ctx.state.lock().config.clone();
                     let cfg = merge_changes(&ctx.initial, cfg, current);

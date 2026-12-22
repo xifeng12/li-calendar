@@ -26,7 +26,7 @@ pub struct ForecastBundle {
 
 const CACHE_TTL: StdDuration = StdDuration::from_secs(15 * 60);
 /// Open-Meteo free forecast typically covers about 16 days ahead.
-const FORECAST_HORIZON_DAYS: i64 = 15;
+pub const FORECAST_HORIZON_DAYS: i64 = 15;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum WeatherIcon {

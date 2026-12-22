@@ -38,7 +38,7 @@ pub struct Config {
     pub weather_lon: f64,
     pub reduce_motion: bool,
     pub autostart: bool,
-    /// Windows DWM backdrop: none | blur | acrylic | mica | mica-dark | mica-light | tabbed
+    /// Windows DWM backdrop: acrylic | mica. Older names are folded in by `unify_effect`.
     pub window_effect: String,
     pub window_effect_enabled: bool,
 }
@@ -68,6 +68,31 @@ impl Default for Config {
             window_effect: "acrylic".into(),
             window_effect_enabled: false,
         }
+    }
+}
+
+impl Config {
+    /// The original offered eight effects. "blur" renders exactly like acrylic and
+    /// "tabbed" like mica, while the -dark/-light variants only fought the theme
+    /// and turned the calendar gray.
+    fn unify_effect(&mut self) {
+        if self.window_effect == "none" {
+            self.window_effect_enabled = false;
+        }
+        let mica = self.window_effect.starts_with("mica") || self.window_effect.starts_with("tabbed");
+        self.window_effect = if mica { "mica" } else { "acrylic" }.into();
+    }
+}
+
+#[test]
+fn retired_effects_map_to_the_two_that_remain() {
+    for (old, new, on) in [
+        ("acrylic", "acrylic", true), ("blur", "acrylic", true), ("mica", "mica", true),
+        ("mica-dark", "mica", true), ("tabbed-light", "mica", true), ("none", "acrylic", false),
+    ] {
+        let mut cfg = Config { window_effect: old.into(), window_effect_enabled: true, ..Config::default() };
+        cfg.unify_effect();
+        assert_eq!((cfg.window_effect.as_str(), cfg.window_effect_enabled), (new, on), "{old}");
     }
 }
 
@@ -107,6 +132,8 @@ pub struct SharedState {
     pub selected: NaiveDate,
     processed_date: NaiveDate,
     pub month: MonthModel,
+    /// The desktop calendar has no navigation, so it always shows today.
+    pub desktop_month: MonthModel,
     pub popup: Option<PopupWindow>,
     pub desktop: Option<DesktopWindow>,
     pub settings: Option<SettingsWindow>,
@@ -143,7 +170,10 @@ impl SharedState {
         if self.processed_date == today {
             return false;
         }
+        (self.selected, self.panel_month) =
+            follow_midnight(self.selected, self.panel_month, self.processed_date, today);
         self.processed_date = today;
+        self.desktop_month = today_month(today);
         self.rebuild_month();
         true
     }
@@ -157,12 +187,10 @@ impl SharedState {
         }
     }
 
-    pub fn grid_date_span(&self) -> (NaiveDate, NaiveDate) {
-        if let (Some(first), Some(last)) = (self.month.cells.first(), self.month.cells.last()) {
-            (first.date, last.date)
-        } else {
-            (self.selected, self.selected)
-        }
+    /// The whole forecast, whatever month the popup shows. The desktop calendar
+    /// shares it and must not lose days when someone browses ahead.
+    fn forecast_span(&self) -> (NaiveDate, NaiveDate) {
+        (self.processed_date, self.processed_date + chrono::Duration::days(weather::FORECAST_HORIZON_DAYS))
     }
 }
 
@@ -170,10 +198,11 @@ pub struct App;
 
 impl App {
     pub fn run() -> windows::core::Result<()> {
-        let (preferences, config) = Preferences::load().map_err(|message| {
+        let (preferences, mut config) = Preferences::load().map_err(|message| {
             warn(&message);
             windows::core::Error::new(windows::Win32::Foundation::E_FAIL, message)
         })?;
+        config.unify_effect();
         if let Err(error) = taskbar::recover_on_startup(clock_formats_from(&config)) {
             taskbar::report_restore_failure(&error);
             return Err(error);
@@ -182,14 +211,14 @@ impl App {
             warn(&format!("无法同步开机自启动。请检查启动文件夹权限。\n{e}"));
         }
         let today = Local::now().date_naive();
-        let panel = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap();
-        let month = MonthModel::build(panel.year(), panel.month(), today, today);
+        let month = today_month(today);
         let state = Arc::new(Mutex::new(SharedState {
             preferences,
             config,
-            panel_month: panel,
+            panel_month: month_start(today),
             selected: today,
             processed_date: today,
+            desktop_month: month.clone(),
             month,
             popup: None,
             desktop: None,
@@ -295,9 +324,9 @@ impl App {
                 };
                 {
                     let mut s = state.lock();
+                    s.refresh_date(Local::now().date_naive());
                     s.selected = date;
-                    s.panel_month = date.with_day(1).unwrap();
-                    s.processed_date = Local::now().date_naive();
+                    s.panel_month = month_start(date);
                     s.rebuild_month();
                     Self::maybe_start_dual_anim(&mut s);
                     if matches!(cmd, HostCommand::JumpDate) {
@@ -461,8 +490,9 @@ impl App {
             if old.calendar_pinned != cfg.calendar_pinned {
                 let _ = PopupWindow::apply_pin_style(p, cfg.calendar_pinned);
             }
-            if old.window_effect_enabled != cfg.window_effect_enabled || old.window_effect != cfg.window_effect {
-                PopupWindow::apply_effects_hwnd(p, cfg.window_effect_enabled, &cfg.window_effect);
+            if old.window_effect_enabled != cfg.window_effect_enabled || old.window_effect != cfg.window_effect
+                || old.theme != cfg.theme {
+                PopupWindow::apply_effects_hwnd(p, cfg.window_effect_enabled, &cfg.window_effect, cfg.theme == "dark");
             }
         }
         if weather_changed { Self::refresh_weather_async_on(state, Some(hwnd)); }
@@ -595,7 +625,7 @@ impl App {
                 Self::repaint_all(&s);
             }
             let gen = s.weather_generation;
-            let span = s.grid_date_span();
+            let span = s.forecast_span();
             (
                 gen,
                 s.config.weather_lat,
@@ -715,6 +745,7 @@ impl App {
                     hwnd,
                     s.config.window_effect_enabled,
                     &s.config.window_effect,
+                    s.config.theme == "dark",
                 );
                 Self::maybe_start_dual_anim(&mut s);
             }
@@ -804,6 +835,36 @@ fn warn(text: &str) {
     use windows::Win32::UI::WindowsAndMessaging::*;
     let body = windows::core::HSTRING::from(text);
     unsafe { let _ = MessageBoxW(None, &body, windows::core::w!("松鼠日历"), MB_OK | MB_ICONWARNING); }
+}
+
+fn month_start(d: NaiveDate) -> NaiveDate {
+    d.with_day(1).unwrap()
+}
+
+/// Move along with midnight only while "today" is selected, and leave a browsed month alone.
+fn follow_midnight(selected: NaiveDate, panel: NaiveDate, old: NaiveDate, today: NaiveDate) -> (NaiveDate, NaiveDate) {
+    if selected != old {
+        (selected, panel)
+    } else if panel == month_start(old) {
+        (today, month_start(today))
+    } else {
+        (today, panel)
+    }
+}
+
+#[test]
+fn midnight_moves_today_but_not_what_the_user_picked() {
+    let d = |y, m, day| NaiveDate::from_ymd_opt(y, m, day).unwrap();
+    let (old, today) = (d(2026, 12, 31), d(2027, 1, 1));
+    assert_eq!(follow_midnight(old, d(2026, 12, 1), old, today), (today, d(2027, 1, 1)));
+    // Browsing March with today selected: the header moves, the month stays.
+    assert_eq!(follow_midnight(old, d(2027, 3, 1), old, today), (today, d(2027, 3, 1)));
+    let picked = d(2026, 12, 24);
+    assert_eq!(follow_midnight(picked, d(2026, 12, 1), old, today), (picked, d(2026, 12, 1)));
+}
+
+fn today_month(today: NaiveDate) -> MonthModel {
+    MonthModel::build(today.year(), today.month(), today, today)
 }
 
 fn shift_month(d: NaiveDate, delta: i32) -> NaiveDate {

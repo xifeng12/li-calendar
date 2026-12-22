@@ -21,6 +21,9 @@ static HOOK_THREAD_ID: AtomicU32 = AtomicU32::new(0);
 static HOOK_READY: AtomicBool = AtomicBool::new(false);
 static HOOK_FAILED: AtomicBool = AtomicBool::new(false);
 
+/// The button went down on the clock, so its release belongs to us as well.
+static PRESSED: AtomicBool = AtomicBool::new(false);
+
 static HOOK_JOIN: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
 pub fn start(host: HWND, _state: Arc<Mutex<SharedState>>) -> Result<()> {
@@ -38,6 +41,7 @@ pub fn start(host: HWND, _state: Arc<Mutex<SharedState>>) -> Result<()> {
 
     HOOK_READY.store(false, Ordering::SeqCst);
     HOOK_FAILED.store(false, Ordering::SeqCst);
+    PRESSED.store(false, Ordering::SeqCst);
     HOOK_THREAD_ID.store(0, Ordering::SeqCst);
 
     let handle = thread::spawn(|| unsafe {
@@ -131,20 +135,70 @@ pub fn is_ready() -> bool {
     HOOK_READY.load(Ordering::SeqCst)
 }
 
+/// The cached clock rectangle says nothing about what is on top of it. A full-screen
+/// game or video, or anything over a hidden taskbar, must keep its own clicks.
+unsafe fn taskbar_at(pt: POINT) -> bool {
+    let root = GetAncestor(WindowFromPoint(pt), GA_ROOT);
+    let mut class = [0u16; 32];
+    let n = GetClassNameW(root, &mut class).max(0) as usize;
+    class[..n] == *w!("Shell_TrayWnd").as_wide()
+}
+
+/// (swallow this message, toggle the popup). A drag that merely ends over the clock
+/// started elsewhere, and its owner still needs the release.
+fn clock_click(down: bool, on_clock: bool, pressed: bool) -> (bool, bool) {
+    if down { (on_clock, false) } else { (pressed, pressed && on_clock) }
+}
+
+#[test]
+fn only_a_press_on_the_clock_is_taken() {
+    assert_eq!(clock_click(true, true, false), (true, false));
+    assert_eq!(clock_click(false, true, true), (true, true));
+    assert_eq!(clock_click(false, false, true), (true, false));
+    assert_eq!(clock_click(true, false, false), (false, false));
+    assert_eq!(clock_click(false, true, false), (false, false));
+}
+
+/// Needs a real desktop with a visible taskbar: cargo test -- --ignored taskbar
+#[test]
+#[ignore]
+fn a_window_over_the_taskbar_keeps_its_clicks() -> Result<()> {
+    unsafe {
+        let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(
+            windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        );
+        let mut r = RECT::default();
+        GetWindowRect(FindWindowW(w!("Shell_TrayWnd"), None)?, &mut r)?;
+        let pt = POINT { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+        assert!(taskbar_at(pt));
+        let cover = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("BUTTON"),
+            PCWSTR::null(), WS_POPUP | WS_VISIBLE, pt.x - 8, pt.y - 8, 16, 16, None, None, None, None)?;
+        let _ = SetWindowPos(cover, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        let covered = taskbar_at(pt);
+        DestroyWindow(cover)?;
+        assert!(!covered);
+    }
+    Ok(())
+}
+
 unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if code >= 0 && crate::taskbar::is_enabled() {
         let info = &*(lp.0 as *const MSLLHOOKSTRUCT);
         let msg = wp.0 as u32;
         if msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP {
-            if clock::point_in_clock(info.pt.x, info.pt.y) {
-                if msg == WM_LBUTTONUP {
-                    let hwnd = HWND(HOST_HWND.load(Ordering::SeqCst) as *mut _);
-                    if !hwnd.0.is_null() {
-                        // Toggle: second click on clock hides; eat both down/up to suppress
-                        // the system calendar flyout.
-                        Host::post_command(hwnd, HostCommand::TogglePopup);
-                    }
+            let down = msg == WM_LBUTTONDOWN;
+            let on_clock = clock::point_in_clock(info.pt.x, info.pt.y) && taskbar_at(info.pt);
+            let pressed = PRESSED.swap(down && on_clock, Ordering::SeqCst);
+            let (eat, toggle) = clock_click(down, on_clock, pressed);
+            if toggle {
+                let hwnd = HWND(HOST_HWND.load(Ordering::SeqCst) as *mut _);
+                if !hwnd.0.is_null() {
+                    // Toggle: second click on clock hides; eat both down/up to suppress
+                    // the system calendar flyout.
+                    Host::post_command(hwnd, HostCommand::TogglePopup);
                 }
+            }
+            if eat {
                 return LRESULT(1);
             }
         }

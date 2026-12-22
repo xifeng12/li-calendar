@@ -27,6 +27,10 @@ const BTN: f32 = 28.0;
 const TOOL_BTN: f32 = 26.0;
 const TOOL_STEP: f32 = 30.0;
 const CELL_CIRCLE: f32 = 40.0;
+/// Tint over the DWM backdrop. Worst cases for small captions: dark over a white
+/// window, and light over a black one, which turns light acrylic mid-gray.
+const BACKDROP_TINT_DARK: f32 = 0.75;
+const BACKDROP_TINT_LIGHT: f32 = 0.85;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hover {
@@ -144,6 +148,8 @@ impl ChromeLayout {
 pub struct PaintView<'a> {
     pub dark: bool,
     pub interactive: bool,
+    /// Let the DWM backdrop show through the background.
+    pub translucent: bool,
     pub pinned: bool,
     pub hover: Hover,
     pub footer_visible: bool,
@@ -174,7 +180,19 @@ pub unsafe fn paint_month(
 
     rt.BeginDraw();
     let palette = Palette::new(view.dark);
-    rt.Clear(Some(&palette.bg as *const _));
+    let tint = match (view.translucent, view.dark) {
+        (false, _) => palette.bg.a,
+        (true, true) => BACKDROP_TINT_DARK,
+        (true, false) => BACKDROP_TINT_LIGHT,
+    };
+    let background = D2D1_COLOR_F { a: tint, ..palette.bg };
+    rt.Clear(Some(&background as *const _));
+    // ClearType needs an opaque surface behind the text.
+    rt.SetTextAntialiasMode(if view.translucent {
+        D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE
+    } else {
+        D2D1_TEXT_ANTIALIAS_MODE_DEFAULT
+    });
 
     let brush_text = rt.CreateSolidColorBrush(&palette.text, None)?;
     let brush_muted = rt.CreateSolidColorBrush(&palette.muted, None)?;
@@ -320,7 +338,7 @@ pub unsafe fn paint_month(
                     if view.dark {
                         draw_sun(rt, cx, cy, icon_brush)?;
                     } else {
-                        draw_moon(rt, cx, cy, icon_brush, &palette.bg)?;
+                        draw_moon(rt, &ctx.factory, cx, cy, icon_brush)?;
                     }
                 }
                 Hover::Pin => draw_pin(rt, cx, cy, icon_brush, view.pinned)?,
@@ -594,7 +612,9 @@ pub(super) struct Palette {
     sec: D2D1_COLOR_F,
     pub(super) accent: D2D1_COLOR_F,
     pub(super) on_accent: D2D1_COLOR_F,
-    pub(super) other: D2D1_COLOR_F,
+    other: D2D1_COLOR_F,
+    /// Switch background when off.
+    pub(super) track: D2D1_COLOR_F,
     pub(super) hover: D2D1_COLOR_F,
     pub(super) btn: D2D1_COLOR_F,
     jieqi: D2D1_COLOR_F,
@@ -621,11 +641,12 @@ impl Palette {
                 sec: color(0.80, 0.80, 0.80, 1.0),
                 accent: color(0.376, 0.804, 1.0, 1.0),
                 on_accent: color(0.0, 0.0, 0.0, 1.0),
-                other: color(0.40, 0.40, 0.40, 1.0),
+                other: color(0.56, 0.56, 0.56, 1.0),
+                track: color(0.40, 0.40, 0.40, 1.0),
                 hover: color(1.0, 1.0, 1.0, 0.10),
                 btn: color(1.0, 1.0, 1.0, 0.05),
                 jieqi: color(0.506, 0.780, 0.518, 1.0),
-                lunar: color(0.60, 0.60, 0.60, 1.0),
+                lunar: color(0.72, 0.72, 0.72, 1.0),
                 footer_bg: color(1.0, 1.0, 1.0, 0.05),
                 line: color(1.0, 1.0, 1.0, 0.10),
                 yi: color(0.506, 0.780, 0.518, 1.0),
@@ -645,11 +666,12 @@ impl Palette {
                 sec: color(0.365, 0.365, 0.365, 1.0),
                 accent: color(0.0, 0.404, 0.753, 1.0),
                 on_accent: color(1.0, 1.0, 1.0, 1.0),
-                other: color(0.749, 0.749, 0.749, 1.0),
+                other: color(0.443, 0.443, 0.443, 1.0),
+                track: color(0.749, 0.749, 0.749, 1.0),
                 hover: color(0.0, 0.0, 0.0, 0.05),
                 btn: color(0.0, 0.0, 0.0, 0.03),
                 jieqi: color(0.180, 0.490, 0.196, 1.0),
-                lunar: color(0.439, 0.439, 0.439, 1.0),
+                lunar: color(0.365, 0.365, 0.365, 1.0),
                 footer_bg: color(0.0, 0.0, 0.0, 0.03),
                 line: color(0.0, 0.0, 0.0, 0.06),
                 yi: color(0.118, 0.557, 0.243, 1.0),
@@ -662,6 +684,28 @@ impl Palette {
                 work_fg: color(0.659, 0.0, 0.0, 1.0),
             }
         }
+    }
+}
+
+/// The captions are 10 DIP, so they get no large-text allowance from WCAG AA.
+#[test]
+fn small_captions_stay_readable() {
+    let luminance = |c: &D2D1_COLOR_F| {
+        let f = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+        0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+    };
+    let contrast = |a: &D2D1_COLOR_F, b: &D2D1_COLOR_F| {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    };
+    // Acrylic as captured on Windows 11 24H2: dark over white, light over black.
+    for (dark, tint, acrylic) in [(true, BACKDROP_TINT_DARK, 0.60), (false, BACKDROP_TINT_LIGHT, 0.53)] {
+        let p = Palette::new(dark);
+        assert!(contrast(&p.lunar, &p.bg) >= 4.5 && contrast(&p.other, &p.bg) >= 4.5, "opaque dark={dark}");
+        let mix = |v: f32| v * tint + acrylic * (1.0 - tint);
+        let glass = color(mix(p.bg.r), mix(p.bg.g), mix(p.bg.b), 1.0);
+        assert!(contrast(&p.lunar, &glass) >= 4.5, "lunar on glass dark={dark}");
+        assert!(contrast(&p.other, &glass) >= 3.0, "other month on glass dark={dark}");
     }
 }
 
@@ -1322,16 +1366,32 @@ unsafe fn fill_circle(
     rt.FillEllipse(&el, brush);
 }
 
+/// A real crescent: painting the cut-out in the background color would leave a
+/// visible disc on a translucent window. Radius 6 minus radius 5 at (+3, -1.5).
 unsafe fn draw_moon(
     rt: &ID2D1HwndRenderTarget,
+    factory: &ID2D1Factory,
     cx: f32,
     cy: f32,
     brush: &ID2D1SolidColorBrush,
-    cut: &D2D1_COLOR_F,
 ) -> Result<()> {
-    fill_circle(rt, cx, cy, 6.0, brush);
-    let cut_brush = rt.CreateSolidColorBrush(cut, None)?;
-    fill_circle(rt, cx + 3.0, cy - 1.5, 5.0, &cut_brush);
+    let lower = Vector2 { X: cx + 5.203, Y: cy + 2.989 };
+    let upper = Vector2 { X: cx + 0.731, Y: cy - 5.955 };
+    let arc = |point, r, sweep, span| D2D1_ARC_SEGMENT {
+        point,
+        size: D2D_SIZE_F { width: r, height: r },
+        rotationAngle: 0.0,
+        sweepDirection: sweep,
+        arcSize: span,
+    };
+    let path = factory.CreatePathGeometry()?;
+    let sink = path.Open()?;
+    sink.BeginFigure(lower, D2D1_FIGURE_BEGIN_FILLED);
+    sink.AddArc(&arc(upper, 6.0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_LARGE));
+    sink.AddArc(&arc(lower, 5.0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+    sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+    sink.Close()?;
+    rt.FillGeometry(&path, brush, None);
     Ok(())
 }
 

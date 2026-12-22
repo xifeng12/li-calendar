@@ -11,7 +11,7 @@ use std::sync::Arc;
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateSolidBrush, EndPaint, InvalidateRect, UpdateWindow, PAINTSTRUCT,
+    BeginPaint, EndPaint, InvalidateRect, UpdateWindow, PAINTSTRUCT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetTickCount64;
@@ -33,7 +33,6 @@ impl PopupWindow {
     pub fn create(parent: HWND, state: Arc<Mutex<SharedState>>, pinned: bool) -> Result<Self> {
         unsafe {
             let hinst = GetModuleHandleW(None)?;
-            let bg = CreateSolidBrush(windows::Win32::Foundation::COLORREF(0x00F9F9FA));
             let wc = WNDCLASSW {
                 hIcon: crate::ui::app_icon()?,
                 style: CS_HREDRAW | CS_VREDRAW | CS_DROPSHADOW,
@@ -41,7 +40,8 @@ impl PopupWindow {
                 hInstance: hinst.into(),
                 lpszClassName: CLASS,
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
-                hbrBackground: bg,
+                // No class brush: Direct2D covers the client area, and a light GDI erase
+                // would flash in the dark theme and show through a translucent backdrop.
                 ..Default::default()
             };
             let _ = RegisterClassW(&wc);
@@ -78,6 +78,7 @@ impl PopupWindow {
                 anim_timer_on: false,
                 hover: Hover::None,
                 tracking_mouse: false,
+                translucent: false,
             });
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(ctx) as isize);
             Ok(Self { hwnd })
@@ -142,8 +143,18 @@ impl PopupWindow {
         }
     }
 
-    pub fn apply_effects_hwnd(hwnd: HWND, enabled: bool, effect: &str) {
-        let _ = effect::apply_window_effect(hwnd, enabled, effect);
+    pub fn apply_effects_hwnd(hwnd: HWND, enabled: bool, effect: &str, dark: bool) {
+        let translucent = effect::apply_window_effect(hwnd, enabled, effect, dark);
+        unsafe {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
+            if let Some(ctx) = ptr.as_mut() {
+                ctx.translucent = translucent;
+            }
+            if translucent {
+                SendMessageW(hwnd, WM_NCACTIVATE, Some(WPARAM(1)), Some(LPARAM(0)));
+            }
+            let _ = InvalidateRect(Some(hwnd), None, false);
+        }
     }
 
     pub fn position_hwnd_above_anchor(hwnd: HWND, ax: i32, ay: i32, aw: i32, ah: i32, pinned: bool) {
@@ -248,6 +259,8 @@ struct PopupCtx {
     anim_timer_on: bool,
     hover: Hover,
     tracking_mouse: bool,
+    /// DWM draws a backdrop behind this window.
+    translucent: bool,
 }
 
 unsafe fn apply_rounded_corners(hwnd: HWND) {
@@ -460,6 +473,7 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                 let view = PaintView {
                     dark: snap.1,
                     interactive: true,
+                    translucent: ctx.translucent,
                     pinned: snap.9,
                     hover: ctx.hover,
                     footer_visible: snap.2,
@@ -552,6 +566,10 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             }
             LRESULT(0)
         }
+        // DWM swaps the live backdrop for a flat color on inactive windows, and a clock
+        // click often shows this popup without activating it.
+        WM_NCACTIVATE if (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PopupCtx)
+            .as_ref().is_some_and(|ctx| ctx.translucent) => DefWindowProcW(hwnd, msg, WPARAM(1), lp),
         WM_ACTIVATE => {
             if loword(wp.0 as isize) as u32 == WA_INACTIVE as u32 {
                 let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
