@@ -7,8 +7,8 @@ $ErrorActionPreference="Stop"
 $exe=(Get-Item -LiteralPath $InstalledExe).FullName
 $sha=(Get-FileHash -LiteralPath $exe).Hash
 if ($sha -ne $ExpectedHash) {throw "Unexpected installed EXE hash: $sha"}
-if ($Mode -in 'interaction','dpi' -and $sha -ne '50ae4f83206c0606e5a11bc7dd2776ef0cdc929f49385c345aaad04b9a8d03ce') {
-  throw 'Expected the second-round frozen installation.'
+if ($Mode -in 'interaction','dpi' -and $sha -ne '1ad5f9d9326d2a79c74ade8e053fefb23e8ff331ff4e83f9a70494152657503f') {
+  throw 'Expected the third-round frozen installation.'
 }
 if ($Mode -eq 'ops' -and !$IsolatedWindowsAccount) {throw 'Clock writes require an isolated Windows account.'}
 if ($Mode -eq 'dpi' -and (!$IsolatedWindowsAccount -or
