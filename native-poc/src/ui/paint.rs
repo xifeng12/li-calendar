@@ -27,6 +27,8 @@ const BTN: f32 = 28.0;
 const TOOL_BTN: f32 = 26.0;
 const TOOL_STEP: f32 = 30.0;
 const CELL_CIRCLE: f32 = 40.0;
+const MARK_SIZE: f32 = 9.0;
+const MARK_INSET: f32 = MARK_SIZE * 0.5 + 2.0;
 /// Tint over the DWM backdrop. Worst cases for small captions: dark over a white
 /// window, and light over a black one, which turns light acrylic mid-gray.
 const BACKDROP_TINT_DARK: f32 = 0.75;
@@ -435,20 +437,24 @@ pub unsafe fn paint_month(
         let mut radius = (CELL_CIRCLE * 0.5).min(layout.cell_w * 0.5 - 1.0).min(layout.cell_h * 0.5 - 1.0);
         // Keep the original text measure even when the compact desktop ring shrinks.
         let text_radius = radius;
+        let dual = cell.events.len() > 1;
         if let Some(icon) = weather {
             // Reserve the slot corner, leaving room at right for the badge and below for marks.
-            let dual = cell.events.len() > 1;
             let size = 16.0_f32.min(layout.cell_h / 3.0);
             let inset = size * 0.5;
             cx += 3.0;
-            cy += if dual { 2.0 } else { 4.0 };
-            let bottom_gap = if dual { 5.5 } else { 1.0 };
+            if !dual {
+                cy += 4.0;
+            }
             radius = radius.min(slot_x + layout.cell_w - cx - 2.0)
-                .min(slot_y + layout.cell_h - cy - bottom_gap)
+                .min(slot_y + layout.cell_h - cy - 1.0)
                 .min((cx - slot_x - inset).hypot(cy - slot_y - inset) - inset - 1.5);
             draw_weather_icon(rt, *icon, slot_x + inset, slot_y + inset, size, view.dark)?;
         }
 
+        if dual {
+            radius = radius.min(dual_ring_limit(layout.cell_w, layout.cell_h, cx - slot_x));
+        }
         let hovered = view.hover == Hover::Cell(idx);
         if cell.is_today {
             fill_circle(rt, cx, cy, radius, &brush_accent);
@@ -485,7 +491,6 @@ pub unsafe fn paint_month(
         )?;
 
         let cap_text = cell_caption(cell, view, model);
-        let dual = cell.events.len() > 1;
         if !cap_text.is_empty() {
             let fade = caption_fade_alpha(cell, view);
             let cap_brush = if cell.is_today {
@@ -553,8 +558,9 @@ pub unsafe fn paint_month(
                 rt,
                 cell,
                 view,
-                cx,
-                cy + radius + 1.0,
+                slot_x,
+                slot_y + layout.cell_h - MARK_INSET,
+                layout.cell_w,
                 &palette,
             )?;
         }
@@ -963,12 +969,39 @@ fn dual_anim_t(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> Option<f32
     )
 }
 
+// The weather icon shifts the ring right, but the marks stay in the two lower corners.
+fn dual_ring_limit(width: f32, height: f32, center_x: f32) -> f32 {
+    let dx = center_x.min(width - center_x) - MARK_INSET;
+    // Allow for the strokes on both the ring and the mark, plus a visible gap.
+    dx.hypot(height * 0.5 - MARK_INSET) - MARK_SIZE * 0.5 - 2.5
+}
+
+#[test]
+fn dual_marks_clear_ring_and_stay_inside_cell() {
+    for (height, footer, interactive) in [(680., true, true), (680., false, true), (400., false, false)] {
+        let layout = ChromeLayout::compute(368., height, footer, interactive);
+        let (w, h) = (layout.cell_w, layout.cell_h);
+        for shift in [0., 3.] {
+            let cx = w * 0.5 + shift;
+            let radius = dual_ring_limit(w, h, cx).min(CELL_CIRCLE * 0.5);
+            assert!(radius >= 14.);
+            for x in [MARK_INSET, w - MARK_INSET] {
+                let y = h - MARK_INSET;
+                let extent = MARK_SIZE * 0.5 + 0.75;
+                assert!(x - extent >= 1. && x + extent <= w - 1. && y + extent <= h - 1.);
+                assert!((x - cx).hypot(y - h * 0.5) >= radius + 0.7 + extent + 1.);
+            }
+        }
+    }
+}
+
 unsafe fn paint_dual_event_marks(
     rt: &ID2D1HwndRenderTarget,
     cell: &crate::calendar::Cell,
     view: &PaintView<'_>,
-    cx: f32,
+    left: f32,
     cy: f32,
+    width: f32,
     palette: &Palette,
 ) -> Result<()> {
     let kinds = dual_mark_kinds(&cell.events);
@@ -976,8 +1009,6 @@ unsafe fn paint_dual_event_marks(
         return Ok(());
     }
     let t = dual_anim_t(cell, view);
-    let gap = 16.0;
-    let start_x = cx - gap * 0.5 * (kinds.len().saturating_sub(1) as f32);
     for (i, kind) in kinds.iter().enumerate() {
         let alpha = match t {
             Some(t) => {
@@ -995,7 +1026,8 @@ unsafe fn paint_dual_event_marks(
         // The marks sit below the circle, on the calendar background.
         let (r, g, b) = kind_rgb(*kind, view.dark, palette);
         let brush = rt.CreateSolidColorBrush(&color(r, g, b, alpha), None)?;
-        draw_event_kind_icon(rt, *kind, start_x + i as f32 * gap, cy, 9.0, &brush)?;
+        let x = if i == 0 { MARK_INSET } else { width - MARK_INSET };
+        draw_event_kind_icon(rt, *kind, left + x, cy, MARK_SIZE, &brush)?;
     }
     Ok(())
 }
