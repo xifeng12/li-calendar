@@ -1,9 +1,12 @@
-# Run on the isolated desktop at each login boundary. No registration, process or HKCU writes.
-param([Parameter(Mandatory)][ValidateSet('before','old','upgraded','login-on','shell-rebuilt','login-off','start-menu','uninstalled')][string]$Phase)
+# Read-only snapshot at a login boundary. Keep the historical default for existing callers.
+param(
+    [Parameter(Mandatory)][ValidateSet('before','old','upgraded','login-on','shell-rebuilt','login-off','start-menu','uninstalled')][string]$Phase,
+    [ValidateSet('round-3','round-7')][string]$CandidateRound = 'round-3'
+)
 $ErrorActionPreference='Stop'
 $session=(Get-Process -Id $PID).SessionId
 $exe=Join-Path $env:LOCALAPPDATA 'Programs\LiCalendarNative\li-calendar-native.exe'
-$candidate=Get-Content -LiteralPath ([IO.Path]::GetFullPath("$PSScriptRoot\..\v0.1.1\round-3\candidate.json")) -Raw | ConvertFrom-Json
+$candidate=Get-Content -LiteralPath ([IO.Path]::GetFullPath("$PSScriptRoot\..\v0.1.1\$CandidateRound\candidate.json")) -Raw | ConvertFrom-Json
 $expected=$candidate.application_sha256
 $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $link=Join-Path ([Environment]::GetFolderPath('Startup','DoNotVerify')) 'LiCalendarNative.lnk'

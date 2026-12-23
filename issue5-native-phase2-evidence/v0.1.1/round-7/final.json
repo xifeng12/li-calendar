@@ -1,0 +1,39 @@
+{
+  "phase": "start-menu",
+  "observed": "2026-12-23T09:55:34.6920346+08:00",
+  "session": 1,
+  "explorer": [
+    {
+      "pid": 13140,
+      "start": "2026-12-21T08:43:11.3651873+08:00"
+    }
+  ],
+  "version": "0.1.1",
+  "installedHash": "C125B428810EAD5FC80D389620768CFA3B64EEA4045B7059ACB46227FA066A06",
+  "registered": true,
+  "install_location": "%LOCALAPPDATA%\\Programs\\LiCalendarNative",
+  "display_icon": "%LOCALAPPDATA%\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "legacyRun": null,
+  "startup": {
+    "target": "%LOCALAPPDATA%\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "arguments": "--autostart",
+    "expected": true
+  },
+  "processes": [
+    {
+      "pid": 40336,
+      "start": "2026-12-23T09:52:27.4163133+08:00",
+      "path": "%LOCALAPPDATA%\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+      "hash": "C125B428810EAD5FC80D389620768CFA3B64EEA4045B7059ACB46227FA066A06",
+      "owner_verified": true,
+      "session": 1,
+      "expected": true,
+      "events": [
+        "2026-12-23 09:52:27.432119500 +08:00 pid=40336 manual",
+        "2026-12-23 09:52:27.603907700 +08:00 pid=40336 09:52:27.512 tray_ready",
+        "2026-12-23 09:52:27.606817500 +08:00 pid=40336 09:52:27.602 taskbar_clock_enabled"
+      ]
+    }
+  ],
+  "pendingRecovery": false
+}

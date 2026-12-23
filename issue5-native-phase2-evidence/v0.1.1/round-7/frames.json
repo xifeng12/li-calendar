@@ -1,0 +1,112 @@
+[
+  {
+    "case": "light",
+    "pid": 23992,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 310,
+    "file": "light-310.png",
+    "dpi": 144,
+    "weather": true,
+    "reduced": false
+  },
+  {
+    "case": "light",
+    "pid": 23992,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 1572,
+    "file": "light-1572.png",
+    "dpi": 144,
+    "weather": true,
+    "reduced": false
+  },
+  {
+    "case": "light",
+    "pid": 23992,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 2302,
+    "file": "light-2302.png",
+    "dpi": 144,
+    "weather": true,
+    "reduced": false
+  },
+  {
+    "case": "light",
+    "pid": 23992,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 3413,
+    "file": "light-3413.png",
+    "dpi": 144,
+    "weather": true,
+    "reduced": false
+  },
+  {
+    "case": "dark",
+    "pid": 6476,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 310,
+    "file": "dark-310.png",
+    "dpi": 144,
+    "weather": true,
+    "reduced": false
+  },
+  {
+    "case": "dark",
+    "pid": 6476,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 1562,
+    "file": "dark-1562.png",
+    "dpi": 144,
+    "weather": true,
+    "reduced": false
+  },
+  {
+    "case": "dark",
+    "pid": 6476,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 2310,
+    "file": "dark-2310.png",
+    "dpi": 144,
+    "weather": true,
+    "reduced": false
+  },
+  {
+    "case": "dark",
+    "pid": 6476,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 3404,
+    "file": "dark-3404.png",
+    "dpi": 144,
+    "weather": true,
+    "reduced": false
+  },
+  {
+    "case": "reduced",
+    "pid": 41676,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 321,
+    "file": "reduced-321.png",
+    "dpi": 144,
+    "weather": false,
+    "reduced": true
+  },
+  {
+    "case": "reduced",
+    "pid": 41676,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 2313,
+    "file": "reduced-2313.png",
+    "dpi": 144,
+    "weather": false,
+    "reduced": true
+  },
+  {
+    "case": "desktop",
+    "pid": 34360,
+    "sha256": "c125b428810ead5fc80d389620768cfa3b64eea4045b7059acb46227fa066a06",
+    "ms": 2305,
+    "file": "desktop-2305.png",
+    "dpi": 144,
+    "weather": true,
+    "reduced": false
+  }
+]
