@@ -11,7 +11,7 @@ use std::sync::Arc;
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateSolidBrush, EndPaint, InvalidateRect, UpdateWindow, PAINTSTRUCT,
+    BeginPaint, EndPaint, InvalidateRect, UpdateWindow, PAINTSTRUCT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetTickCount64;
@@ -33,7 +33,6 @@ impl PopupWindow {
     pub fn create(parent: HWND, state: Arc<Mutex<SharedState>>, pinned: bool) -> Result<Self> {
         unsafe {
             let hinst = GetModuleHandleW(None)?;
-            let bg = CreateSolidBrush(windows::Win32::Foundation::COLORREF(0x00F9F9FA));
             let wc = WNDCLASSW {
                 hIcon: crate::ui::app_icon()?,
                 style: CS_HREDRAW | CS_VREDRAW | CS_DROPSHADOW,
@@ -41,7 +40,8 @@ impl PopupWindow {
                 hInstance: hinst.into(),
                 lpszClassName: CLASS,
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
-                hbrBackground: bg,
+                // No class brush: Direct2D covers the client area, and a light GDI erase
+                // would flash in the dark theme and show through a translucent backdrop.
                 ..Default::default()
             };
             let _ = RegisterClassW(&wc);
@@ -78,6 +78,7 @@ impl PopupWindow {
                 anim_timer_on: false,
                 hover: Hover::None,
                 tracking_mouse: false,
+                translucent: false,
             });
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(ctx) as isize);
             Ok(Self { hwnd })
@@ -142,8 +143,18 @@ impl PopupWindow {
         }
     }
 
-    pub fn apply_effects_hwnd(hwnd: HWND, enabled: bool, effect: &str) {
-        let _ = effect::apply_window_effect(hwnd, enabled, effect);
+    pub fn apply_effects_hwnd(hwnd: HWND, enabled: bool, effect: &str, dark: bool) {
+        let translucent = effect::apply_window_effect(hwnd, enabled, effect, dark);
+        unsafe {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
+            if let Some(ctx) = ptr.as_mut() {
+                ctx.translucent = translucent;
+            }
+            if translucent {
+                SendMessageW(hwnd, WM_NCACTIVATE, Some(WPARAM(1)), Some(LPARAM(0)));
+            }
+            let _ = InvalidateRect(Some(hwnd), None, false);
+        }
     }
 
     pub fn position_hwnd_above_anchor(hwnd: HWND, ax: i32, ay: i32, aw: i32, ah: i32, pinned: bool) {
@@ -178,6 +189,23 @@ impl PopupWindow {
         }
     }
 
+    /// A pinned tray popup can otherwise cover the freshly enabled widget
+    /// before clock takeover has supplied a taskbar anchor.
+    pub fn avoid_desktop(hwnd: HWND, desktop: HWND) {
+        unsafe {
+            let Some(work) = dpi::work_area_for_hwnd(hwnd) else { return };
+            let mut popup = RECT::default();
+            let mut widget = RECT::default();
+            if GetWindowRect(hwnd, &mut popup).is_err() || GetWindowRect(desktop, &mut widget).is_err() {
+                return;
+            }
+            if let Some(x) = beside_widget(work, popup, widget) {
+                let _ = SetWindowPos(hwnd, None, x, popup.top, 0, 0,
+                    SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE);
+            }
+        }
+    }
+
     pub fn invalidate(&self) {
         unsafe {
             let _ = InvalidateRect(Some(self.hwnd), None, false);
@@ -197,6 +225,33 @@ impl PopupWindow {
     }
 }
 
+fn beside_widget(work: RECT, popup: RECT, widget: RECT) -> Option<i32> {
+    if popup.right <= widget.left || popup.left >= widget.right ||
+        popup.bottom <= widget.top || popup.top >= widget.bottom {
+        return None;
+    }
+    let right = work.right - (popup.right - popup.left);
+    if right >= widget.right {
+        Some(right)
+    } else if work.left + (popup.right - popup.left) <= widget.left {
+        Some(work.left)
+    } else {
+        None
+    }
+}
+
+#[test]
+fn tray_popup_leaves_the_desktop_widget_accessible() {
+    let work = RECT { left: 0, top: 0, right: 1024, bottom: 728 };
+    let popup = RECT { right: 370, bottom: 682, ..work };
+    let widget = RECT { left: 80, top: 80, right: 450, bottom: 482 };
+    assert_eq!(beside_widget(work, popup, widget), Some(654));
+    let right = RECT { left: 654, right: 1024, ..popup };
+    assert_eq!(beside_widget(work, right, widget), None);
+    assert_eq!(beside_widget(work, right, right), Some(0));
+    assert_eq!(beside_widget(RECT { right: 720, ..work }, popup, widget), None);
+}
+
 struct PopupCtx {
     state: Arc<Mutex<SharedState>>,
     d2d: D2dCtx,
@@ -204,6 +259,8 @@ struct PopupCtx {
     anim_timer_on: bool,
     hover: Hover,
     tracking_mouse: bool,
+    /// DWM draws a backdrop behind this window.
+    translucent: bool,
 }
 
 unsafe fn apply_rounded_corners(hwnd: HWND) {
@@ -228,22 +285,55 @@ fn should_animate(state: &SharedState) -> bool {
     state.dual_anim.active && !state.dual_anim.finished(now)
 }
 
+// Keep the six rows, footer and hit targets on the same logical canvas.
+fn fitted_size(dpi: u32, work: Option<RECT>) -> (i32, i32) {
+    let mut scale = dpi as f64 / 96.;
+    if let Some(r) = work {
+        scale = scale.min((r.bottom - r.top) as f64 / POPUP_LOGICAL_H as f64)
+            .min((r.right - r.left) as f64 / POPUP_LOGICAL_W as f64);
+    }
+    ((POPUP_LOGICAL_W as f64 * scale).round() as i32,
+     (POPUP_LOGICAL_H as f64 * scale).round() as i32)
+}
+
+unsafe fn pointer(hwnd: HWND, lp: LPARAM) -> (f32, f32) {
+    let mut r = RECT::default();
+    let _ = GetClientRect(hwnd, &mut r);
+    (loword(lp.0) as f32 * POPUP_LOGICAL_W as f32 / r.right.max(1) as f32,
+     hiword(lp.0) as f32 * POPUP_LOGICAL_H as f32 / r.bottom.max(1) as f32)
+}
+
+#[test]
+fn high_dpi_fits_short_and_tall_work_areas() {
+    for height in [728, 1000, 1040, 1400] {
+        let (w,h) = fitted_size(144, Some(RECT { left: 0, top: 0, right: 1920, bottom: height }));
+        assert_eq!(h, height.min(1020));
+        assert!((w as f32 - 368. * h as f32 / 680.).abs() <= 0.5);
+    }
+}
+
 unsafe fn apply_dpi_size(hwnd: HWND) {
     // Logical sizes are *client* DIPs; convert to outer window pixels including border.
     let dpi = dpi::hwnd_dpi(hwnd);
-    let client_w = dpi::dip_to_px(POPUP_LOGICAL_W as f32, dpi);
-    let client_h = dpi::dip_to_px(POPUP_LOGICAL_H as f32, dpi);
     let mut rc = RECT {
         left: 0,
         top: 0,
-        right: client_w,
-        bottom: client_h,
+        right: 0,
+        bottom: 0,
     };
     let style = WINDOW_STYLE(GetWindowLongW(hwnd, GWL_STYLE) as u32);
     let ex = WINDOW_EX_STYLE(GetWindowLongW(hwnd, GWL_EXSTYLE) as u32);
     let _ = AdjustWindowRectEx(&mut rc, style, false, ex);
-    let outer_w = rc.right - rc.left;
-    let outer_h = rc.bottom - rc.top;
+    let frame_w = rc.right - rc.left;
+    let frame_h = rc.bottom - rc.top;
+    let work = dpi::work_area_for_hwnd(hwnd).map(|mut r| {
+        r.right -= frame_w;
+        r.bottom -= frame_h;
+        r
+    });
+    let (client_w, client_h) = fitted_size(dpi, work);
+    let outer_w = client_w + frame_w;
+    let outer_h = client_h + frame_h;
     let mut wr = RECT::default();
     let _ = GetWindowRect(hwnd, &mut wr);
     let _ = SetWindowPos(
@@ -290,6 +380,24 @@ unsafe fn stop_anim_timer(hwnd: HWND) {
 
 unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
+        WM_CLOSE => {
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
+            if let Some(ctx) = ptr.as_ref() {
+                Host::post_command(ctx.host, HostCommand::HidePopup);
+            }
+            LRESULT(0)
+        }
+        WM_NCDESTROY => {
+            let ptr = SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) as *mut PopupCtx;
+            if !ptr.is_null() {
+                let ctx = Box::from_raw(ptr);
+                let mut state = ctx.state.lock();
+                if state.popup.as_ref().is_some_and(|p| p.hwnd() == hwnd) {
+                    state.popup = None;
+                }
+            }
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
         WM_DPICHANGED => {
             apply_dpi_size(hwnd);
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
@@ -352,13 +460,20 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                         s.config.calendar_pinned,
                         s.selected,
                         s.weather_temps.clone(),
+                        if !s.config.weather_enabled { "" } else if !s.weather_status.is_empty() {
+                            s.weather_status
+                        } else if !s.weather_by_date.contains_key(&s.selected) { "所选日期暂无预报" } else { "" },
                     )
                 };
-                let (dip_w, dip_h) = ctx.d2d.dip_size(pw as f32, ph as f32);
+                let (dip_w, dip_h) = (POPUP_LOGICAL_W as f32, POPUP_LOGICAL_H as f32);
+                if let Some(rt) = &ctx.d2d.render {
+                    rt.SetDpi(96. * pw as f32 / dip_w, 96. * ph as f32 / dip_h);
+                }
                 let selected_temp = snap.11.get(&snap.10).copied();
                 let view = PaintView {
                     dark: snap.1,
                     interactive: true,
+                    translucent: ctx.translucent,
                     pinned: snap.9,
                     hover: ctx.hover,
                     footer_visible: snap.2,
@@ -369,6 +484,7 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
                     now_ms: GetTickCount64(),
                     dual_anim: snap.8,
                     weather: Some(&snap.7),
+                    weather_status: snap.12,
                     selected_temp,
                 };
                 if let Err(e) = paint::paint_month(&ctx.d2d, &snap.0, dip_w, dip_h, &view) {
@@ -413,20 +529,23 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             }
             LRESULT(0)
         }
+        WM_KEYDOWN if wp.0 == b'G' as usize && (lp.0 & (1 << 30)) == 0
+            && windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState(0x11) < 0 => {
+            if let Ok(host) = GetParent(hwnd) {
+                Host::post_command(host, HostCommand::JumpDate);
+            }
+            LRESULT(0)
+        }
         WM_LBUTTONUP => {
-            let dpi = dpi::hwnd_dpi(hwnd);
-            let x = dpi::px_to_dip(loword(lp.0) as f32, dpi);
-            let y = dpi::px_to_dip(hiword(lp.0) as f32, dpi);
-            let mut rc = RECT::default();
-            let _ = GetClientRect(hwnd, &mut rc);
-            let dip_w = dpi::px_to_dip((rc.right - rc.left).max(1) as f32, dpi);
-            let dip_h = dpi::px_to_dip((rc.bottom - rc.top).max(1) as f32, dpi);
+            let (x, y) = pointer(hwnd, lp);
+            let (dip_w, dip_h) = (POPUP_LOGICAL_W as f32, POPUP_LOGICAL_H as f32);
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
             if !ptr.is_null() {
                 let ctx = &*ptr;
                 let host = ctx.host;
                 let footer_visible = ctx.state.lock().config.footer_visible;
                 match paint::hit_test(x, y, dip_w, dip_h, footer_visible, true) {
+                    Hit::JumpDate => Host::post_command(host, HostCommand::JumpDate),
                     Hit::Today => Host::post_command(host, HostCommand::GoToday),
                     Hit::Prev => Host::post_command(host, HostCommand::PrevMonth),
                     Hit::Next => Host::post_command(host, HostCommand::NextMonth),
@@ -447,12 +566,16 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             }
             LRESULT(0)
         }
+        // DWM swaps the live backdrop for a flat color on inactive windows, and a clock
+        // click often shows this popup without activating it.
+        WM_NCACTIVATE if (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const PopupCtx)
+            .as_ref().is_some_and(|ctx| ctx.translucent) => DefWindowProcW(hwnd, msg, WPARAM(1), lp),
         WM_ACTIVATE => {
             if loword(wp.0 as isize) as u32 == WA_INACTIVE as u32 {
                 let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut PopupCtx;
                 if !ptr.is_null() {
                     let pinned = (*ptr).state.lock().config.calendar_pinned;
-                    if !pinned {
+                    if !pinned && windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled(hwnd).as_bool() {
                         Host::post_command((*ptr).host, HostCommand::HidePopup);
                     }
                 }
@@ -464,13 +587,8 @@ unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
 }
 
 unsafe fn hover_at(hwnd: HWND, ctx: &PopupCtx, lp: LPARAM) -> Hover {
-    let dpi = dpi::hwnd_dpi(hwnd);
-    let x = dpi::px_to_dip(loword(lp.0) as f32, dpi);
-    let y = dpi::px_to_dip(hiword(lp.0) as f32, dpi);
-    let mut rc = RECT::default();
-    let _ = GetClientRect(hwnd, &mut rc);
-    let dip_w = dpi::px_to_dip((rc.right - rc.left).max(1) as f32, dpi);
-    let dip_h = dpi::px_to_dip((rc.bottom - rc.top).max(1) as f32, dpi);
+    let (x, y) = pointer(hwnd, lp);
+    let (dip_w, dip_h) = (POPUP_LOGICAL_W as f32, POPUP_LOGICAL_H as f32);
     let footer_visible = ctx.state.lock().config.footer_visible;
     paint::hover_from_hit(paint::hit_test(x, y, dip_w, dip_h, footer_visible, true))
 }

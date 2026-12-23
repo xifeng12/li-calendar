@@ -4,7 +4,7 @@ use super::{Host, HostCommand, HOST_CLASS};
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NOTIFYICONDATAW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE,
+    Shell_NotifyIconW, NOTIFYICONDATAW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_MODIFY,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -34,7 +34,7 @@ pub unsafe fn add_tray_icon(hwnd: HWND) -> Result<()> {
     let len = tip_wide.len().min(data.szTip.len());
     data.szTip[..len].copy_from_slice(&tip_wide[..len]);
     let ok = Shell_NotifyIconW(NIM_ADD, &data).as_bool();
-    if !ok {
+    if !ok && !Shell_NotifyIconW(NIM_MODIFY, &data).as_bool() {
         return Err(Error::from_thread());
     }
     Ok(())
@@ -55,7 +55,7 @@ pub unsafe fn on_tray_message(hwnd: HWND, _wp: WPARAM, lp: LPARAM) {
 
 pub unsafe fn on_menu_command(hwnd: HWND, id: u32) {
     match id {
-        ID_OPEN => Host::post_command(hwnd, HostCommand::TogglePopup),
+        ID_OPEN => Host::post_command(hwnd, HostCommand::ActivatePopup),
         ID_DESKTOP => Host::post_command(hwnd, HostCommand::ToggleDesktop),
         ID_TASKBAR => Host::post_command(hwnd, HostCommand::ToggleTaskbar),
         ID_SETTINGS => Host::post_command(hwnd, HostCommand::OpenSettings),

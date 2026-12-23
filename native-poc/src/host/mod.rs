@@ -20,6 +20,9 @@ pub const WM_APP_COMMAND: u32 = WM_APP + 40;
 pub const WM_APP_TICK: u32 = WM_APP + 41;
 pub const WM_APP_WEATHER: u32 = WM_APP + 42;
 pub const TIMER_TICK: usize = 1;
+const TIMER_TRAY_RETRY: usize = 2;
+static TASKBAR_CREATED: once_cell::sync::Lazy<u32> =
+    once_cell::sync::Lazy::new(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) });
 
 #[derive(Debug, Clone, Copy)]
 pub enum HostCommand {
@@ -32,11 +35,11 @@ pub enum HostCommand {
     NextMonth,
     SelectDay(chrono::NaiveDate),
     Exit,
-    Tick,
+    Tick(Option<chrono::NaiveDate>),
     OpenSettings,
     OpenNotifications,
-    ApplySettings,
     GoToday,
+    JumpDate,
     WeatherReady,
     ToggleTheme,
     TogglePin,
@@ -82,7 +85,14 @@ impl Host {
             let boxed = Box::new(state.clone());
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(boxed) as isize);
 
-            tray::add_tray_icon(hwnd)?;
+            if let Err(error) = tray::add_tray_icon(hwnd) {
+                state.lock().log(format!("tray_pending: {error}"));
+                if SetTimer(Some(hwnd), TIMER_TRAY_RETRY, 2000, None) == 0 {
+                    return Err(error);
+                }
+            } else {
+                state.lock().log("tray_ready");
+            }
             SetTimer(Some(hwnd), TIMER_TICK, 30_000, None);
 
             Ok(Self { hwnd, state })
@@ -97,6 +107,12 @@ impl Host {
         unsafe {
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).into() {
+                if msg.message == WM_KEYDOWN {
+                    let settings = self.state.lock().settings.as_ref().map(|s| s.hwnd());
+                    if settings.is_some_and(|h| crate::ui::SettingsWindow::handle_key(h, &msg)) {
+                        continue;
+                    }
+                }
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -130,10 +146,10 @@ fn encode_command(cmd: HostCommand) -> (usize, isize) {
         HostCommand::PrevMonth => (6, 0),
         HostCommand::NextMonth => (7, 0),
         HostCommand::Exit => (8, 0),
-        HostCommand::Tick => (9, 0),
+        HostCommand::Tick(_) => (9, 0),
         HostCommand::OpenSettings => (11, 0),
-        HostCommand::ApplySettings => (12, 0),
         HostCommand::GoToday => (13, 0),
+        HostCommand::JumpDate => (19, 0),
         HostCommand::WeatherReady => (14, 0),
         HostCommand::ToggleTheme => (15, 0),
         HostCommand::TogglePin => (16, 0),
@@ -158,10 +174,20 @@ fn decode_command(wp: usize, lp: isize) -> Option<HostCommand> {
         6 => Some(HostCommand::PrevMonth),
         7 => Some(HostCommand::NextMonth),
         8 => Some(HostCommand::Exit),
-        9 => Some(HostCommand::Tick),
+        9 => {
+            let simulated = if lp != 0 && std::env::var_os("LI_CALENDAR_TEST_MODE").is_some() {
+                match decode_command(10, lp)? {
+                    HostCommand::SelectDay(date) => Some(date),
+                    _ => return None,
+                }
+            } else {
+                None
+            };
+            Some(HostCommand::Tick(simulated))
+        }
         11 => Some(HostCommand::OpenSettings),
-        12 => Some(HostCommand::ApplySettings),
         13 => Some(HostCommand::GoToday),
+        19 => Some(HostCommand::JumpDate),
         14 => Some(HostCommand::WeatherReady),
         15 => Some(HostCommand::ToggleTheme),
         16 => Some(HostCommand::TogglePin),
@@ -180,6 +206,20 @@ fn decode_command(wp: usize, lp: isize) -> Option<HostCommand> {
 
 unsafe extern "system" fn host_wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
+        id if id >= 0xc000 && id == *TASKBAR_CREATED => {
+            if tray::add_tray_icon(hwnd).is_err() {
+                SetTimer(Some(hwnd), TIMER_TRAY_RETRY, 2000, None);
+            } else {
+                let _ = KillTimer(Some(hwnd), TIMER_TRAY_RETRY);
+            }
+            LRESULT(0)
+        }
+        WM_TIMER if wp.0 == TIMER_TRAY_RETRY => {
+            if tray::add_tray_icon(hwnd).is_ok() {
+                let _ = KillTimer(Some(hwnd), TIMER_TRAY_RETRY);
+            }
+            LRESULT(0)
+        }
         WM_TRAYICON => {
             tray::on_tray_message(hwnd, wp, lp);
             LRESULT(0)
@@ -205,7 +245,7 @@ unsafe extern "system" fn host_wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
             LRESULT(0)
         }
         WM_TIMER if wp.0 == TIMER_TICK => {
-            Host::post_command(hwnd, HostCommand::Tick);
+            Host::post_command(hwnd, HostCommand::Tick(None));
             LRESULT(0)
         }
         WM_DESTROY => {

@@ -1,0 +1,22 @@
+{
+  "dpi": 144,
+  "work": [
+    0,
+    0,
+    2560,
+    1528
+  ],
+  "remaining_pid": 40336,
+  "formats": true,
+  "tray": "0 1470,1528,1518,1600",
+  "menu": true,
+  "position": true,
+  "exit_code": 0,
+  "uninstaller": true,
+  "autohide": 0,
+  "repeat_pid": 19068,
+  "config": true,
+  "dacl": true,
+  "aux_equal": true,
+  "popup": 857458
+}

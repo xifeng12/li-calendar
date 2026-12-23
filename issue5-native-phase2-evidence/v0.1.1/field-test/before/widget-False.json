@@ -1,0 +1,128 @@
+﻿{
+    "cores":  4,
+    "sha256":  "B9F2C082F3709A132745338B0C28070D68268FD5694BC65DAA0303D71DD2AA07",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  2288,
+    "host_ms":  102,
+    "start":  "2026-12-21T05:58:09.7260866+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "dpi":  96,
+    "taskbar":  false,
+    "header":  {
+                   "before":  [
+                                  80,
+                                  80,
+                                  450,
+                                  482
+                              ],
+                   "expected":  [
+                                    188,
+                                    140
+                                ],
+                   "steps":  12,
+                   "after":  [
+                                 188,
+                                 140,
+                                 558,
+                                 542
+                             ],
+                   "saved":  [
+                                 188,
+                                 140
+                             ],
+                   "takeover":  false,
+                   "reentered":  [
+                                     188,
+                                     140,
+                                     558,
+                                     542
+                                 ],
+                   "passed":  true
+               },
+    "edge":  {
+                 "before":  [
+                                188,
+                                140,
+                                558,
+                                542
+                            ],
+                 "expected":  [
+                                  292,
+                                  192
+                              ],
+                 "steps":  1,
+                 "after":  [
+                               292,
+                               192,
+                               662,
+                               594
+                           ],
+                 "saved":  [
+                               292,
+                               192
+                           ],
+                 "takeover":  false,
+                 "reentered":  [
+                                   292,
+                                   192,
+                                   662,
+                                   594
+                               ],
+                 "passed":  true
+             },
+    "cell":  {
+                 "before":  [
+                                292,
+                                192,
+                                662,
+                                594
+                            ],
+                 "expected":  [
+                                  132,
+                                  112
+                              ],
+                 "steps":  10,
+                 "after":  [
+                               132,
+                               112,
+                               502,
+                               514
+                           ],
+                 "saved":  [
+                               132,
+                               112
+                           ],
+                 "takeover":  false,
+                 "reentered":  [
+                                   132,
+                                   112,
+                                   502,
+                                   514
+                               ],
+                 "passed":  true
+             },
+    "reopened":  [
+                     132,
+                     112,
+                     502,
+                     514
+                 ],
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "05:58:09.792 tray_ready",
+                "05:58:09.792 host_created",
+                "05:58:09.902 desktop_created_and_pinned",
+                "05:58:10.152 desktop_shown",
+                "05:58:10.152 settings_applied",
+                "05:58:15.446 desktop_destroyed_on_hide",
+                "05:58:15.446 settings_applied",
+                "05:58:15.809 desktop_created_and_pinned",
+                "05:58:15.814 desktop_shown",
+                "05:58:15.814 settings_applied",
+                "05:58:16.259 gui_exit_requested",
+                "05:58:16.268 desktop_destroyed_on_exit",
+                "05:58:16.268 taskbar_restored_and_exit"
+            ]
+}

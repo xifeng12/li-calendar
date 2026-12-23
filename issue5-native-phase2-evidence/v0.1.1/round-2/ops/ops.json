@@ -1,0 +1,72 @@
+﻿{
+    "cores":  4,
+    "sha256":  "B9F2C082F3709A132745338B0C28070D68268FD5694BC65DAA0303D71DD2AA07",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  372,
+    "host_ms":  80,
+    "start":  "2026-12-21T05:29:20.4728496+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "before":  {
+                   "sShortTime":  "h:mm tt",
+                   "sTimeFormat":  "h:mm:ss tt",
+                   "sLongTime":  null,
+                   "sShortDate":  "M/d/yyyy",
+                   "sLongDate":  "dddd, MMMM d, yyyy"
+               },
+    "during":  {
+                   "sShortTime":  "HH:mm",
+                   "sTimeFormat":  "HH:mm",
+                   "sLongTime":  "HH:mm",
+                   "sShortDate":  "ddd yyyy-M-d",
+                   "sLongDate":  "ddd yyyy-M-d"
+               },
+    "clock":  {
+                  "left":  907,
+                  "top":  728,
+                  "right":  971,
+                  "bottom":  768
+              },
+    "open_hwnd":  459240,
+    "second_exit":  0,
+    "instances":  1,
+    "after_second":  459240,
+    "host_visible":  false,
+    "after_click_close":  0,
+    "disabled":  {
+                     "sShortTime":  "h:mm tt",
+                     "sTimeFormat":  "h:mm:ss tt",
+                     "sLongTime":  null,
+                     "sShortDate":  "M/d/yyyy",
+                     "sLongDate":  "dddd, MMMM d, yyyy"
+                 },
+    "reenabled":  {
+                      "sShortTime":  "HH:mm",
+                      "sTimeFormat":  "HH:mm",
+                      "sLongTime":  "HH:mm",
+                      "sShortDate":  "ddd yyyy-M-d",
+                      "sLongDate":  "ddd yyyy-M-d"
+                  },
+    "exit":  0,
+    "remaining":  0,
+    "after_exit":  {
+                       "sShortTime":  "h:mm tt",
+                       "sTimeFormat":  "h:mm:ss tt",
+                       "sLongTime":  null,
+                       "sShortDate":  "M/d/yyyy",
+                       "sLongDate":  "dddd, MMMM d, yyyy"
+                   },
+    "log":  [
+                "05:29:20.514 tray_ready",
+                "05:29:20.514 host_created",
+                "05:29:20.863 settings_applied",
+                "05:29:21.858 popup_created",
+                "05:29:21.879 popup_shown",
+                "05:29:21.933 popup_activated_existing",
+                "05:29:22.263 popup_destroyed_on_hide",
+                "05:29:22.279 settings_applied",
+                "05:29:23.165 settings_applied",
+                "05:29:23.979 gui_exit_requested",
+                "05:29:23.984 taskbar_restored_and_exit"
+            ]
+}

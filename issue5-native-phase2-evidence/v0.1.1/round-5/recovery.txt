@@ -1,0 +1,5 @@
+autostart unchanged (present=True)
+Alt+F4 reopened 8980822 -> 9046358
+TaskbarCreated restored tray icon
+isolated lifecycle log verified
+1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F

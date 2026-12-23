@@ -1,0 +1,325 @@
+﻿{
+    "cores":  4,
+    "sha256":  "50AE4F83206C0606E5A11BC7DD2776EF0CDC929F49385C345AAAD04B9A8D03CE",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  1552,
+    "host_ms":  60,
+    "start":  "2026-12-21T06:16:24.9239448+00:00",
+    "weather":  true,
+    "desktop":  false,
+    "cycles":  [
+                   {
+                       "open_ms":  4,
+                       "destroy_ms":  19
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  16
+                   },
+                   {
+                       "open_ms":  16,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  16
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  19
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  11
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  15
+                   },
+                   {
+                       "open_ms":  15,
+                       "destroy_ms":  11
+                   }
+               ],
+    "open1":  {
+                  "time":  "2026-12-21T06:16:31.6756747+00:00",
+                  "pb":  11898880,
+                  "pws":  8118272,
+                  "cpu_ms":  125,
+                  "handles":  249,
+                  "peak_ws":  26775552,
+                  "popup":  917582
+              },
+    "open10":  {
+                   "time":  "2026-12-21T06:16:36.4960725+00:00",
+                   "pb":  13545472,
+                   "pws":  9445376,
+                   "cpu_ms":  296.875,
+                   "handles":  249,
+                   "peak_ws":  28459008,
+                   "popup":  1507406
+               },
+    "open20":  {
+                   "time":  "2026-12-21T06:16:41.8158818+00:00",
+                   "pb":  13443072,
+                   "pws":  9633792,
+                   "cpu_ms":  500,
+                   "handles":  249,
+                   "peak_ws":  28508160,
+                   "popup":  2162766
+               },
+    "hidden":  [
+                   {
+                       "time":  "2026-12-21T06:16:42.2226537+00:00",
+                       "pb":  7417856,
+                       "pws":  6311936,
+                       "cpu_ms":  500,
+                       "handles":  212,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  291
+                   },
+                   {
+                       "time":  "2026-12-21T06:17:12.3064976+00:00",
+                       "pb":  5619712,
+                       "pws":  4542464,
+                       "cpu_ms":  500,
+                       "handles":  212,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  30369
+                   },
+                   {
+                       "time":  "2026-12-21T06:17:42.3015054+00:00",
+                       "pb":  5586944,
+                       "pws":  4526080,
+                       "cpu_ms":  500,
+                       "handles":  212,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  60363
+                   },
+                   {
+                       "time":  "2026-12-21T06:18:12.3131517+00:00",
+                       "pb":  5644288,
+                       "pws":  4554752,
+                       "cpu_ms":  500,
+                       "handles":  213,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  90375
+                   },
+                   {
+                       "time":  "2026-12-21T06:18:42.2706994+00:00",
+                       "pb":  5644288,
+                       "pws":  4116480,
+                       "cpu_ms":  500,
+                       "handles":  213,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  120341
+                   },
+                   {
+                       "time":  "2026-12-21T06:19:12.3184235+00:00",
+                       "pb":  5644288,
+                       "pws":  3489792,
+                       "cpu_ms":  500,
+                       "handles":  213,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  150381
+                   },
+                   {
+                       "time":  "2026-12-21T06:19:42.2496804+00:00",
+                       "pb":  5644288,
+                       "pws":  3497984,
+                       "cpu_ms":  500,
+                       "handles":  212,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  180311
+                   },
+                   {
+                       "time":  "2026-12-21T06:20:12.3233848+00:00",
+                       "pb":  5619712,
+                       "pws":  3485696,
+                       "cpu_ms":  500,
+                       "handles":  210,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  210385
+                   },
+                   {
+                       "time":  "2026-12-21T06:20:42.2414022+00:00",
+                       "pb":  5619712,
+                       "pws":  3485696,
+                       "cpu_ms":  500,
+                       "handles":  210,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  240304
+                   },
+                   {
+                       "time":  "2026-12-21T06:21:12.3326487+00:00",
+                       "pb":  5586944,
+                       "pws":  3473408,
+                       "cpu_ms":  500,
+                       "handles":  208,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  270395
+                   },
+                   {
+                       "time":  "2026-12-21T06:21:42.2960891+00:00",
+                       "pb":  5660672,
+                       "pws":  3551232,
+                       "cpu_ms":  500,
+                       "handles":  207,
+                       "peak_ws":  28508160,
+                       "popup":  0,
+                       "elapsed_ms":  300358
+                   }
+               ],
+    "reopened_ms":  12,
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "06:16:24.968 tray_ready",
+                "06:16:24.968 host_created",
+                "06:16:25.037 weather_forecast_applied days=16 temps=16",
+                "06:16:28.985 popup_created",
+                "06:16:29.006 popup_shown",
+                "06:16:29.006 weather_forecast_applied days=16 temps=16",
+                "06:16:31.708 popup_destroyed_on_hide",
+                "06:16:31.833 popup_created",
+                "06:16:31.847 popup_shown",
+                "06:16:31.848 weather_forecast_applied days=16 temps=16",
+                "06:16:32.210 popup_destroyed_on_hide",
+                "06:16:32.334 popup_created",
+                "06:16:32.347 popup_shown",
+                "06:16:32.347 weather_forecast_applied days=16 temps=16",
+                "06:16:32.710 popup_destroyed_on_hide",
+                "06:16:32.834 popup_created",
+                "06:16:32.848 popup_shown",
+                "06:16:32.848 weather_forecast_applied days=16 temps=16",
+                "06:16:33.211 popup_destroyed_on_hide",
+                "06:16:33.335 popup_created",
+                "06:16:33.352 popup_shown",
+                "06:16:33.353 weather_forecast_applied days=16 temps=16",
+                "06:16:33.711 popup_destroyed_on_hide",
+                "06:16:33.835 popup_created",
+                "06:16:33.849 popup_shown",
+                "06:16:33.849 weather_forecast_applied days=16 temps=16",
+                "06:16:34.212 popup_destroyed_on_hide",
+                "06:16:34.336 popup_created",
+                "06:16:34.349 popup_shown",
+                "06:16:34.349 weather_forecast_applied days=16 temps=16",
+                "06:16:34.717 popup_destroyed_on_hide",
+                "06:16:34.840 popup_created",
+                "06:16:34.853 popup_shown",
+                "06:16:34.854 weather_forecast_applied days=16 temps=16",
+                "06:16:35.213 popup_destroyed_on_hide",
+                "06:16:35.340 popup_created",
+                "06:16:35.353 popup_shown",
+                "06:16:35.353 weather_forecast_applied days=16 temps=16",
+                "06:16:35.717 popup_destroyed_on_hide",
+                "06:16:35.840 popup_created",
+                "06:16:35.854 popup_shown",
+                "06:16:35.854 weather_forecast_applied days=16 temps=16",
+                "06:16:36.502 popup_destroyed_on_hide",
+                "06:16:36.622 popup_created",
+                "06:16:36.636 popup_shown",
+                "06:16:36.636 weather_forecast_applied days=16 temps=16",
+                "06:16:36.999 popup_destroyed_on_hide",
+                "06:16:37.123 popup_created",
+                "06:16:37.136 popup_shown",
+                "06:16:37.136 weather_forecast_applied days=16 temps=16",
+                "06:16:37.499 popup_destroyed_on_hide",
+                "06:16:37.623 popup_created",
+                "06:16:37.636 popup_shown",
+                "06:16:37.636 weather_forecast_applied days=16 temps=16",
+                "06:16:38.000 popup_destroyed_on_hide",
+                "06:16:38.123 popup_created",
+                "06:16:38.137 popup_shown",
+                "06:16:38.137 weather_forecast_applied days=16 temps=16",
+                "06:16:38.500 popup_destroyed_on_hide",
+                "06:16:38.655 popup_created",
+                "06:16:38.668 popup_shown",
+                "06:16:38.668 weather_forecast_applied days=16 temps=16",
+                "06:16:39.031 popup_destroyed_on_hide",
+                "06:16:39.155 popup_created",
+                "06:16:39.168 popup_shown",
+                "06:16:39.169 weather_forecast_applied days=16 temps=16",
+                "06:16:39.531 popup_destroyed_on_hide",
+                "06:16:39.655 popup_created",
+                "06:16:39.671 popup_shown",
+                "06:16:39.672 weather_forecast_applied days=16 temps=16",
+                "06:16:40.031 popup_destroyed_on_hide",
+                "06:16:40.155 popup_created",
+                "06:16:40.168 popup_shown",
+                "06:16:40.169 weather_forecast_applied days=16 temps=16",
+                "06:16:40.532 popup_destroyed_on_hide",
+                "06:16:40.655 popup_created",
+                "06:16:40.669 popup_shown",
+                "06:16:40.669 weather_forecast_applied days=16 temps=16",
+                "06:16:41.032 popup_destroyed_on_hide",
+                "06:16:41.155 popup_created",
+                "06:16:41.168 popup_shown",
+                "06:16:41.169 weather_forecast_applied days=16 temps=16",
+                "06:16:41.822 popup_destroyed_on_hide",
+                "06:21:42.302 popup_created",
+                "06:21:42.326 popup_shown",
+                "06:21:42.326 gui_exit_requested",
+                "06:21:42.331 weather_forecast_applied days=16 temps=16",
+                "06:21:42.337 popup_destroyed_on_exit",
+                "06:21:42.337 taskbar_restored_and_exit"
+            ]
+}

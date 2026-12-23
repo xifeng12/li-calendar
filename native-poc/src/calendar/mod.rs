@@ -1,11 +1,11 @@
 //! Gregorian month grid backed by `tyme4rs` (lunar, jieqi, festivals, legal holidays).
 
+mod holiday;
 mod memorial;
 
 use chrono::{Datelike, Duration, NaiveDate, Weekday};
 use memorial::{memorial_events, western_festival_names};
 use serde::Serialize;
-use tyme4rs::tyme::holiday::LegalHoliday;
 use tyme4rs::tyme::solar::SolarDay;
 use tyme4rs::tyme::Culture;
 
@@ -124,7 +124,7 @@ fn build_cell(date: NaiveDate, panel_month: u32, today: NaiveDate, selected: Nai
     let oracle_festivals = oracle_festival_names(&solar, &lunar);
     let display_text = cell_display_text(&lunar, jieqi.as_deref(), &oracle_festivals);
     let has_jieqi = jieqi.is_some();
-    let (badge_text, badge_variant) = legal_holiday_badge(&solar, date.weekday());
+    let (badge_text, badge_variant) = legal_holiday_badge(date);
     let events = day_events(&solar, &lunar, jieqi.as_deref());
     let tooltip = oracle_tooltip(jieqi.as_deref(), &oracle_festivals);
 
@@ -322,12 +322,12 @@ fn cell_display_text(
     lunar.get_name()
 }
 
-fn legal_holiday_badge(solar: &SolarDay, weekday: Weekday) -> (String, BadgeVariant) {
-    let Some(h) = LegalHoliday::from_ymd(solar.get_year(), solar.get_month(), solar.get_day()) else {
+fn legal_holiday_badge(date: NaiveDate) -> (String, BadgeVariant) {
+    let Some(h) = holiday::lookup(date) else {
         return (String::new(), BadgeVariant::None);
     };
-    let is_weekend = matches!(weekday, Weekday::Sat | Weekday::Sun);
-    if !h.is_work() {
+    let is_weekend = matches!(date.weekday(), Weekday::Sat | Weekday::Sun);
+    if !h.work {
         ("休".into(), BadgeVariant::Rest)
     } else if is_weekend {
         ("班".into(), BadgeVariant::Work)
@@ -399,27 +399,12 @@ fn format_date_cn(date: NaiveDate) -> String {
 }
 
 pub fn holiday_countdown(today: NaiveDate) -> Option<HolidayCountdown> {
-    for i in 0..365 {
-        let date = today + Duration::days(i);
-        let solar = solar_from_naive(date);
-        let Some(h) = LegalHoliday::from_ymd(solar.get_year(), solar.get_month(), solar.get_day())
-        else {
-            continue;
-        };
-        if h.is_work() {
-            continue;
-        }
-        let days = i as u32;
-        if days == 0 {
-            continue;
-        }
-        return Some(HolidayCountdown {
-            name: normalize_festival_name(h.get_name()),
-            date: format_date_cn(date),
-            days,
-        });
-    }
-    None
+    let (date, name) = holiday::next_break(today)?;
+    Some(HolidayCountdown {
+        name: normalize_festival_name(name.into()),
+        date: format_date_cn(date),
+        days: (date - today).num_days() as u32,
+    })
 }
 
 #[cfg(test)]

@@ -1,0 +1,8 @@
+{
+  "source": "19abd132647b14ca2366d10f5a8c5cf27f093d08",
+  "version": "0.1.1",
+  "setup": "LiCalendar-Native-0.1.1-windows-x64-setup.exe",
+  "setup_sha256": "d83872fd5b55a460b29077cfee1a4b530aad2e43ad4fa0b208bbd09d7543c568",
+  "application_sha256": "1ad5f9d9326d2a79c74ade8e053fefb23e8ff331ff4e83f9a70494152657503f",
+  "actions_run_id": null
+}

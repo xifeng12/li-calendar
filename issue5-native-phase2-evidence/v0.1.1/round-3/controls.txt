@@ -1,0 +1,73 @@
+settings 488 774 144 339
+['message', 2103, ['云母', 1, 0], ['云母', 1, 1], ['磨砂玻璃', 0, 1], ['云母', 1, 0]] True
+['message', 2101, ['H:mm:ss', -1, 0], ['H:mm:ss', -1, 1], ['HH:mm', 0, 1], ['H:mm:ss', -1, 0]] True
+['message', 2102, ['yyyy-MM-dd', -1, 0], ['yyyy-MM-dd', -1, 1], ['ddd yyyy-M-d', 0, 1], ['yyyy-MM-dd', -1, 0]] True
+['message', 2105, ['河北省', 2, 0], ['河北省', 2, 1], ['山西省', 3, 1], ['河北省', 2, 0]] True
+['message', 2106, ['唐山市', 1, 0], ['唐山市', 1, 1], ['秦皇岛市', 2, 1], ['唐山市', 1, 0]] True
+message {'theme': 'light', 'window_effect': 'mica', 'weather_city': '唐山市', 'weather_lat': 39.62937, 'weather_lon': 118.17387, 'time_format': 'H:mm:ss', 'date_format': 'yyyy-MM-dd'}
+['F4', 2103, ['云母', 1, 0], ['云母', 1, 1], ['磨砂玻璃', 0, 1], ['云母', 1, 0]] True
+['F4', 2101, ['H:mm:ss', -1, 0], ['H:mm:ss', -1, 1], ['HH:mm', 0, 1], ['H:mm:ss', -1, 0]] True
+['F4', 2102, ['yyyy-MM-dd', -1, 0], ['yyyy-MM-dd', -1, 1], ['ddd yyyy-M-d', 0, 1], ['yyyy-MM-dd', -1, 0]] True
+['F4', 2105, ['河北省', 2, 0], ['河北省', 2, 1], ['山西省', 3, 1], ['河北省', 2, 0]] True
+['F4', 2106, ['唐山市', 1, 0], ['唐山市', 1, 1], ['秦皇岛市', 2, 1], ['唐山市', 1, 0]] True
+F4 {'theme': 'light', 'window_effect': 'mica', 'weather_city': '唐山市', 'weather_lat': 39.62937, 'weather_lon': 118.17387, 'time_format': 'H:mm:ss', 'date_format': 'yyyy-MM-dd'}
+['arrow', 2103, ['云母', 1, 0], ['云母', 1, 1], ['磨砂玻璃', 0, 1], ['云母', 1, 0]] True
+['arrow', 2101, ['H:mm:ss', -1, 0], ['H:mm:ss', -1, 1], ['HH:mm', 0, 1], ['H:mm:ss', -1, 0]] True
+['arrow', 2102, ['yyyy-MM-dd', -1, 0], ['yyyy-MM-dd', -1, 1], ['ddd yyyy-M-d', 0, 1], ['yyyy-MM-dd', -1, 0]] True
+['arrow', 2105, ['河北省', 2, 0], ['河北省', 2, 1], ['山西省', 3, 1], ['河北省', 2, 0]] True
+['arrow', 2106, ['唐山市', 1, 0], ['唐山市', 1, 1], ['秦皇岛市', 2, 1], ['唐山市', 1, 0]] True
+arrow {'desktop_enabled': False, 'taskbar_enabled': False, 'desktop_x': 80, 'desktop_y': 80, 'theme': 'light', 'calendar_pinned': True, 'footer_visible': True, 'footer_festival': True, 'footer_yiji': True, 'footer_countdown': True, 'custom_tray_clock': False, 'time_format': 'H:mm:ss', 'date_format': 'yyyy-MM-dd', 'weather_enabled': False, 'weather_city': '唐山市', 'weather_lat': 39.62937, 'weather_lon': 118.17387, 'reduce_motion': True, 'autostart': False, 'window_effect': 'mica', 'window_effect_enabled': False}
+reopened [['云母', 1, 0], ['H:mm:ss', -1, 0], ['yyyy-MM-dd', -1, 0], ['河北省', 2, 0], ['唐山市', 1, 0]] 未选新地点，保存时保留原地点 1
+wheel 2103 288
+wheel 2101 288
+wheel 2102 288
+wheel 2105 288
+wheel 2106 288
+confirmed 2101 ['HH:mm', 0, 0]
+confirmed 2102 ['ddd yyyy-M-d', 0, 0]
+confirmed config {
+  "desktop_enabled": false,
+  "taskbar_enabled": false,
+  "desktop_x": 80,
+  "desktop_y": 80,
+  "theme": "light",
+  "calendar_pinned": true,
+  "footer_visible": true,
+  "footer_festival": true,
+  "footer_yiji": true,
+  "footer_countdown": true,
+  "custom_tray_clock": false,
+  "time_format": "HH:mm",
+  "date_format": "ddd yyyy-M-d",
+  "weather_enabled": false,
+  "weather_city": "唐山市",
+  "weather_lat": 39.62937,
+  "weather_lon": 118.17387,
+  "reduce_motion": true,
+  "autostart": false,
+  "window_effect": "mica",
+  "window_effect_enabled": false
+}
+pending config {
+  "desktop_enabled": false,
+  "taskbar_enabled": false,
+  "desktop_x": 80,
+  "desktop_y": 80,
+  "theme": "light",
+  "calendar_pinned": true,
+  "footer_visible": true,
+  "footer_festival": true,
+  "footer_yiji": true,
+  "footer_countdown": true,
+  "custom_tray_clock": false,
+  "time_format": "HH:mm",
+  "date_format": "ddd yyyy-M-d",
+  "weather_enabled": false,
+  "weather_city": "河北省 / 石家庄市",
+  "weather_lat": 38.04139,
+  "weather_lon": 114.509,
+  "reduce_motion": true,
+  "autostart": false,
+  "window_effect": "mica",
+  "window_effect_enabled": false
+}

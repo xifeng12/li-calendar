@@ -1,0 +1,16 @@
+{
+  "tray": "0 1470,1528,1518,1600",
+  "registered": true,
+  "uninstaller": true,
+  "startup": true,
+  "menu": true,
+  "single": true,
+  "formats": true,
+  "dacl": true,
+  "no_pending": true,
+  "no_run": true,
+  "config": true,
+  "clock_rect": true,
+  "tauri_config": true,
+  "explorer": true
+}

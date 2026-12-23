@@ -1,0 +1,67 @@
+﻿{
+    "cores":  4,
+    "sha256":  "B9F2C082F3709A132745338B0C28070D68268FD5694BC65DAA0303D71DD2AA07",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  6760,
+    "host_ms":  58,
+    "start":  "2026-12-21T05:27:35.0530827+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "baseline":  {
+                     "sShortTime":  "h:mm tt",
+                     "sTimeFormat":  "h:mm:ss tt",
+                     "sLongTime":  null,
+                     "sShortDate":  "M/d/yyyy",
+                     "sLongDate":  "dddd, MMMM d, yyyy"
+                 },
+    "before":  {
+                   "time":  "2026-12-21T05:27:36.0133128+00:00",
+                   "formats":  {
+                                   "sShortTime":  "HH:mm",
+                                   "sTimeFormat":  "HH:mm",
+                                   "sLongTime":  "HH:mm",
+                                   "sShortDate":  "ddd yyyy-M-d",
+                                   "sLongDate":  "ddd yyyy-M-d"
+                               },
+                   "backup":  true,
+                   "onDisk":  true,
+                   "alert":  0
+               },
+    "backupBefore":  "23ECE794CCF07AC2CDD9B0A5BE39D37D36DDC09B3DBFEB4D596AE49D68EDD7D4",
+    "denied":  {
+                   "time":  "2026-12-21T05:27:36.4670956+00:00",
+                   "formats":  {
+                                   "sShortTime":  "HH:mm",
+                                   "sTimeFormat":  "HH:mm",
+                                   "sLongTime":  "HH:mm",
+                                   "sShortDate":  "ddd yyyy-M-d",
+                                   "sLongDate":  "ddd yyyy-M-d"
+                               },
+                   "backup":  true,
+                   "onDisk":  true,
+                   "alert":  2687570
+               },
+    "backupDuring":  "23ECE794CCF07AC2CDD9B0A5BE39D37D36DDC09B3DBFEB4D596AE49D68EDD7D4",
+    "beforeExit":  {
+                       "time":  "2026-12-21T05:27:36.7800826+00:00",
+                       "formats":  {
+                                       "sShortTime":  "HH:mm",
+                                       "sTimeFormat":  "HH:mm",
+                                       "sLongTime":  "HH:mm",
+                                       "sShortDate":  "ddd yyyy-M-d",
+                                       "sLongDate":  "ddd yyyy-M-d"
+                                   },
+                       "backup":  true,
+                       "onDisk":  true,
+                       "alert":  0
+                   },
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "05:27:35.099 tray_ready",
+                "05:27:35.099 host_created",
+                "05:27:35.390 taskbar_clock_enabled",
+                "05:27:36.787 gui_exit_requested",
+                "05:27:36.793 taskbar_restored_and_exit"
+            ]
+}

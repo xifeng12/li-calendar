@@ -1,0 +1,26 @@
+installed-guard parsed
+  helper compiled CalendarDesktop
+run-local-acceptance parsed
+verify-release parsed
+  helper compiled CapUx
+  helper compiled Probe
+observe-widget parsed
+  helper compiled WidgetMouse
+observe-interaction parsed
+  helper compiled UiInput
+check-recovery parsed
+read-installed-session parsed
+smoke rejected protected account
+interaction rejected protected account
+widget rejected protected account
+clock rejected protected account
+dpi rejected protected account
+ops rejected protected account
+matrix rejected protected account
+local entry rejected protected account
+crash rejected protected account
+observe-interaction direct invocation rejected
+observe-widget direct invocation rejected
+Current calendar conflicts: 1
+Five formats and DACL unchanged during guard tests
+Console Explorer in active session (not isolated): True

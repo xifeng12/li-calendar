@@ -1,0 +1,238 @@
+{
+  "foreign-preserved": {
+    "version": null,
+    "installed_hash": null,
+    "install_location": null,
+    "registered": false,
+    "observed": "2026-12-22T22:02:40.6183227+08:00",
+    "session": 1,
+    "legacy_run": false,
+    "run_matches": false,
+    "startup": true,
+    "link_matches": false,
+    "autostart_argument": true,
+    "original_link": true,
+    "clock_unchanged": true,
+    "pending": false,
+    "processes": []
+  },
+  "clean-menu": {
+    "version": "0.1.1",
+    "installed_hash": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+    "install_location": "%LOCALAPPDATA%\\Programs\\LiCalendarNative",
+    "registered": true,
+    "observed": "2026-12-22T22:03:19.4727834+08:00",
+    "session": 1,
+    "legacy_run": false,
+    "run_matches": false,
+    "startup": false,
+    "link_matches": null,
+    "autostart_argument": false,
+    "original_link": false,
+    "clock_unchanged": false,
+    "pending": true,
+    "processes": [
+      {
+        "pid": 12840,
+        "session": 1,
+        "start": "2026-12-22T22:03:13.6926537+08:00",
+        "owner_verified": true,
+        "hash": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+        "matches_install": true,
+        "candidate": true,
+        "events": [
+          "2026-12-22 22:03:13.765957600 +08:00 pid=12840 manual",
+          "2026-12-22 22:03:13.984901700 +08:00 pid=12840 22:03:13.822 tray_ready",
+          "2026-12-22 22:03:14.003741600 +08:00 pid=12840 22:03:13.982 taskbar_clock_enabled"
+        ]
+      }
+    ]
+  },
+  "reinstalled": {
+    "version": "0.1.1",
+    "installed_hash": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+    "install_location": "%LOCALAPPDATA%\\Programs\\LiCalendarNative",
+    "registered": true,
+    "observed": "2026-12-22T22:03:20.9023693+08:00",
+    "session": 1,
+    "legacy_run": false,
+    "run_matches": false,
+    "startup": false,
+    "link_matches": null,
+    "autostart_argument": false,
+    "original_link": false,
+    "clock_unchanged": true,
+    "pending": false,
+    "processes": []
+  },
+  "old": {
+    "version": "0.1.0",
+    "installed_hash": "F08DECB5936E5E6EE2A3649F7B80C1FD7EBEFA752D77DADC202700651A0F3228",
+    "install_location": "%LOCALAPPDATA%\\Programs\\松鼠日历 第五轮",
+    "registered": false,
+    "observed": "2026-12-22T22:03:39.6388305+08:00",
+    "session": 1,
+    "legacy_run": true,
+    "run_matches": true,
+    "startup": false,
+    "link_matches": null,
+    "autostart_argument": false,
+    "original_link": false,
+    "clock_unchanged": true,
+    "pending": false,
+    "processes": [
+      {
+        "pid": 28764,
+        "session": 1,
+        "start": "2026-12-22T22:03:34.4879189+08:00",
+        "owner_verified": true,
+        "hash": "F08DECB5936E5E6EE2A3649F7B80C1FD7EBEFA752D77DADC202700651A0F3228",
+        "matches_install": true,
+        "candidate": false,
+        "events": []
+      }
+    ]
+  },
+  "upgraded": {
+    "version": "0.1.1",
+    "installed_hash": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+    "install_location": "%LOCALAPPDATA%\\Programs\\松鼠日历 第五轮",
+    "registered": true,
+    "observed": "2026-12-22T22:03:46.4644221+08:00",
+    "session": 1,
+    "legacy_run": false,
+    "run_matches": false,
+    "startup": true,
+    "link_matches": true,
+    "autostart_argument": true,
+    "original_link": false,
+    "clock_unchanged": true,
+    "pending": false,
+    "processes": [
+      {
+        "pid": 13808,
+        "session": 1,
+        "start": "2026-12-22T22:03:41.1492057+08:00",
+        "owner_verified": true,
+        "hash": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+        "matches_install": true,
+        "candidate": true,
+        "events": [
+          "2026-12-22 22:03:41.235135900 +08:00 pid=13808 manual",
+          "2026-12-22 22:03:41.314286200 +08:00 pid=13808 22:03:41.312 tray_ready"
+        ]
+      }
+    ]
+  },
+  "upgraded-off": {
+    "version": "0.1.1",
+    "installed_hash": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+    "install_location": "%LOCALAPPDATA%\\Programs\\松鼠日历 第五轮",
+    "registered": true,
+    "observed": "2026-12-22T22:03:49.7965059+08:00",
+    "session": 1,
+    "legacy_run": false,
+    "run_matches": false,
+    "startup": false,
+    "link_matches": null,
+    "autostart_argument": false,
+    "original_link": false,
+    "clock_unchanged": true,
+    "pending": false,
+    "processes": [
+      {
+        "pid": 13808,
+        "session": 1,
+        "start": "2026-12-22T22:03:41.1492057+08:00",
+        "owner_verified": true,
+        "hash": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+        "matches_install": true,
+        "candidate": true,
+        "events": [
+          "2026-12-22 22:03:41.235135900 +08:00 pid=13808 manual",
+          "2026-12-22 22:03:41.314286200 +08:00 pid=13808 22:03:41.312 tray_ready"
+        ]
+      }
+    ]
+  },
+  "upgraded-on": {
+    "version": "0.1.1",
+    "installed_hash": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+    "install_location": "%LOCALAPPDATA%\\Programs\\松鼠日历 第五轮",
+    "registered": true,
+    "observed": "2026-12-22T22:03:53.0586648+08:00",
+    "session": 1,
+    "legacy_run": false,
+    "run_matches": false,
+    "startup": true,
+    "link_matches": true,
+    "autostart_argument": true,
+    "original_link": false,
+    "clock_unchanged": true,
+    "pending": false,
+    "processes": [
+      {
+        "pid": 13808,
+        "session": 1,
+        "start": "2026-12-22T22:03:41.1492057+08:00",
+        "owner_verified": true,
+        "hash": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+        "matches_install": true,
+        "candidate": true,
+        "events": [
+          "2026-12-22 22:03:41.235135900 +08:00 pid=13808 manual",
+          "2026-12-22 22:03:41.314286200 +08:00 pid=13808 22:03:41.312 tray_ready"
+        ]
+      }
+    ]
+  },
+  "removed": {
+    "version": null,
+    "installed_hash": null,
+    "install_location": null,
+    "registered": false,
+    "observed": "2026-12-22T22:06:55.2784753+08:00",
+    "session": 1,
+    "legacy_run": false,
+    "run_matches": false,
+    "startup": false,
+    "link_matches": null,
+    "autostart_argument": false,
+    "original_link": false,
+    "clock_unchanged": true,
+    "pending": false,
+    "processes": []
+  },
+  "restored": {
+    "version": "0.1.1",
+    "installed_hash": "B9F2C082F3709A132745338B0C28070D68268FD5694BC65DAA0303D71DD2AA07",
+    "install_location": "%LOCALAPPDATA%\\Programs\\LiCalendarNative",
+    "registered": false,
+    "observed": "2026-12-22T22:08:40.2412715+08:00",
+    "session": 1,
+    "legacy_run": false,
+    "run_matches": false,
+    "startup": true,
+    "link_matches": false,
+    "autostart_argument": true,
+    "original_link": true,
+    "clock_unchanged": true,
+    "pending": false,
+    "processes": [
+      {
+        "pid": 28628,
+        "session": 1,
+        "start": "2026-12-22T22:07:42.1134212+08:00",
+        "owner_verified": true,
+        "hash": "0D5856C2236879F699C94598D53EADF7BFCC09D9052546A4B59F1A32271850DB",
+        "matches_install": false,
+        "candidate": false,
+        "events": [
+          "2026-12-22 22:07:42.141916600 +08:00 pid=28628 manual",
+          "2026-12-22 22:08:24.177797600 +08:00 pid=28628 22:08:24.042 tray_ready",
+          "2026-12-22 22:08:24.180484600 +08:00 pid=28628 22:08:24.174 taskbar_clock_enabled"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+﻿{
+    "sShortTime":  "H:mm:ss",
+    "sTimeFormat":  "h:mm:ss tt",
+    "sLongTime":  null,
+    "sShortDate":  "yyyy.MM.dd",
+    "sLongDate":  "dddd, MMMM d, yyyy"
+}

@@ -1,0 +1,137 @@
+{
+  "cores": 16,
+  "sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\松鼠日历 第五轮\\li-calendar-native.exe",
+  "pid": 21060,
+  "host_ms": 182,
+  "start": "2026-12-22T22:04:43.5512841+08:00",
+  "weather": false,
+  "desktop": false,
+  "install_location": "C:\\Users\\USER\\AppData\\Local\\Programs\\松鼠日历 第五轮",
+  "display_icon": "C:\\Users\\USER\\AppData\\Local\\Programs\\松鼠日历 第五轮\\li-calendar-native.exe",
+  "version": "0.1.1",
+  "installed_sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "owner_verified": true,
+  "local_isolated": false,
+  "account_mode": "current",
+  "original_machine": false,
+  "session": 1,
+  "dpi": 144,
+  "taskbar": false,
+  "header": {
+    "before": [
+      80,
+      80,
+      634,
+      682
+    ],
+    "expected": [
+      188,
+      140
+    ],
+    "steps": 12,
+    "after": [
+      188,
+      140,
+      742,
+      742
+    ],
+    "saved": [
+      188,
+      140
+    ],
+    "takeover": false,
+    "reentered": [
+      188,
+      140,
+      742,
+      742
+    ],
+    "passed": true
+  },
+  "edge": {
+    "before": [
+      188,
+      140,
+      742,
+      742
+    ],
+    "expected": [
+      292,
+      192
+    ],
+    "steps": 1,
+    "after": [
+      292,
+      192,
+      846,
+      794
+    ],
+    "saved": [
+      292,
+      192
+    ],
+    "takeover": false,
+    "reentered": [
+      292,
+      192,
+      846,
+      794
+    ],
+    "passed": true
+  },
+  "cell": {
+    "before": [
+      292,
+      192,
+      846,
+      794
+    ],
+    "expected": [
+      132,
+      112
+    ],
+    "steps": 10,
+    "after": [
+      132,
+      112,
+      686,
+      714
+    ],
+    "saved": [
+      132,
+      112
+    ],
+    "takeover": false,
+    "reentered": [
+      132,
+      112,
+      686,
+      714
+    ],
+    "passed": true
+  },
+  "reopened": [
+    132,
+    112,
+    686,
+    714
+  ],
+  "exit": 0,
+  "remaining": 0,
+  "log": [
+    "22:04:43.689 tray_ready",
+    "22:04:43.689 host_created",
+    "22:04:45.127 desktop_created_and_pinned",
+    "22:04:45.138 desktop_shown",
+    "22:04:45.138 settings_applied",
+    "22:04:50.368 desktop_destroyed_on_hide",
+    "22:04:50.368 settings_applied",
+    "22:04:50.772 desktop_created_and_pinned",
+    "22:04:50.781 desktop_shown",
+    "22:04:50.781 settings_applied",
+    "22:04:51.172 gui_exit_requested",
+    "22:04:51.190 desktop_destroyed_on_exit",
+    "22:04:51.190 taskbar_restored_and_exit"
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "cores": 16,
+  "sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "pid": 6008,
+  "host_ms": 101,
+  "start": "2026-12-22T21:32:09.9848871+08:00",
+  "weather": false,
+  "desktop": true,
+  "install_location": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative",
+  "display_icon": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "version": "0.1.1",
+  "installed_sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "owner_verified": true,
+  "local_isolated": false,
+  "account_mode": "current",
+  "original_machine": true,
+  "session": 1,
+  "desktop_visible": true,
+  "samples": [
+    {
+      "time": "2026-12-22T21:32:17.0745426+08:00",
+      "pb": 41086976,
+      "pws": 25391104,
+      "cpu_ms": 140.625,
+      "handles": 257,
+      "peak_ws": 50069504,
+      "popup": 0,
+      "desktop_visible": true,
+      "children": 0
+    },
+    {
+      "time": "2026-12-22T21:32:19.3495574+08:00",
+      "pb": 41086976,
+      "pws": 25391104,
+      "cpu_ms": 140.625,
+      "handles": 257,
+      "peak_ws": 50069504,
+      "popup": 0,
+      "desktop_visible": true,
+      "children": 0
+    },
+    {
+      "time": "2026-12-22T21:32:21.6560470+08:00",
+      "pb": 41086976,
+      "pws": 25391104,
+      "cpu_ms": 140.625,
+      "handles": 257,
+      "peak_ws": 50069504,
+      "popup": 0,
+      "desktop_visible": true,
+      "children": 0
+    },
+    {
+      "time": "2026-12-22T21:32:24.1006486+08:00",
+      "pb": 41086976,
+      "pws": 25391104,
+      "cpu_ms": 140.625,
+      "handles": 257,
+      "peak_ws": 50069504,
+      "popup": 0,
+      "desktop_visible": true,
+      "children": 0
+    },
+    {
+      "time": "2026-12-22T21:32:26.5137937+08:00",
+      "pb": 41086976,
+      "pws": 25391104,
+      "cpu_ms": 140.625,
+      "handles": 257,
+      "peak_ws": 50069504,
+      "popup": 0,
+      "desktop_visible": true,
+      "children": 0
+    },
+    {
+      "time": "2026-12-22T21:32:28.9584850+08:00",
+      "pb": 41086976,
+      "pws": 25391104,
+      "cpu_ms": 140.625,
+      "handles": 257,
+      "peak_ws": 50069504,
+      "popup": 0,
+      "desktop_visible": true,
+      "children": 0
+    }
+  ],
+  "sample_start": "2026-12-22T21:32:16.0543794+08:00",
+  "exit": 0,
+  "remaining": 0,
+  "log": [
+    "21:32:10.102 tray_ready",
+    "21:32:10.102 host_created",
+    "21:32:10.182 desktop_created_and_pinned",
+    "21:32:10.219 desktop_shown",
+    "21:32:29.440 gui_exit_requested",
+    "21:32:29.474 desktop_destroyed_on_exit",
+    "21:32:29.474 taskbar_restored_and_exit"
+  ]
+}

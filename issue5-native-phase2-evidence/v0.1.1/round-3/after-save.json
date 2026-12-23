@@ -1,0 +1,23 @@
+{
+  "desktop_enabled": false,
+  "taskbar_enabled": false,
+  "desktop_x": 80,
+  "desktop_y": 80,
+  "theme": "dark",
+  "calendar_pinned": true,
+  "footer_visible": true,
+  "footer_festival": true,
+  "footer_yiji": true,
+  "footer_countdown": true,
+  "custom_tray_clock": false,
+  "time_format": "H:mm:ss",
+  "date_format": "yyyy-MM-dd",
+  "weather_enabled": false,
+  "weather_city": "唐山市",
+  "weather_lat": 39.62937,
+  "weather_lon": 118.17387,
+  "reduce_motion": true,
+  "autostart": false,
+  "window_effect": "mica",
+  "window_effect_enabled": false
+}

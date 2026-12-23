@@ -1,0 +1,75 @@
+{
+  "cores": 16,
+  "sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "path": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "pid": 38936,
+  "host_ms": 104,
+  "start": "2026-12-22T21:51:46.8066545+08:00",
+  "weather": false,
+  "desktop": false,
+  "install_location": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative",
+  "display_icon": "C:\\Users\\USER\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+  "version": "0.1.1",
+  "installed_sha256": "1AD5F9D9326D2A79C74ADE8E053FEFB23E8FF331FF4E83F9A70494152657503F",
+  "owner_verified": true,
+  "local_isolated": false,
+  "account_mode": "current",
+  "original_machine": false,
+  "session": 1,
+  "before": {
+    "sShortTime": true,
+    "sTimeFormat": true,
+    "sLongTime": true,
+    "sShortDate": true,
+    "sLongDate": true
+  },
+  "during": {
+    "sShortTime": "HH:mm",
+    "sTimeFormat": "HH:mm",
+    "sLongTime": "HH:mm",
+    "sShortDate": "ddd yyyy-M-d",
+    "sLongDate": "ddd yyyy-M-d"
+  },
+  "open_hwnd": 4592936,
+  "second_exit": 0,
+  "instances": 1,
+  "after_second": 4592936,
+  "host_visible": false,
+  "after_click_close": 0,
+  "disabled": {
+    "sShortTime": true,
+    "sTimeFormat": true,
+    "sLongTime": true,
+    "sShortDate": true,
+    "sLongDate": true
+  },
+  "reenabled": {
+    "sShortTime": "HH:mm",
+    "sTimeFormat": "HH:mm",
+    "sLongTime": "HH:mm",
+    "sShortDate": "ddd yyyy-M-d",
+    "sLongDate": "ddd yyyy-M-d"
+  },
+  "exit": 0,
+  "remaining": 0,
+  "after_exit": {
+    "sShortTime": true,
+    "sTimeFormat": true,
+    "sLongTime": true,
+    "sShortDate": true,
+    "sLongDate": true
+  },
+  "log": [
+    "21:51:46.852 tray_ready",
+    "21:51:46.853 host_created",
+    "21:51:48.686 settings_applied",
+    "21:51:49.831 popup_created",
+    "21:51:49.920 popup_shown",
+    "21:51:49.978 popup_activated_existing",
+    "21:51:50.893 popup_destroyed_on_hide",
+    "21:51:50.922 settings_applied",
+    "21:51:51.932 settings_applied",
+    "21:51:52.638 gui_exit_requested",
+    "21:51:52.646 taskbar_restored_and_exit"
+  ]
+}

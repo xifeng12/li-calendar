@@ -27,10 +27,17 @@ const BTN: f32 = 28.0;
 const TOOL_BTN: f32 = 26.0;
 const TOOL_STEP: f32 = 30.0;
 const CELL_CIRCLE: f32 = 40.0;
+const MARK_SIZE: f32 = 9.0;
+const MARK_INSET: f32 = MARK_SIZE * 0.5 + 2.0;
+/// Tint over the DWM backdrop. Worst cases for small captions: dark over a white
+/// window, and light over a black one, which turns light acrylic mid-gray.
+const BACKDROP_TINT_DARK: f32 = 0.75;
+const BACKDROP_TINT_LIGHT: f32 = 0.85;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hover {
     None,
+    JumpDate,
     Theme,
     Pin,
     Notifications,
@@ -45,6 +52,7 @@ pub enum Hover {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hit {
     None,
+    JumpDate,
     Theme,
     Pin,
     Notifications,
@@ -142,6 +150,8 @@ impl ChromeLayout {
 pub struct PaintView<'a> {
     pub dark: bool,
     pub interactive: bool,
+    /// Let the DWM backdrop show through the background.
+    pub translucent: bool,
     pub pinned: bool,
     pub hover: Hover,
     pub footer_visible: bool,
@@ -153,6 +163,7 @@ pub struct PaintView<'a> {
     pub dual_anim: DualEventAnim,
     pub weather: Option<&'a HashMap<NaiveDate, WeatherIcon>>,
     /// Real Open-Meteo max/min for the selected day; None when weather off or no data.
+    pub weather_status: &'a str,
     pub selected_temp: Option<(f64, f64)>,
 }
 
@@ -171,7 +182,19 @@ pub unsafe fn paint_month(
 
     rt.BeginDraw();
     let palette = Palette::new(view.dark);
-    rt.Clear(Some(&palette.bg as *const _));
+    let tint = match (view.translucent, view.dark) {
+        (false, _) => palette.bg.a,
+        (true, true) => BACKDROP_TINT_DARK,
+        (true, false) => BACKDROP_TINT_LIGHT,
+    };
+    let background = D2D1_COLOR_F { a: tint, ..palette.bg };
+    rt.Clear(Some(&background as *const _));
+    // ClearType needs an opaque surface behind the text.
+    rt.SetTextAntialiasMode(if view.translucent {
+        D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE
+    } else {
+        D2D1_TEXT_ANTIALIAS_MODE_DEFAULT
+    });
 
     let brush_text = rt.CreateSolidColorBrush(&palette.text, None)?;
     let brush_muted = rt.CreateSolidColorBrush(&palette.muted, None)?;
@@ -310,34 +333,36 @@ pub unsafe fn paint_month(
             let icon_brush = if kind == Hover::Pin && view.pinned {
                 &brush_accent
             } else {
-                &brush_sec
+                &brush_text
             };
             match kind {
                 Hover::Theme => {
                     if view.dark {
                         draw_sun(rt, cx, cy, icon_brush)?;
                     } else {
-                        draw_moon(rt, cx, cy, icon_brush, &palette.bg)?;
+                        draw_moon(rt, &ctx.factory, cx, cy, icon_brush)?;
                     }
                 }
                 Hover::Pin => draw_pin(rt, cx, cy, icon_brush, view.pinned)?,
-                Hover::Notifications => {
-                    draw_bell(rt, cx, cy, &brush_text);
-                    if hovered {
-                        draw_text(rt, &ctx.dwrite, "通知中心", &today_fmt, &brush_text,
-                            cx - 34.0, cy + 15.0, 68.0, 20.0)?;
-                    }
-                }
-                Hover::Settings => {
-                    draw_gear(rt, cx, cy, &brush_text);
-                    if hovered {
-                        draw_text(rt, &ctx.dwrite, "设置", &today_fmt, &brush_text,
-                            cx - 20.0, cy + 15.0, 40.0, 20.0)?;
-                    }
-                }
+                Hover::Notifications => draw_bell(rt, cx, cy, icon_brush),
+                Hover::Settings => draw_gear(rt, cx, cy, icon_brush),
                 Hover::Close => draw_chevron_down(rt, cx, cy, icon_brush),
                 _ => {}
             }
+        }
+        let tip = match view.hover {
+            Hover::Theme if view.dark => "切换到浅色主题",
+            Hover::Theme => "切换到深色主题",
+            Hover::Pin if view.pinned => "取消置顶",
+            Hover::Pin => "置顶月历",
+            Hover::Notifications => "打开 Windows 通知中心",
+            Hover::Settings => "打开设置",
+            Hover::Close => "收起到托盘",
+            _ => view.weather_status,
+        };
+        if !tip.is_empty() {
+            draw_text(rt, &ctx.dwrite, tip, &today_fmt, &brush_text,
+                width - layout.pad - 164.0, layout.header_top + 42.0, 164.0, 21.0)?;
         }
     }
 
@@ -353,6 +378,14 @@ pub unsafe fn paint_month(
         layout.nav_h,
     )?;
     if view.interactive {
+        let arrow_x = layout.pad + if model.month < 10 { 92.0 } else { 101.0 };
+        let highlight = view.hover == Hover::JumpDate;
+        draw_chevron_down(rt, arrow_x, layout.nav_top + layout.nav_h * 0.5,
+            if highlight { &brush_accent } else { &brush_sec });
+        if highlight {
+            draw_text(rt, &ctx.dwrite, "跳转日期", &week_fmt, &brush_accent,
+                arrow_x + 12.0, layout.nav_top, 68.0, layout.nav_h)?;
+        }
         for (kind, cx, cy) in layout.nav_centers(width) {
             if view.hover == kind {
                 fill_circle(rt, cx, cy, BTN * 0.5, &brush_hover);
@@ -404,20 +437,24 @@ pub unsafe fn paint_month(
         let mut radius = (CELL_CIRCLE * 0.5).min(layout.cell_w * 0.5 - 1.0).min(layout.cell_h * 0.5 - 1.0);
         // Keep the original text measure even when the compact desktop ring shrinks.
         let text_radius = radius;
+        let dual = cell.events.len() > 1;
         if let Some(icon) = weather {
             // Reserve the slot corner, leaving room at right for the badge and below for marks.
-            let dual = cell.events.len() > 1;
             let size = 16.0_f32.min(layout.cell_h / 3.0);
             let inset = size * 0.5;
             cx += 3.0;
-            cy += if dual { 2.0 } else { 4.0 };
-            let bottom_gap = if dual { 5.5 } else { 1.0 };
+            if !dual {
+                cy += 4.0;
+            }
             radius = radius.min(slot_x + layout.cell_w - cx - 2.0)
-                .min(slot_y + layout.cell_h - cy - bottom_gap)
+                .min(slot_y + layout.cell_h - cy - 1.0)
                 .min((cx - slot_x - inset).hypot(cy - slot_y - inset) - inset - 1.5);
             draw_weather_icon(rt, *icon, slot_x + inset, slot_y + inset, size, view.dark)?;
         }
 
+        if dual {
+            radius = radius.min(dual_ring_limit(layout.cell_w, layout.cell_h, cx - slot_x));
+        }
         let hovered = view.hover == Hover::Cell(idx);
         if cell.is_today {
             fill_circle(rt, cx, cy, radius, &brush_accent);
@@ -454,7 +491,6 @@ pub unsafe fn paint_month(
         )?;
 
         let cap_text = cell_caption(cell, view, model);
-        let dual = cell.events.len() > 1;
         if !cap_text.is_empty() {
             let fade = caption_fade_alpha(cell, view);
             let cap_brush = if cell.is_today {
@@ -522,9 +558,9 @@ pub unsafe fn paint_month(
                 rt,
                 cell,
                 view,
-                cx,
-                cy + radius + 1.0,
-                cell.is_today,
+                slot_x,
+                slot_y + layout.cell_h - MARK_INSET,
+                layout.cell_w,
                 &palette,
             )?;
         }
@@ -574,23 +610,25 @@ pub unsafe fn paint_month(
     Ok(())
 }
 
-struct Palette {
-    bg: D2D1_COLOR_F,
-    text: D2D1_COLOR_F,
-    muted: D2D1_COLOR_F,
+pub(super) struct Palette {
+    pub(super) bg: D2D1_COLOR_F,
+    pub(super) text: D2D1_COLOR_F,
+    pub(super) muted: D2D1_COLOR_F,
     sec: D2D1_COLOR_F,
-    accent: D2D1_COLOR_F,
-    on_accent: D2D1_COLOR_F,
+    pub(super) accent: D2D1_COLOR_F,
+    pub(super) on_accent: D2D1_COLOR_F,
     other: D2D1_COLOR_F,
-    hover: D2D1_COLOR_F,
-    btn: D2D1_COLOR_F,
+    /// Switch background when off.
+    pub(super) track: D2D1_COLOR_F,
+    pub(super) hover: D2D1_COLOR_F,
+    pub(super) btn: D2D1_COLOR_F,
     jieqi: D2D1_COLOR_F,
     lunar: D2D1_COLOR_F,
     footer_bg: D2D1_COLOR_F,
     line: D2D1_COLOR_F,
     yi: D2D1_COLOR_F,
     yi_bg: D2D1_COLOR_F,
-    ji: D2D1_COLOR_F,
+    pub(super) ji: D2D1_COLOR_F,
     ji_bg: D2D1_COLOR_F,
     rest_bg: D2D1_COLOR_F,
     rest_fg: D2D1_COLOR_F,
@@ -599,7 +637,7 @@ struct Palette {
 }
 
 impl Palette {
-    fn new(dark: bool) -> Self {
+    pub(super) fn new(dark: bool) -> Self {
         if dark {
             Self {
                 bg: color(0.12, 0.12, 0.13, 1.0),
@@ -608,11 +646,12 @@ impl Palette {
                 sec: color(0.80, 0.80, 0.80, 1.0),
                 accent: color(0.376, 0.804, 1.0, 1.0),
                 on_accent: color(0.0, 0.0, 0.0, 1.0),
-                other: color(0.40, 0.40, 0.40, 1.0),
+                other: color(0.56, 0.56, 0.56, 1.0),
+                track: color(0.40, 0.40, 0.40, 1.0),
                 hover: color(1.0, 1.0, 1.0, 0.10),
                 btn: color(1.0, 1.0, 1.0, 0.05),
                 jieqi: color(0.506, 0.780, 0.518, 1.0),
-                lunar: color(0.60, 0.60, 0.60, 1.0),
+                lunar: color(0.72, 0.72, 0.72, 1.0),
                 footer_bg: color(1.0, 1.0, 1.0, 0.05),
                 line: color(1.0, 1.0, 1.0, 0.10),
                 yi: color(0.506, 0.780, 0.518, 1.0),
@@ -632,11 +671,12 @@ impl Palette {
                 sec: color(0.365, 0.365, 0.365, 1.0),
                 accent: color(0.0, 0.404, 0.753, 1.0),
                 on_accent: color(1.0, 1.0, 1.0, 1.0),
-                other: color(0.749, 0.749, 0.749, 1.0),
+                other: color(0.443, 0.443, 0.443, 1.0),
+                track: color(0.749, 0.749, 0.749, 1.0),
                 hover: color(0.0, 0.0, 0.0, 0.05),
                 btn: color(0.0, 0.0, 0.0, 0.03),
                 jieqi: color(0.180, 0.490, 0.196, 1.0),
-                lunar: color(0.439, 0.439, 0.439, 1.0),
+                lunar: color(0.365, 0.365, 0.365, 1.0),
                 footer_bg: color(0.0, 0.0, 0.0, 0.03),
                 line: color(0.0, 0.0, 0.0, 0.06),
                 yi: color(0.118, 0.557, 0.243, 1.0),
@@ -649,6 +689,37 @@ impl Palette {
                 work_fg: color(0.659, 0.0, 0.0, 1.0),
             }
         }
+    }
+}
+
+fn memorial_color(dark: bool) -> D2D1_COLOR_F {
+    if dark { color(1.0, 0.63, 0.60, 1.0) } else { color(0.70, 0.17, 0.14, 1.0) }
+}
+
+/// The captions are 10 DIP, so they get no large-text allowance from WCAG AA.
+#[test]
+fn small_captions_stay_readable() {
+    let luminance = |c: &D2D1_COLOR_F| {
+        let f = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+        0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+    };
+    let contrast = |a: &D2D1_COLOR_F, b: &D2D1_COLOR_F| {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    };
+    // Acrylic as captured on Windows 11 24H2: dark over white, light over black.
+    for (dark, tint, acrylic) in [(true, BACKDROP_TINT_DARK, 0.60), (false, BACKDROP_TINT_LIGHT, 0.53)] {
+        let p = Palette::new(dark);
+        assert!(contrast(&p.lunar, &p.bg) >= 4.5 && contrast(&p.other, &p.bg) >= 4.5, "opaque dark={dark}");
+        let mix = |v: f32| v * tint + acrylic * (1.0 - tint);
+        let glass = color(mix(p.bg.r), mix(p.bg.g), mix(p.bg.b), 1.0);
+        for base in [p.bg, glass] {
+            let over = |v: f32| v * (1.0 - p.footer_bg.a) + p.footer_bg.r * p.footer_bg.a;
+            let footer = color(over(base.r), over(base.g), over(base.b), 1.0);
+            assert!(contrast(&memorial_color(dark), &footer) >= 4.5, "memorial dark={dark}");
+        }
+        assert!(contrast(&p.lunar, &glass) >= 4.5, "lunar on glass dark={dark}");
+        assert!(contrast(&p.other, &glass) >= 3.0, "other month on glass dark={dark}");
     }
 }
 
@@ -854,7 +925,7 @@ fn cell_caption(
         }
         if view.dual_anim.active && !view.dual_anim.finished(view.now_ms) {
             let t = view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32;
-            let idx = if t < 0.5 { 0 } else { 1.min(cell.events.len() - 1) };
+            let idx = usize::from((0.5..0.96).contains(&t));
             return short_event_caption(&cell.events[idx]);
         }
         return short_event_caption(&cell.events[0]);
@@ -880,14 +951,9 @@ fn caption_fade_alpha(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> f32
         return 1.0;
     }
     let t = view.dual_anim.elapsed(view.now_ms) as f32 / view.dual_anim.duration_ms as f32;
-    // Crossfade: dip in the middle so mid-anim frames differ from settled.
-    if t < 0.4 {
-        1.0 - (t / 0.4) * 0.75
-    } else if t < 0.6 {
-        0.25
-    } else {
-        0.25 + ((t - 0.6) / 0.4) * 0.75
-    }
+    // Keep the second title readable for over one second before settling.
+    let distance = (t - 0.5).abs().min((t - 0.96).abs());
+    0.25 + 0.75 * (distance / 0.04).min(1.0)
 }
 
 fn dual_anim_t(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> Option<f32> {
@@ -903,13 +969,39 @@ fn dual_anim_t(cell: &crate::calendar::Cell, view: &PaintView<'_>) -> Option<f32
     )
 }
 
+// The weather icon shifts the ring right, but the marks stay in the two lower corners.
+fn dual_ring_limit(width: f32, height: f32, center_x: f32) -> f32 {
+    let dx = center_x.min(width - center_x) - MARK_INSET;
+    // Allow for the strokes on both the ring and the mark, plus a visible gap.
+    dx.hypot(height * 0.5 - MARK_INSET) - MARK_SIZE * 0.5 - 2.5
+}
+
+#[test]
+fn dual_marks_clear_ring_and_stay_inside_cell() {
+    for (height, footer, interactive) in [(680., true, true), (680., false, true), (400., false, false)] {
+        let layout = ChromeLayout::compute(368., height, footer, interactive);
+        let (w, h) = (layout.cell_w, layout.cell_h);
+        for shift in [0., 3.] {
+            let cx = w * 0.5 + shift;
+            let radius = dual_ring_limit(w, h, cx).min(CELL_CIRCLE * 0.5);
+            assert!(radius >= 14.);
+            for x in [MARK_INSET, w - MARK_INSET] {
+                let y = h - MARK_INSET;
+                let extent = MARK_SIZE * 0.5 + 0.75;
+                assert!(x - extent >= 1. && x + extent <= w - 1. && y + extent <= h - 1.);
+                assert!((x - cx).hypot(y - h * 0.5) >= radius + 0.7 + extent + 1.);
+            }
+        }
+    }
+}
+
 unsafe fn paint_dual_event_marks(
     rt: &ID2D1HwndRenderTarget,
     cell: &crate::calendar::Cell,
     view: &PaintView<'_>,
-    cx: f32,
+    left: f32,
     cy: f32,
-    on_accent: bool,
+    width: f32,
     palette: &Palette,
 ) -> Result<()> {
     let kinds = dual_mark_kinds(&cell.events);
@@ -917,8 +1009,6 @@ unsafe fn paint_dual_event_marks(
         return Ok(());
     }
     let t = dual_anim_t(cell, view);
-    let gap = 16.0;
-    let start_x = cx - gap * 0.5 * (kinds.len().saturating_sub(1) as f32);
     for (i, kind) in kinds.iter().enumerate() {
         let alpha = match t {
             Some(t) => {
@@ -933,9 +1023,11 @@ unsafe fn paint_dual_event_marks(
             }
             None => 1.0,
         };
-        let (r, g, b) = kind_rgb(*kind, on_accent, palette);
+        // The marks sit below the circle, on the calendar background.
+        let (r, g, b) = kind_rgb(*kind, view.dark, palette);
         let brush = rt.CreateSolidColorBrush(&color(r, g, b, alpha), None)?;
-        draw_event_kind_icon(rt, *kind, start_x + i as f32 * gap, cy, 9.0, &brush)?;
+        let x = if i == 0 { MARK_INSET } else { width - MARK_INSET };
+        draw_event_kind_icon(rt, *kind, left + x, cy, MARK_SIZE, &brush)?;
     }
     Ok(())
 }
@@ -957,16 +1049,12 @@ fn dual_mark_kinds(events: &[crate::calendar::DayEvent]) -> Vec<DayEventKind> {
     out
 }
 
-fn kind_rgb(kind: DayEventKind, on_accent: bool, palette: &Palette) -> (f32, f32, f32) {
-    if on_accent {
-        return (
-            palette.on_accent.r,
-            palette.on_accent.g,
-            palette.on_accent.b,
-        );
-    }
+fn kind_rgb(kind: DayEventKind, dark: bool, palette: &Palette) -> (f32, f32, f32) {
     match kind {
-        DayEventKind::Memorial => (0.75, 0.22, 0.18),
+        DayEventKind::Memorial => {
+            let c = memorial_color(dark);
+            (c.r, c.g, c.b)
+        }
         DayEventKind::JieQi => (palette.jieqi.r, palette.jieqi.g, palette.jieqi.b),
         DayEventKind::Festival | DayEventKind::Other => {
             (palette.accent.r, palette.accent.g, palette.accent.b)
@@ -1084,7 +1172,7 @@ unsafe fn paint_footer(
             for item in &detail.festivals {
                 let icon_brush = match item.kind {
                     DayEventKind::Memorial => {
-                        rt.CreateSolidColorBrush(&color(0.75, 0.22, 0.18, 1.0), None)?
+                        rt.CreateSolidColorBrush(&memorial_color(view.dark), None)?
                     }
                     DayEventKind::JieQi => {
                         rt.CreateSolidColorBrush(&color(0.180, 0.490, 0.196, 1.0), None)?
@@ -1314,16 +1402,32 @@ unsafe fn fill_circle(
     rt.FillEllipse(&el, brush);
 }
 
+/// A real crescent: painting the cut-out in the background color would leave a
+/// visible disc on a translucent window. Radius 6 minus radius 5 at (+3, -1.5).
 unsafe fn draw_moon(
     rt: &ID2D1HwndRenderTarget,
+    factory: &ID2D1Factory,
     cx: f32,
     cy: f32,
     brush: &ID2D1SolidColorBrush,
-    cut: &D2D1_COLOR_F,
 ) -> Result<()> {
-    fill_circle(rt, cx, cy, 6.0, brush);
-    let cut_brush = rt.CreateSolidColorBrush(cut, None)?;
-    fill_circle(rt, cx + 3.0, cy - 1.5, 5.0, &cut_brush);
+    let lower = Vector2 { X: cx + 5.203, Y: cy + 2.989 };
+    let upper = Vector2 { X: cx + 0.731, Y: cy - 5.955 };
+    let arc = |point, r, sweep, span| D2D1_ARC_SEGMENT {
+        point,
+        size: D2D_SIZE_F { width: r, height: r },
+        rotationAngle: 0.0,
+        sweepDirection: sweep,
+        arcSize: span,
+    };
+    let path = factory.CreatePathGeometry()?;
+    let sink = path.Open()?;
+    sink.BeginFigure(lower, D2D1_FIGURE_BEGIN_FILLED);
+    sink.AddArc(&arc(upper, 6.0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_LARGE));
+    sink.AddArc(&arc(lower, 5.0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+    sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+    sink.Close()?;
+    rt.FillGeometry(&path, brush, None);
     Ok(())
 }
 
@@ -1496,6 +1600,10 @@ pub fn hit_test(
                 };
             }
         }
+        if (layout.pad..layout.nav_centers(width)[0].1 - BTN * 0.5 - 4.0).contains(&x)
+            && (layout.nav_top..layout.nav_top + layout.nav_h).contains(&y) {
+            return Hit::JumpDate;
+        }
         for (kind, cx, cy) in layout.nav_centers(width) {
             if in_circle(x, y, cx, cy, BTN * 0.5 + 1.0) {
                 return match kind {
@@ -1521,6 +1629,7 @@ pub fn hit_test(
 pub fn hover_from_hit(hit: Hit) -> Hover {
     match hit {
         Hit::None => Hover::None,
+        Hit::JumpDate => Hover::JumpDate,
         Hit::Theme => Hover::Theme,
         Hit::Pin => Hover::Pin,
         Hit::Notifications => Hover::Notifications,
@@ -1536,4 +1645,15 @@ pub fn hover_from_hit(hit: Hit) -> Hover {
 #[allow(dead_code)]
 pub fn client_size(rect: RECT) -> (f32, f32) {
     ((rect.right - rect.left) as f32, (rect.bottom - rect.top) as f32)
+}
+
+#[test]
+fn jump_hit_includes_both_month_widths_but_excludes_today() {
+    let layout = ChromeLayout::compute(368., 680., true, true);
+    let (_, today, y) = layout.nav_centers(368.)[0];
+    let hit = |x| hit_test(x, y, 368., 680., true, true);
+    for x in [22., 108., 117., 120., 129., 138., 185., 197.] {
+        assert!(matches!(hit(x), Hit::JumpDate));
+    }
+    assert!(matches!(hit(today), Hit::Today));
 }

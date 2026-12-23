@@ -1,0 +1,26 @@
+{
+  "before_pid": 40864,
+  "restored_pid": 28628,
+  "same_session": true,
+  "owner": true,
+  "same_running_file": true,
+  "config": true,
+  "startup": true,
+  "menu": true,
+  "startup_target": true,
+  "install_files": true,
+  "formats": {
+    "sShortTime": true,
+    "sTimeFormat": true,
+    "sLongTime": true,
+    "sShortDate": true,
+    "sLongDate": true
+  },
+  "run": true,
+  "uninstall": true,
+  "permissions": true,
+  "no_pending": true,
+  "tray_ready": true,
+  "taskbar_enabled": true,
+  "explorer_unchanged": true
+}

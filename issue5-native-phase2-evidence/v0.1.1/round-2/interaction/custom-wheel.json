@@ -1,0 +1,137 @@
+﻿{
+    "cores":  4,
+    "sha256":  "B9F2C082F3709A132745338B0C28070D68268FD5694BC65DAA0303D71DD2AA07",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  2144,
+    "host_ms":  54,
+    "start":  "2026-12-21T05:22:21.4234789+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "wheel":  [
+                  {
+                      "before":  {
+                                     "text":  "云母",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "top":  0,
+                                     "page":  0,
+                                     "count":  8
+                                 },
+                      "id":  2103,
+                      "after":  {
+                                    "text":  "云母",
+                                    "selection":  -1,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "top":  0,
+                                    "page":  72,
+                                    "count":  8
+                                }
+                  },
+                  {
+                      "before":  {
+                                     "text":  "H:mm:ss",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "top":  0,
+                                     "page":  72,
+                                     "count":  3
+                                 },
+                      "id":  2101,
+                      "after":  {
+                                    "text":  "H:mm:ss",
+                                    "selection":  -1,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "top":  0,
+                                    "page":  144,
+                                    "count":  3
+                                }
+                  },
+                  {
+                      "before":  {
+                                     "text":  "yyyy-MM-dd",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "top":  0,
+                                     "page":  144,
+                                     "count":  4
+                                 },
+                      "id":  2102,
+                      "after":  {
+                                    "text":  "yyyy-MM-dd",
+                                    "selection":  -1,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "top":  0,
+                                    "page":  216,
+                                    "count":  4
+                                }
+                  }
+              ],
+    "saved":  {
+                  "desktop_enabled":  false,
+                  "taskbar_enabled":  false,
+                  "desktop_x":  80,
+                  "desktop_y":  80,
+                  "theme":  "light",
+                  "calendar_pinned":  true,
+                  "footer_visible":  true,
+                  "footer_festival":  true,
+                  "footer_yiji":  true,
+                  "footer_countdown":  true,
+                  "custom_tray_clock":  false,
+                  "time_format":  "H:mm:ss",
+                  "date_format":  "yyyy-MM-dd",
+                  "weather_enabled":  false,
+                  "weather_city":  "",
+                  "weather_lat":  0,
+                  "weather_lon":  0,
+                  "reduce_motion":  false,
+                  "autostart":  false,
+                  "window_effect":  "mica",
+                  "window_effect_enabled":  false
+              },
+    "reopened":  [
+                     {
+                         "text":  "云母",
+                         "selection":  -1,
+                         "dropped":  0,
+                         "focused":  false,
+                         "top":  0,
+                         "page":  0,
+                         "count":  8
+                     },
+                     {
+                         "text":  "H:mm:ss",
+                         "selection":  -1,
+                         "dropped":  0,
+                         "focused":  false,
+                         "top":  0,
+                         "page":  0,
+                         "count":  3
+                     },
+                     {
+                         "text":  "yyyy-MM-dd",
+                         "selection":  -1,
+                         "dropped":  0,
+                         "focused":  false,
+                         "top":  0,
+                         "page":  0,
+                         "count":  4
+                     }
+                 ],
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "05:22:21.470 tray_ready",
+                "05:22:21.470 host_created",
+                "05:22:21.516 settings_opened",
+                "05:22:23.491 settings_opened",
+                "05:22:24.072 gui_exit_requested",
+                "05:22:24.073 taskbar_restored_and_exit"
+            ]
+}

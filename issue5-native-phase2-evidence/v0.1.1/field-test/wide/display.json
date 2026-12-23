@@ -1,0 +1,33 @@
+﻿{
+    "initial":  "1024x768x32",
+    "modes":  [
+                  "1024x768x32",
+                  "1152x864x32",
+                  "1280x1024x32",
+                  "1280x720x32",
+                  "1280x800x32",
+                  "1366x768x32",
+                  "1440x900x32",
+                  "1600x1200x32",
+                  "1600x900x32",
+                  "1680x1050x32",
+                  "1920x1080x32",
+                  "640x480x32",
+                  "800x600x32"
+              ],
+    "checks":  [
+                   {
+                       "exit":  0,
+                       "mode":  "1600x1200x32"
+                   },
+                   {
+                       "exit":  0,
+                       "mode":  "1600x900x32"
+                   }
+               ],
+    "combos":  [
+                   "SystemSettings_Display_Scaling_ItemSizeOverride_ComboBox"
+               ],
+    "widgetMode":  "1920x1080x32",
+    "widgetExit":  0
+}

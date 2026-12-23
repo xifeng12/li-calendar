@@ -1,0 +1,102 @@
+﻿{
+    "cores":  4,
+    "sha256":  "FFF1628AFBFE406D1DF1A63C73F8B646B9347590075D6F1FC48F5540D2C4077D",
+    "path":  "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\LiCalendarNative\\li-calendar-native.exe",
+    "pid":  3280,
+    "host_ms":  48,
+    "start":  "2026-12-21T03:33:48.6612398+00:00",
+    "weather":  false,
+    "desktop":  false,
+    "wheel":  [
+                  {
+                      "before":  {
+                                     "text":  "mica",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  0,
+                                     "count":  8
+                                 },
+                      "id":  2103,
+                      "after":  {
+                                    "text":  "acrylic",
+                                    "selection":  0,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "page":  0,
+                                    "count":  8
+                                }
+                  },
+                  {
+                      "before":  {
+                                     "text":  "H:mm:ss",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  0,
+                                     "count":  3
+                                 },
+                      "id":  2101,
+                      "after":  {
+                                    "text":  "HH:mm",
+                                    "selection":  0,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "page":  0,
+                                    "count":  3
+                                }
+                  },
+                  {
+                      "before":  {
+                                     "text":  "yyyy-MM-dd",
+                                     "selection":  -1,
+                                     "dropped":  0,
+                                     "focused":  false,
+                                     "page":  0,
+                                     "count":  4
+                                 },
+                      "id":  2102,
+                      "after":  {
+                                    "text":  "ddd yyyy-M-d",
+                                    "selection":  0,
+                                    "dropped":  0,
+                                    "focused":  false,
+                                    "page":  0,
+                                    "count":  4
+                                }
+                  }
+              ],
+    "saved":  {
+                  "desktop_enabled":  false,
+                  "taskbar_enabled":  false,
+                  "desktop_x":  80,
+                  "desktop_y":  80,
+                  "theme":  "light",
+                  "calendar_pinned":  true,
+                  "footer_visible":  true,
+                  "footer_festival":  true,
+                  "footer_yiji":  true,
+                  "footer_countdown":  true,
+                  "custom_tray_clock":  false,
+                  "time_format":  "HH:mm",
+                  "date_format":  "ddd yyyy-M-d",
+                  "weather_enabled":  false,
+                  "weather_city":  "",
+                  "weather_lat":  0.0,
+                  "weather_lon":  0.0,
+                  "reduce_motion":  false,
+                  "autostart":  false,
+                  "window_effect":  "acrylic",
+                  "window_effect_enabled":  false
+              },
+    "exit":  0,
+    "remaining":  0,
+    "log":  [
+                "03:33:48.701 tray_ready",
+                "03:33:48.701 host_created",
+                "03:33:48.734 settings_opened",
+                "03:33:50.339 settings_applied",
+                "03:33:50.686 gui_exit_requested",
+                "03:33:50.688 taskbar_restored_and_exit"
+            ]
+}
